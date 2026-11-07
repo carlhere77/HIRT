@@ -1,0 +1,36 @@
+GDRE Tools v2.7.4
+Ubuntu 24.04.5 LTS 24.04, headless
+Opening file: /mnt/user-data/uploads/HIRT-v0.22.7/HIRT.pck
+Loaded 267 imported files
+Detected Engine Version: 4.7.2
+Detected Bytecode Revision: 4.5.0-stable (ebc36a7)
+Successfully loaded PCK!
+Version: 4.7.2
+Verified 608 files, no errors detected!
+Extracted 608 files, no errors detected!
+Saved project config.
+
+
+********************************EXPORT REPORT********************************
+
+Totals:                                 
+Decompiled scripts:                     71
+Scripts not decompiled:                 0
+Imported resources for export session:  267
+Successfully converted:                 267
+Lossy:                                  135
+Rewrote metadata:                       194
+Non-importable conversions:             0
+Not converted:                          0
+Failed conversions:                     0
+-------------
+
+
+
+------------------------------------------------------------------------------------
+
+Use Godot editor version 4.7.2 to edit the project.
+
+*******************************************************************************
+
+Recovery finished in 00m16s
