@@ -255,6 +255,23 @@ static func _interp(pts: Array, t: float) -> float:
 			return lerpf(a[1], b[1], f)
 	return pts[pts.size() - 1][1]
 
+## v0.27.5: gövde üst çizgisi — burun ve bagaj ucu yükseltilir (eskiden uçlar çok alçak ve hap gibi daralıyordu)
+static func _belt_y(d: Dictionary, t: float) -> float:
+	var y: float = _interp(d["belt"], t)
+	if d["sinif"] == "super":
+		return y
+	var mid: float = _interp(d["belt"], 0.5)
+	var tf: = 0.8 if str(d["head"]) != "classic" else 0.9
+	var w: = clampf(1.0 - t / 0.14, 0.0, 1.0)
+	var target: = mid * tf
+	if w > 0.0 and y < target:
+		y = lerpf(y, target, w * w * (3.0 - 2.0 * w))
+	var w2: = clampf(1.0 - (1.0 - t) / 0.12, 0.0, 1.0)
+	var target2: = mid * (0.88 if d["pillar"] in ["sedan", "fast"] else 0.84)
+	if w2 > 0.0 and y < target2:
+		y = lerpf(y, target2, w2 * w2 * (3.0 - 2.0 * w2))
+	return y
+
 static func _se(v: float, n: float) -> float:
 	return signf(v) * pow(absf(v), 2.0 / n)
 
@@ -301,18 +318,18 @@ static func build_body_mesh(id: String) -> ArrayMesh:
 	var NZ: = 64
 	var NR: = 28
 
+	# v0.27.5: tampon uçları yuvarlatıldı — eskiden gövde uçta düz bir diskle kapanıyordu (sabun kalıbı görünümü).
+	# Ana gövde [R, L-R] aralığında lofllanır; iki uca çeyrek daire profilli halkalar eklenir, kesit içe doğru daralır.
+	var R_end: float = 0.07 if str(d["head"]) == "classic" else (0.11 if d["sinif"] == "super" else 0.15)
+	var NE: = 5
 	var grid: Array = []
 	var ts: Array = []
-	for k in NZ + 1:
-		var t: = float(k) / NZ
-		ts.append(t)
-		var z: = - L * 0.5 + t * L
+	var section: = func(t: float, z: float, inset: float) -> Array:
 		var e: = clampf(minf(t, 1.0 - t) / taper, 0.0, 1.0)
 		e = sin(e * PI * 0.5)
-		var hw: = W * 0.5 * (0.72 + 0.28 * e)
-		var ytop: float = _interp(belt, t)
-		var ybot: = gc + (1.0 - e) * 0.12
-
+		var hw: = W * 0.5 * (0.72 + 0.28 * e) - inset
+		var ytop: float = _belt_y(d, t) - inset * 0.85
+		var ybot: = gc + (1.0 - e) * 0.12 + inset * 0.55
 		for ta in [tf, tr]:
 			var dz: = absf(z - ( - L * 0.5 + ta * L))
 			if dz < arch_r:
@@ -323,10 +340,23 @@ static func build_body_mesh(id: String) -> ArrayMesh:
 		var ring: Array = []
 		for j in NR:
 			var th: = - PI * 0.5 + float(j) / NR * TAU
-			var x: = hw * _se(cos(th), nexp)
-			var y: = yc + hh * _se(sin(th), nexp)
-			ring.append(Vector3(x, y, z))
-		grid.append(ring)
+			ring.append(Vector3(maxf(0.02, hw) * _se(cos(th), nexp), yc + hh * _se(sin(th), nexp), z))
+		return ring
+	var t0: = R_end / L
+	var t1: = 1.0 - R_end / L
+	for i in range(NE, 0, -1):
+		var a: = float(i) / NE * PI * 0.5
+		ts.append(0.0)
+		grid.append(section.call(t0, - L * 0.5 + R_end - R_end * sin(a), R_end * (1.0 - cos(a))))
+	for k in NZ + 1:
+		var t: = lerpf(t0, t1, float(k) / NZ)
+		ts.append(t)
+		grid.append(section.call(t, - L * 0.5 + t * L, 0.0))
+	for i in range(1, NE + 1):
+		var a2: = float(i) / NE * PI * 0.5
+		ts.append(1.0)
+		grid.append(section.call(t1, L * 0.5 - R_end + R_end * sin(a2), R_end * (1.0 - cos(a2))))
+	NZ = grid.size() - 1
 	var chrome_b: bool = d.get("chrome_bumper", false)
 	var pick_body: = func(c: Vector3, n: Vector3, t: float) -> String:
 		if n.y < -0.35:
@@ -415,58 +445,125 @@ static func build_body_mesh(id: String) -> ArrayMesh:
 	var zr: = L * 0.5
 	var yhf: float = _interp(belt, 0.0)
 	var yhr: float = _interp(belt, 1.0)
-	var fb: = func(st: SurfaceTool, size: Vector3, x: float, y: float, rot: Vector3 = Vector3.ZERO) -> void :
-		_box(st, size, Vector3(x, y, zf + size.z * 0.5 - 0.018), rot)
-	var rbx: = func(st: SurfaceTool, size: Vector3, x: float, y: float, rot: Vector3 = Vector3.ZERO) -> void :
-		_box(st, size, Vector3(x, y, zr - size.z * 0.5 + 0.018), rot)
+	var classic: = str(d["head"]) == "classic"
+	# v0.27.5: farlar, stoplar, ızgara ve tamponlar gövde yüzeyine oturtulur (_end_z), yuvarlatılmış uçta havada kalmaz
+	var fx: = func(st: SurfaceTool, size: Vector3, x: float, y: float, rot: Vector3 = Vector3.ZERO, out: float = 0.004) -> void :
+		var zs: float = _end_z(d, absf(x) + size.x * 0.35, y, true)
+		_box(st, size, Vector3(x, y, zs + size.z * 0.5 - out), rot)
+	var rx2: = func(st: SurfaceTool, size: Vector3, x: float, y: float, rot: Vector3 = Vector3.ZERO, out: float = 0.004) -> void :
+		var zs2: float = _end_z(d, absf(x) + size.x * 0.35, y, false)
+		_box(st, size, Vector3(x, y, zs2 - size.z * 0.5 + out), rot)
+	var fcyl: = func(st: SurfaceTool, r: float, x: float, y: float, front: bool, h: float = 0.03) -> void :
+		var zc: float = _end_z(d, absf(x) + r, y, front)
+		var cy: = CylinderMesh.new()
+		cy.top_radius = r
+		cy.bottom_radius = r
+		cy.height = h
+		cy.radial_segments = 16
+		st_append(st, cy, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(x, y, zc + (h * 0.5 - 0.004) * (1.0 if front else -1.0))))
+	# ön/arka uç kesitine göre yerleşim: yükseklik ve genişlik oranları
+	var Rq: float = 0.07 if classic else (0.11 if d["sinif"] == "super" else 0.15)
+	var sf: Array = _station(d, Rq / L + 0.01)
+	var sr: Array = _station(d, 1.0 - Rq / L - 0.01)
+	var fhw: float = float(sf[0]) - Rq * 0.5
+	var fy0: float = float(sf[2]) + Rq * 0.3
+	var fy1: float = float(sf[1]) - Rq * 0.45
+	var rhw: float = float(sr[0]) - Rq * 0.5
+	var ry0: float = float(sr[2]) + Rq * 0.3
+	var ry1: float = float(sr[1]) - Rq * 0.45
+	var hy: = lerpf(fy0, fy1, 0.72)
+	yhf = lerpf(fy0, fy1, 0.9)
+	yhr = lerpf(ry0, ry1, 0.92)
 	match str(d["head"]):
 		"super":
 			for sx in [-1.0, 1.0]:
-				fb.call(sts["head"], Vector3(0.4, 0.045, 0.12), sx * W * 0.27, yhf - 0.06, Vector3(0.0, sx * 0.25, sx * -0.1))
-				fb.call(sts["head"], Vector3(0.18, 0.03, 0.08), sx * W * 0.2, yhf - 0.13, Vector3(0.0, sx * 0.2, 0.0))
+				fx.call(sts["trim"], Vector3(0.46, 0.07, 0.06), sx * fhw * 0.6, hy, Vector3(0.0, sx * 0.22, sx * -0.08), 0.0)
+				fx.call(sts["head"], Vector3(0.42, 0.035, 0.06), sx * fhw * 0.6, hy + 0.01, Vector3(0.0, sx * 0.22, sx * -0.08), 0.012)
+				fx.call(sts["head"], Vector3(0.3, 0.014, 0.06), sx * fhw * 0.58, hy - 0.025, Vector3(0.0, sx * 0.22, sx * -0.08), 0.014)
 		"classic":
 			for sx in [-1.0, 1.0]:
-				fb.call(sts["chrome"], Vector3(0.4, 0.21, 0.06), sx * W * 0.3, yhf - 0.13)
-				fb.call(sts["head"], Vector3(0.36, 0.17, 0.08), sx * W * 0.3, yhf - 0.13)
-				fb.call(sts["head"], Vector3(0.12, 0.07, 0.07), sx * W * 0.39, yhf - 0.34)
+				fx.call(sts["chrome"], Vector3(0.36, 0.2, 0.08), sx * fhw * 0.66, hy)
+				fx.call(sts["head"], Vector3(0.31, 0.16, 0.08), sx * fhw * 0.66, hy, Vector3.ZERO, 0.01)
+				fx.call(sts["trim"], Vector3(0.008, 0.16, 0.08), sx * fhw * 0.66, hy, Vector3.ZERO, 0.014)
+				fx.call(sts["signal"], Vector3(0.1, 0.06, 0.07), sx * fhw * 0.78, lerpf(fy0, fy1, 0.35))
 		_:
 			for sx in [-1.0, 1.0]:
-				fb.call(sts["head"], Vector3(0.36, 0.08, 0.1), sx * W * 0.28, yhf - 0.07, Vector3(0.06, sx * 0.18, 0.0))
+				var lx: float = sx * fhw * 0.6
+				# far yuvası (koyu), cam, iki projektör, gündüz ledi
+				fx.call(sts["trim"], Vector3(0.44, 0.13, 0.06), lx, hy, Vector3(0.05, sx * 0.16, 0.0), 0.0)
+				fx.call(sts["head"], Vector3(0.4, 0.1, 0.06), lx, hy, Vector3(0.05, sx * 0.16, 0.0), 0.012)
+				for k in 2:
+					fcyl.call(sts["chrome"], 0.032, lx - sx * (0.06 - k * 0.11), hy + 0.005, true, 0.05)
+				fx.call(sts["head"], Vector3(0.34, 0.018, 0.06), lx + sx * 0.01, hy - 0.062, Vector3(0.05, sx * 0.16, 0.0), 0.016)
+				fx.call(sts["signal"], Vector3(0.06, 0.05, 0.08), lx + sx * 0.2, hy + 0.01, Vector3(0.05, sx * 0.3, 0.0), 0.0)
+	# stop lambaları: arka yüzde küme + yanlara dönen parça + geri vites lambası
+	var ty: = lerpf(ry0, ry1, 0.7)
 	match str(d["tail"]):
 		"strip":
-			rbx.call(sts["tail"], Vector3(W * 0.66, 0.04, 0.08), 0.0, yhr - 0.07)
+			rx2.call(sts["trim"], Vector3(rhw * 1.5, 0.075, 0.08), 0.0, ty + 0.03)
+			rx2.call(sts["tail"], Vector3(rhw * 1.46, 0.04, 0.08), 0.0, ty + 0.03, Vector3.ZERO, 0.012)
+			for sx in [-1.0, 1.0]:
+				rx2.call(sts["tail"], Vector3(0.24, 0.09, 0.08), sx * rhw * 0.68, ty, Vector3(0.0, sx * 0.3, 0.0), 0.012)
 		"round":
 			for sx in [-1.0, 1.0]:
 				for k in 2:
-					var cyl: = CylinderMesh.new()
-					cyl.top_radius = 0.07
-					cyl.bottom_radius = 0.07
-					cyl.height = 0.06
-					cyl.radial_segments = 16
-					st_append(sts["tail"], cyl, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(sx * (W * 0.16 + k * 0.17), yhr - 0.13, zr - 0.012)))
+					fcyl.call(sts["trim"], 0.078, sx * (rhw * 0.36 + k * 0.18), ty - 0.01, false, 0.04)
+					fcyl.call(sts["tail"], 0.062, sx * (rhw * 0.36 + k * 0.18), ty - 0.01, false, 0.05)
 		"classic":
 			for sx in [-1.0, 1.0]:
-				rbx.call(sts["tail"], Vector3(0.44, 0.15, 0.06), sx * W * 0.28, yhr - 0.15)
-				rbx.call(sts["chrome"], Vector3(0.48, 0.19, 0.05), sx * W * 0.28, yhr - 0.15)
+				rx2.call(sts["chrome"], Vector3(0.46, 0.19, 0.05), sx * rhw * 0.6, ty)
+				rx2.call(sts["tail"], Vector3(0.28, 0.15, 0.06), sx * rhw * 0.66, ty, Vector3.ZERO, 0.01)
+				rx2.call(sts["signal"], Vector3(0.12, 0.15, 0.06), sx * rhw * 0.38, ty, Vector3.ZERO, 0.01)
 		_:
 			for sx in [-1.0, 1.0]:
-				rbx.call(sts["tail"], Vector3(0.4, 0.08, 0.08), sx * W * 0.28, yhr - 0.09, Vector3(0.0, - sx * 0.15, 0.0))
-	var classic: = str(d["head"]) == "classic"
+				rx2.call(sts["trim"], Vector3(0.44, 0.12, 0.06), sx * rhw * 0.62, ty, Vector3(0.0, - sx * 0.2, 0.0), 0.0)
+				rx2.call(sts["tail"], Vector3(0.4, 0.06, 0.06), sx * rhw * 0.62, ty + 0.022, Vector3(0.0, - sx * 0.2, 0.0), 0.012)
+				rx2.call(sts["tail"], Vector3(0.2, 0.03, 0.06), sx * rhw * 0.7, ty - 0.03, Vector3(0.0, - sx * 0.2, 0.0), 0.014)
+	if not classic:
+		for sx in [-1.0, 1.0]:
+			rx2.call(sts["head"], Vector3(0.1, 0.035, 0.05), sx * rhw * 0.3, ty - 0.05, Vector3.ZERO, 0.01)
+	# üçüncü stop (sedan/fastback arka cam üstü)
+	if d["pillar"] in ["sedan", "fast", "hatch", "wagon"] and d["sinif"] != "super":
+		var t3: = float(cab[2]) + 0.012
+		_box(sts["tail"], Vector3(0.26, 0.025, 0.03), Vector3(0, float(cab[4]) - 0.04, - L * 0.5 + t3 * L + 0.02))
+	# ızgara
 	if d["grille"]:
-		var gw: = 0.55 if not classic else W * 0.3
-		fb.call(sts["trim"], Vector3(gw, 0.12 if not classic else 0.17, 0.06), 0.0, yhf - (0.16 if not classic else 0.13))
 		if classic:
-			fb.call(sts["chrome"], Vector3(gw + 0.04, 0.025, 0.07), 0.0, yhf - 0.035)
+			var gw: = fhw * 0.62
+			fx.call(sts["trim"], Vector3(gw, 0.17, 0.06), 0.0, hy)
+			fx.call(sts["chrome"], Vector3(gw + 0.04, 0.025, 0.07), 0.0, hy + 0.095)
+			for k in 5:
+				fx.call(sts["chrome"], Vector3(gw, 0.008, 0.06), 0.0, hy - 0.06 + k * 0.03, Vector3.ZERO, -0.002)
+		else:
+			var gw2: = minf(fhw * 0.62, 0.62) if d["sinif"] != "suv" else fhw * 0.8
+			var gh: = 0.11 if d["sinif"] != "suv" else 0.16
+			var gy: = hy
+			fx.call(sts["chrome"], Vector3(gw2 + 0.03, gh + 0.03, 0.06), 0.0, gy)
+			fx.call(sts["trim"], Vector3(gw2, gh, 0.06), 0.0, gy, Vector3.ZERO, -0.003)
+			for k in 3:
+				fx.call(sts["dark"], Vector3(gw2 - 0.04, 0.012, 0.06), 0.0, gy - gh * 0.3 + k * gh * 0.3, Vector3.ZERO, -0.006)
+	# ön tampon: alt hava girişi, sis farları, tampon çizgisi; arka: difüzör ve reflektörler
+	if not classic:
+		var iy: = lerpf(fy0, fy1, 0.12)
+		fx.call(sts["trim"], Vector3(fhw * 0.9, 0.09, 0.06), 0.0, iy)
+		for sx in [-1.0, 1.0]:
+			fx.call(sts["trim"], Vector3(0.16, 0.08, 0.06), sx * fhw * 0.72, iy + 0.01)
+			fcyl.call(sts["head"], 0.026, sx * fhw * 0.72, iy + 0.01, true, 0.02)
+		rx2.call(sts["trim"], Vector3(rhw * 1.2, 0.09, 0.06), 0.0, lerpf(ry0, ry1, 0.06))
+		for sx in [-1.0, 1.0]:
+			rx2.call(sts["tail"], Vector3(0.1, 0.025, 0.04), sx * rhw * 0.75, lerpf(ry0, ry1, 0.24), Vector3.ZERO, 0.0)
 	if d["sinif"] == "super":
-		fb.call(sts["trim"], Vector3(W * 0.5, 0.07, 0.08), 0.0, gc + 0.16)
+		fx.call(sts["trim"], Vector3(W * 0.62, 0.05, 0.12), 0.0, gc + 0.1)
+		for k in 4:
+			rx2.call(sts["dark"], Vector3(0.02, 0.12, 0.2), (float(k) - 1.5) * 0.18, gc + 0.12)
 	if chrome_b:
-		_box(sts["chrome"], Vector3(W * 0.9, 0.1, 0.12), Vector3(0, gc + 0.22, zf + 0.02))
-		_box(sts["chrome"], Vector3(W * 0.9, 0.1, 0.12), Vector3(0, gc + 0.22, zr - 0.02))
-
-	fb.call(sts["plate"], Vector3(0.52, 0.11, 0.03), 0.02, gc + 0.3)
-	fb.call(sts["plate_tr"], Vector3(0.05, 0.11, 0.035), -0.235, gc + 0.3)
-	rbx.call(sts["plate"], Vector3(0.52, 0.11, 0.03), 0.02, gc + 0.36)
-	rbx.call(sts["plate_tr"], Vector3(0.05, 0.11, 0.035), -0.235, gc + 0.36)
+		_box(sts["chrome"], Vector3(W * 0.88, 0.1, 0.12), Vector3(0, gc + 0.22, _end_z(d, W * 0.44, gc + 0.22, true) + 0.03))
+		_box(sts["chrome"], Vector3(W * 0.88, 0.1, 0.12), Vector3(0, gc + 0.22, _end_z(d, W * 0.44, gc + 0.22, false) - 0.03))
+	# plakalar (yüzeye oturur)
+	fx.call(sts["plate"], Vector3(0.52, 0.11, 0.03), 0.02, gc + 0.24)
+	fx.call(sts["plate_tr"], Vector3(0.05, 0.11, 0.035), -0.235, gc + 0.24, Vector3.ZERO, 0.008)
+	rx2.call(sts["plate"], Vector3(0.52, 0.11, 0.03), 0.02, gc + 0.36)
+	rx2.call(sts["plate_tr"], Vector3(0.05, 0.11, 0.035), -0.235, gc + 0.36, Vector3.ZERO, 0.008)
 
 	var mz: = - L * 0.5 + (ws + 0.02) * L
 	var myb: float = _interp(belt, ws + 0.02)
@@ -478,10 +575,10 @@ static func build_body_mesh(id: String) -> ArrayMesh:
 	for dt in doors:
 		var tt: = float(dt)
 		var dz: = - L * 0.5 + tt * L
-		var hy: = _interp(belt, tt) - 0.11
-		var hx: = _side_x(d, tt, hy)
+		var dhy: = _interp(belt, tt) - 0.11
+		var hx: = _side_x(d, tt, dhy)
 		for sx in [-1.0, 1.0]:
-			_box(sts["chrome"] if chrome_b else sts["trim"], Vector3(0.03, 0.025, 0.13), Vector3(sx * (hx + 0.005), hy, dz))
+			_box(sts["chrome"] if chrome_b else sts["trim"], Vector3(0.03, 0.025, 0.13), Vector3(sx * (hx + 0.005), dhy, dz))
 
 	var seams: = [ws + 0.015, tb + 0.13] if d["sinif"] == "super" else [ws + 0.015, (ws + tb) * 0.5 + 0.03, tb + 0.15]
 	for stt in seams:
@@ -508,6 +605,32 @@ static func build_body_mesh(id: String) -> ArrayMesh:
 			_box(sts["trim"], Vector3(0.02, 0.05, (tb2 - ta) * L + 0.01), Vector3(sx * (xa + 0.004), ys, - L * 0.5 + (ta + tb2) * 0.5 * L))
 			k2 += 1
 
+	# v0.27.5: polis / çevik kuvvet şeridi — gövde yanına oturan net mavi bant
+	if police:
+		for sx in [-1.0, 1.0]:
+			var nseg2: = 28
+			for k3 in nseg2:
+				var ta2: = lerpf(0.1, 0.92, float(k3) / nseg2)
+				var tb3: = lerpf(0.1, 0.92, float(k3 + 1) / nseg2)
+				var tm: = (ta2 + tb3) * 0.5
+				var bym: float = _interp(belt, clampf(tm, 0.16, 0.86))
+				var ys2: = bym - 0.3
+				var zm: = - L * 0.5 + tm * L
+				var on_arch: = false
+				for ta3 in [tf, tr]:
+					var dz3: = absf(zm - ( - L * 0.5 + ta3 * L))
+					if dz3 < arch_r + 0.05 and wr + sqrt(maxf(0.0, (arch_r + 0.05) * (arch_r + 0.05) - dz3 * dz3)) > ys2 - 0.17:
+						on_arch = true
+				if on_arch:
+					continue
+				var xs2: = _side_x(d, tm, ys2)
+				var seg_len: = (tb3 - ta2) * L + 0.004
+				var ang: float = atan2(_side_x(d, tb3, ys2) - _side_x(d, ta2, ys2), (tb3 - ta2) * L) * sx
+				_box(sts["plate_tr"], Vector3(0.008, 0.13, seg_len), Vector3(sx * (xs2 + 0.003), ys2, - L * 0.5 + tm * L), Vector3(0, ang, 0))
+				var ys3: = ys2 - 0.105
+				var xs3: = _side_x(d, tm, ys3)
+				_box(sts["trim"], Vector3(0.008, 0.035, seg_len), Vector3(sx * (xs3 + 0.003), ys3, - L * 0.5 + tm * L), Vector3(0, atan2(_side_x(d, tb3, ys3) - _side_x(d, ta2, ys3), (tb3 - ta2) * L) * sx, 0))
+
 	var ne: int = d["exhaust"]
 	for i in ne:
 		var ex: = CylinderMesh.new()
@@ -516,7 +639,8 @@ static func build_body_mesh(id: String) -> ArrayMesh:
 		ex.height = 0.16
 		ex.radial_segments = 12
 		var exx: = (float(i) - (ne - 1) * 0.5) * 0.14 + (0.0 if ne > 1 else W * 0.3)
-		st_append(sts["chrome"], ex, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(exx, gc + 0.14, zr - 0.04)))
+		var exz: float = _end_z(d, absf(exx) + 0.05, gc + 0.2, false)
+		st_append(sts["chrome"], ex, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(exx, gc + 0.14, exz - 0.02)))
 
 	_exterior_details(sts, d, L, W, gc, ws, rf, rr, rb, roof, cw, tumble, yhf, yhr, zf, zr, classic, chrome_b)
 
@@ -528,6 +652,7 @@ static func build_body_mesh(id: String) -> ArrayMesh:
 	var am: = ArrayMesh.new()
 	for k in SURF:
 		var st: SurfaceTool = sts[k]
+		st.index()   # v0.27.5: ortak köşeler birleşir — dosya ve bellek ~5 kat küçülür
 		var arr: = st.commit_to_arrays()
 		if arr[Mesh.ARRAY_VERTEX] == null or (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
 
@@ -593,20 +718,17 @@ static func _loft(grid: Array, closed: bool, pick: Callable, tvals: Array, sts: 
 			var key: String = pick.call(cen, nf, t, j) if pick.get_argument_count() == 4 else pick.call(cen, nf, t)
 			var st: SurfaceTool = sts[key]
 			var livery: = police and key == "paint"
-			var by: float = _interp(belt, t)
+			var by: float = _interp(belt, clampf(t, 0.16, 0.86))
 
 			var face_n: = (b - a).cross(dd - a)
 			var flip: = face_n.dot(nf) > 0.0
 			var tri: = [[a, na], [b, nb], [c, nc], [a, na], [c, nc], [dd, nd]]
 			if flip:
 				tri = [[a, na], [c, nc], [b, nb], [a, na], [dd, nd], [c, nc]]
+			# v0.27.5: polis şeridi yüz başına net renk (eskiden köşe rengi karışıp bulanık leke oluyordu)
+			var vc: = Color(1, 1, 1)
+			# (polis şeridi artık ayrı şerit parçaları ile çiziliyor — build_body_mesh)
 			for v in tri:
-				var vc: = Color(1, 1, 1)
-				if livery:
-
-					var vy: float = (v[0] as Vector3).y
-					vc = Color(0.05, 0.12, 0.38).lerp(Color(0.1, 0.38, 0.9), clampf((vy - (by - 0.16)) / 0.04, 0.0, 1.0))
-					vc = vc.lerp(Color(1, 1, 1), clampf((vy - (by - 0.07)) / 0.03, 0.0, 1.0))
 				st.set_color(vc)
 				st.set_normal(v[1])
 				st.add_vertex(v[0])
@@ -649,10 +771,39 @@ static func _station(d: Dictionary, t: float) -> Array:
 	var e: = clampf(minf(t, 1.0 - t) / float(d["taper"]), 0.0, 1.0)
 	e = sin(e * PI * 0.5)
 	var hw: = W * 0.5 * (0.72 + 0.28 * e)
-	var ytop: float = _interp(d["belt"], t)
+	var ytop: float = _belt_y(d, t)
 	var ybot: float = float(d["gc"]) + (1.0 - e) * 0.12
 	return [hw, ytop, ybot]
 
+
+## v0.27.5: (x, y) noktasında gövdenin ön (front) ya da arka yüzeyinin z'si — yuvarlak tampon ucu dahil
+static func _end_z(d: Dictionary, x: float, y: float, front: bool) -> float:
+	var L: float = d["L"]
+	var R: float = 0.07 if str(d["head"]) == "classic" else (0.11 if d["sinif"] == "super" else 0.15)
+	var t0: = R / L
+	var sgn: = -1.0 if front else 1.0
+	var inside: = func(t: float, inset: float) -> bool:
+		var e: = clampf(minf(t, 1.0 - t) / float(d["taper"]), 0.0, 1.0)
+		e = sin(e * PI * 0.5)
+		var hw: = float(d["W"]) * 0.5 * (0.72 + 0.28 * e) - inset
+		var ytop: float = _belt_y(d, t) - inset * 0.85
+		var ybot: = float(d["gc"]) + (1.0 - e) * 0.12 + inset * 0.55
+		var hh: = (ytop - ybot) * 0.5
+		if hw <= 0.0 or hh <= 0.0:
+			return false
+		var n: float = d["n"]
+		return pow(absf(x) / hw, n) + pow(absf(y - (ytop + ybot) * 0.5) / hh, n) <= 1.0
+	var te: = t0 if front else 1.0 - t0
+	for i in range(24, -1, -1):
+		var a: = float(i) / 24.0 * PI * 0.5
+		if inside.call(te, R * (1.0 - cos(a))):
+			return sgn * (L * 0.5 - R + R * sin(a))
+	for k in 40:
+		var tt: = t0 + float(k) * 0.005
+		var t2: = tt if front else 1.0 - tt
+		if inside.call(t2, 0.0):
+			return - L * 0.5 + t2 * L
+	return sgn * (L * 0.5 - R)
 
 static func _side_x(d: Dictionary, t: float, y: float) -> float:
 	var st: = _station(d, t)
@@ -932,10 +1083,7 @@ static func _exterior_details(sts: Dictionary, d: Dictionary, L: float, W: float
 	var az: = - L * 0.5 + (rr - 0.01) * L
 	kw.tube([Vector3(W * 0.12, roof - 0.005, az), Vector3(W * 0.12, roof + 0.03, az + 0.02), Vector3(W * 0.12, roof + 0.2, az + 0.12)], [0.012, 0.004, 0.002], "black", 5)
 
-	if not classic:
-		kw.rbox(Vector3(W * 0.55, 0.09, 0.04), Vector3(0, gc + 0.12, zf + 0.0), "black", 0.2)
-		for i in 4:
-			kw.box(Vector3(W * 0.5, 0.006, 0.02), Vector3(0, gc + 0.09 + i * 0.02, zf - 0.015), "dark_steel")
+	# v0.27.5: ön alt ızgara artık ana tampon detaylarında (build_body_mesh)
 	if classic or sinif == "suv":
 		var tr: = (float(d["foh"]) + float(d["wb"])) / L
 		for sx in [-1.0, 1.0]:
@@ -953,25 +1101,17 @@ static func _exterior_details(sts: Dictionary, d: Dictionary, L: float, W: float
 
 	var ks: = Kit.new()
 	for sx in [-1.0, 1.0]:
-		ks.box(Vector3(0.11, 0.04, 0.03), Vector3(sx * W * 0.4, yhf - 0.16, zf + 0.012), "orange")
-		ks.box(Vector3(0.11, 0.04, 0.03), Vector3(sx * W * 0.38, yhr - 0.2, zr - 0.012), "orange")
 		var tz: = - L * 0.5 + (float(d["foh"]) / L + 0.06) * L
 		var hy: float = _interp(belt, 0.15) - 0.1
 		ks.box(Vector3(0.012, 0.03, 0.07), Vector3(sx * (_side_x(d, 0.15, hy) + 0.004), hy, tz), "orange")
 	_kit_into(sts["signal"], ks)
 
-	var kh: = Kit.new()
-	for sx in [-1.0, 1.0]:
-		kh.cyl(0.035, 0.03, Vector3(sx * W * 0.32, gc + 0.14, zf + 0.005), "white", 12, Vector3(PI * 0.5, 0, 0))
-	_kit_into(sts["head"], kh)
-	var kr: = Kit.new()
-	for sx in [-1.0, 1.0]:
-		kr.box(Vector3(0.1, 0.03, 0.02), Vector3(sx * W * 0.36, gc + 0.16, zr - 0.005), "red")
-	_kit_into(sts["tail"], kr)
-
+	# amblemler: ön kaput ucu ve bagaj kapağı, yüzeye oturur
 	var kc: = Kit.new()
-	kc.cyl(0.04, 0.012, Vector3(0, yhf - 0.09, zf - 0.012), "chrome", 14, Vector3(PI * 0.5, 0, 0))
-	kc.cyl(0.035, 0.012, Vector3(0, yhr - 0.1, zr + 0.012), "chrome", 14, Vector3(PI * 0.5, 0, 0))
+	var ey: = yhf - 0.06
+	kc.cyl(0.04, 0.012, Vector3(0, ey, _end_z(d, 0.04, ey, true) - 0.002), "chrome", 14, Vector3(PI * 0.5, 0, 0))
+	var ey2: = yhr - 0.05
+	kc.cyl(0.035, 0.012, Vector3(0, ey2, _end_z(d, 0.04, ey2, false) + 0.002), "chrome", 14, Vector3(PI * 0.5, 0, 0))
 	_kit_into(sts["chrome"], kc)
 	var kd: = Kit.new()
 	var fy: float = _interp(belt, 0.82) - 0.14
@@ -992,7 +1132,7 @@ static func add_plate_labels(body: Node3D, id: String, text: String) -> void :
 		lb.outline_size = 0
 		lb.double_sided = false
 		lb.visibility_range_end = 22.0
-		lb.position = Vector3(0.035, gc + (0.3 if front else 0.36), ( - L * 0.5 - 0.034) if front else (L * 0.5 + 0.034))
+		lb.position = Vector3(0.035, gc + (0.24 if front else 0.36), _end_z(d, 0.28, gc + (0.24 if front else 0.36), front) + (-0.024 if front else 0.024))
 		lb.rotation.y = PI if front else 0.0
 		body.add_child(lb)
 
@@ -1048,10 +1188,22 @@ static func add_decor(body: Node3D, id: String, rng: RandomNumberGenerator = nul
 		lb.outline_size = 0
 		lb.double_sided = false
 		lb.visibility_range_end = 30.0
-		var t: = lerpf(float(cab[2]), rb, 0.55)
-		var yb: float = _interp(belt, rb)
-		lb.position = Vector3(0, lerpf(yb, roof, 0.45), - L * 0.5 + t * L + 0.02)
-		lb.rotation = Vector3(-0.6 if d["pillar"] in ["sedan", "fast"] else -0.15, 0, 0)
+		# v0.27.5: yazı arka camın yüzeyine, camın eğimiyle; daha küçük
+		lb.pixel_size = 0.0026
+		var rr2: float = cab[2]
+		var p_of: = func(f: float) -> Vector3:
+			var tt: = lerpf(rr2, rb, f)
+			var yb2: float = _interp(belt, rb)
+			var yy: = lerpf(roof, yb2, pow(f, 1.3 if d["pillar"] != "wagon" else 2.6))
+			return Vector3(0, yy, - L * 0.5 + tt * L)
+		var pa: Vector3 = p_of.call(0.5)
+		var pb: Vector3 = p_of.call(0.62)
+		var dirv: = (pb - pa).normalized()
+		var nrm: = Vector3(0, dirv.z, -dirv.y)
+		if nrm.z < 0.0:
+			nrm = -nrm
+		lb.position = pa + nrm * 0.012
+		lb.rotation = Vector3(atan2(-dirv.y, dirv.z) - PI * 0.5, 0, 0)
 		body.add_child(lb)
 
 static func _tissue(k: Kit) -> void :

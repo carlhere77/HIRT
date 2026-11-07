@@ -194,11 +194,13 @@ func _build_visual() -> void :
 		for sx in ([] if model_id == "sivil_polis" else [-1.0, 1.0]):
 			var lbl: = Label3D.new()
 			lbl.text = "POLİS" if model_id == "polis" else "ÇEVİK KUVVET"
-			lbl.font_size = 44 if model_id == "polis" else 34
+			lbl.font_size = 38 if model_id == "polis" else 30
 			lbl.pixel_size = 0.01
-			lbl.position = Vector3(sx * (W * 0.5 + 0.012), float(d["belt"][2][1]) - 0.2, 0.1)
+			lbl.position = Vector3(sx * (W * 0.5 + 0.012), float(d["belt"][2][1]) - 0.15, 0.1)
+			lbl.position.y = float(CarModels._interp(d["belt"], 0.5)) - 0.3
+			lbl.position.x = sx * (CarModels._side_x(d, 0.52, lbl.position.y) + 0.012)
 			lbl.rotation.y = sx * PI * 0.5
-			lbl.modulate = Color(0.06, 0.15, 0.5)
+			lbl.modulate = Color(1, 1, 1)   # v0.27.5: mavi şeridin üstünde beyaz yazı
 			lbl.outline_size = 0
 			add_child(lbl)
 		_siren_light = OmniLight3D.new()
