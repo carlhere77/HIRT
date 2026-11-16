@@ -140,6 +140,7 @@ static func _living(w: WorldBuilder, o: Vector3, r: Rect2, lux: int, fireplace: 
 	var tvw: float = [0.9, 1.2, 1.4, 1.9][lux]
 	w.box(Vector3(0.06, tvw * 0.58, tvw), Vector3(tvx + 0.05, 1.05, c.z), Tex.color_mat(Color(0.03, 0.03, 0.035), 0.15, 0.3), false)
 	w.box(Vector3(0.01, tvw * 0.52, tvw - 0.08), Vector3(tvx - 0.0, 1.05, c.z), Tex.emissive_mat(Color(0.35, 0.5, 0.75), 0.6), false)
+	w.tv_spots.append({"c": Vector3(tvx - 0.005, 1.05, c.z), "n": Vector3(-1, 0, 0), "size": Vector2(tvw - 0.08, tvw * 0.52), "ad": "Salon televizyonu"})
 
 	var window_mat: = Tex.emissive_mat(Color(0.75, 0.86, 1.0), 0.9)
 	w.box(Vector3(1.8, 1.3, 0.04), Vector3(c.x - 0.5, 1.55, z0 + 0.05), window_mat, false)
@@ -250,6 +251,7 @@ static func _living_villa(w: WorldBuilder, o: Vector3, r: Rect2) -> void :
 	w.box(Vector3(0.1, 2.2, 3.0), Vector3(tvx, 1.3, c.z - 0.3), Tex.color_mat(Color(0.25, 0.18, 0.12), 0.6), false)
 	w.box(Vector3(0.06, 1.15, 2.0), Vector3(tvx - 0.08, 1.35, c.z - 0.3), black, false)
 	w.box(Vector3(0.01, 1.05, 1.9), Vector3(tvx - 0.12, 1.35, c.z - 0.3), Tex.emissive_mat(Color(0.3, 0.55, 0.8), 0.7), false)
+	w.tv_spots.append({"c": Vector3(tvx - 0.125, 1.35, c.z - 0.3), "n": Vector3(-1, 0, 0), "size": Vector2(1.9, 1.05), "ad": "Salon televizyonu"})
 	w.box(Vector3(0.45, 0.4, 2.6), Vector3(tvx - 0.3, 0.2, c.z - 0.3), white)
 
 	var ix: = x0 + r.size.x - 1.2

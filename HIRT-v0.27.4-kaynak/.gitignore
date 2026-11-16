@@ -1,0 +1,3 @@
+
+# v0.62.0: godot_cef tarayıcı dosyaları çok büyük (yüzlerce MB) — depoya konmaz, sürümden indirilir
+addons/godot_cef/bin/

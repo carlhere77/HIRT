@@ -6,7 +6,7 @@ extends CanvasLayer
 signal request(action: String, arg: Variant)
 
 const ACCENT: = Color(1.0, 0.78, 0.25)
-const VERSION: = "v0.61.0 • Windows"
+const VERSION: = "v0.62.0 • Windows"
 const TIPS: = [
 	"Kılık değiştirmek (giyim mağazası ya da berber) aranma seviyeni bir yıldız düşürür.", 
 	"Evin güvenli bölgedir; polis seni orada daha çabuk unutur.", 
@@ -405,7 +405,7 @@ func _show_credits() -> void :
 	_clear()
 	var v: = _panel(700, 520)
 	_lbl(v, "Yapımcılar", 36, ACCENT)
-	var t: = _lbl(v, "HIRT: Mahallenin Hâkimi\n\nOyun tasarımı, programlama, prosedürel grafik ve ses:\nClaude (Anthropic) ile birlikte geliştirildi\n\nTüm karakterler, mekânlar ve olaylar kurgusaldır.\nGerçek kişi ve işletmelerle benzerlik tesadüftür.\n\nMüzik: Hicaz makamında, koddan sentezlenmiş saz ve darbuka.\n\nYıldırım Konsept araç modeli: \"Car Concept\" — Eric Chadwick, Darmstadt Graphics Group (Khronos glTF örnekleri), CC BY 4.0; oyun için uyarlandı.", 20)
+	var t: = _lbl(v, "HIRT: Mahallenin Hâkimi\n\nOyun tasarımı, programlama, prosedürel grafik ve ses:\nClaude (Anthropic) ile birlikte geliştirildi\n\nTüm karakterler, mekânlar ve olaylar kurgusaldır.\nGerçek kişi ve işletmelerle benzerlik tesadüftür.\n\nMüzik: Hicaz makamında, koddan sentezlenmiş saz ve darbuka.\n\nYıldırım Konsept araç modeli: \"Car Concept\" — Eric Chadwick, Darmstadt Graphics Group (Khronos glTF örnekleri), CC BY 4.0; oyun için uyarlandı.\n\nGömülü tarayıcı: Godot CEF — Delton Ding (MIT) ve Chromium Embedded Framework (BSD). YouTube içerikleri resmî YouTube oynatıcısıyla oynatılır; YouTube, Google LLC'nin markasıdır.", 20)
 	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	t.custom_minimum_size = Vector2(650, 0)
 	var sp: = Control.new()

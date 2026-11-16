@@ -666,6 +666,7 @@ static func _kiraathane_interior(w: WorldBuilder, rng: RandomNumberGenerator, fr
 	# TV (bölme duvarında, salona dönük) ve duvar saati, futbol atkısı, çerçeveli manzara
 	w.box(Vector3(1.3, 0.75, 0.06), Vector3(cx - 4.2, 2.45, zp + 0.14), Tex.color_mat(Color(0.03, 0.03, 0.04), 0.3), false)
 	w.box(Vector3(1.22, 0.67, 0.01), Vector3(cx - 4.2, 2.45, zp + 0.175), Tex.emissive_mat(Color(0.2, 0.45, 0.25), 0.8), false)
+	w.tv_spots.append({"c": Vector3(cx - 4.2, 2.45, zp + 0.18), "n": Vector3(0, 0, 1), "size": Vector2(1.22, 0.67), "ad": "Kahvehane televizyonu"})
 	w.box(Vector3(0.34, 0.34, 0.03), Vector3(cx + 4.0, 2.6, zp + 0.115), cream, false)
 	w.box(Vector3(0.012, 0.13, 0.01), Vector3(cx + 4.0, 2.64, zp + 0.135), dark_wood, false)
 	w.box(Vector3(2.2, 0.22, 0.02), Vector3(cx - 6.82, 2.5, front.z - 3.0), Tex.color_mat(Color(0.75, 0.1, 0.12), 0.8), false, PI * 0.5)

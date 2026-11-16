@@ -30,6 +30,8 @@ var building_rects: Array = []
 var walkin_rects: Array = []   # v0.42.2: içine girilen binalar (çeteler içeride doğabilir)
 var sidewalk_loops: Array = []
 var points: Dictionary = {}
+## v0.62.0: televizyon ekranları (YouTube) — {c: ekran merkezi, n: baktığı yön, size: Vector2, ad, off}
+var tv_spots: Array = []
 var parking_spots: Array = []
 var graph: = AStar3D.new()
 var patrol_route: Array = []

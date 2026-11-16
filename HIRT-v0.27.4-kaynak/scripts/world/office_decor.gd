@@ -144,6 +144,7 @@ static func _lounge(w, wood: Material, dark: Material, leather: Material, brass:
 	w.box(Vector3(1.6, 0.92, 0.06), tv + Vector3(0, 1.55, -0.08), black, false)
 	w.box(Vector3(1.5, 0.84, 0.01), tv + Vector3(0, 1.55, -0.04), Tex.emissive_mat(Color(0.12, 0.35, 0.22), 0.7), false)
 	w.label("HIRT TV · MAÇ ÖZETİ", tv + Vector3(0, 1.55, -0.03), 18, Color(1, 1, 1), 0, 2)
+	w.tv_spots.append({"c": tv + Vector3(0, 1.55, -0.035), "n": Vector3(0, 0, 1), "size": Vector2(1.5, 0.84), "ad": "Ofis televizyonu", "off": 0.02})
 	# kitaplık (doğu bölmesine yaslı)
 	var bk: = Vector3(X1 - 0.25, 0, 22.3)
 	w.box(Vector3(0.4, 2.2, 1.5), bk + Vector3(0, 1.1, 0), wood)

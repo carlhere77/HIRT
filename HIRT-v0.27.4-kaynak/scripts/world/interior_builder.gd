@@ -202,6 +202,7 @@ static func build_home(w: WorldBuilder) -> void :
 	w.box(Vector3(0.06, 0.78, 1.32), o + Vector3(0.25, 1.05, -1.8), Tex.color_mat(Color(0.03, 0.03, 0.035), 0.15, 0.3), false)
 	var screen: = Tex.emissive_mat(Color(0.35, 0.5, 0.75), 0.6)
 	w.box(Vector3(0.01, 0.7, 1.24), o + Vector3(0.215, 1.05, -1.8), screen, false)
+	w.tv_spots.append({"c": o + Vector3(0.21, 1.05, -1.8), "n": Vector3(-1, 0, 0), "size": Vector2(1.24, 0.7), "ad": "Evdeki televizyon"})
 	w.box(Vector3(0.2, 0.3, 0.2), o + Vector3(0.2, 0.65, -2.55), Tex.color_mat(Color(0.1, 0.1, 0.1)), false)
 	w.box(Vector3(0.25, 0.08, 0.15), o + Vector3(0.2, 0.54, -1.2), Tex.color_mat(Color(0.12, 0.12, 0.12)), false)
 

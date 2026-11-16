@@ -17,6 +17,8 @@ var _rpm_pivot: Node3D
 var _gear_lbl: Label3D
 var _kmh_lbl: Label3D
 var _scr_lbl: Label3D
+## v0.62.0: orta ekranın YouTube denetleyicisi (park hâlindeyken)
+var media: VehicleMediaController
 var _face_mat: StandardMaterial3D
 var _scr_mat: StandardMaterial3D
 var _light: OmniLight3D
@@ -179,6 +181,7 @@ func setup(p_car: Node3D) -> void:
 	_scr_lbl.position.z = 0.0145
 	_scr_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	scr.add_child(_scr_lbl)
+	media = VehicleMediaController.attach(self, car, scr, Vector3(0, 0, 0.016), Vector2(0.215, 0.125))
 	# --- tavan lambası (yalnız gece, kokpit görünümünde)
 	_light = OmniLight3D.new()
 	_light.position = Vector3(0, float(g["roof"]) - 0.12, zd + 0.75)
@@ -189,6 +192,11 @@ func setup(p_car: Node3D) -> void:
 	_light.visible = false
 	add_child(_light)
 	_refresh_text()
+
+## v0.62.0: video oynarken ekrandaki saat/radyo yazısı gizlenir (oynatıcının önünde öğe olmasın)
+func set_screen_text_visible(on: bool) -> void:
+	if _scr_lbl != null:
+		_scr_lbl.visible = on
 
 func set_view(cockpit: bool) -> void:
 	_cockpit_view = cockpit
