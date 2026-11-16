@@ -41,7 +41,9 @@ static func build(w, asphalt: Material, paint: Material, metal: Material) -> voi
 	var green := Tex.emissive_mat(Color(0.1, 0.85, 0.35), 1.6)
 
 	# zemin döşemesi: üstü yolla aynı hizada (y = 0); giriş yolu çarpışmalı ve aynı hizada
-	w.box(Vector3(52, 0.2, 48), Vector3(CX, -0.1, CZ), asphalt)
+	# v0.27.6: zemin, bölgenin 100x100 zemin plakasıyla aynı yükseklikteydi (y=0) → titreşen/karışan zemin (z-fighting).
+	# Otopark döşemesi 1 cm yükseltildi; zemin kat çizgileri ve renkli alanlar da üstüne kaldırıldı.
+	w.box(Vector3(52, 0.2, 48), Vector3(CX, -0.09, CZ), asphalt)
 	w.box(Vector3(9, 0.04, 29), Vector3(134, 0.005, -13.5), asphalt, false)
 	w.roads.append(Rect2(129.5, -29, 9, 29))
 	w.building_rects.append(Rect2(108, -76, 58, 48))
@@ -49,6 +51,7 @@ static func build(w, asphalt: Material, paint: Material, metal: Material) -> voi
 	for fi in FLOORS:
 		var y := fi * H
 		var top := _top(fi)
+		var mk: = top + (0.012 if fi == 0 else 0.0)
 		if fi > 0:
 			# ana döşeme + rampa bölgesinin yalnız iki ucundaki sahanlıklar (orta kısım rampalara açık)
 			w.box(Vector3(STRIP - X0, 0.3, 48), Vector3((X0 + STRIP) * 0.5, top - 0.15, CZ), deck)
@@ -73,20 +76,20 @@ static func build(w, asphalt: Material, paint: Material, metal: Material) -> voi
 			var nl: int = row[4]
 			for k in nl:
 				var lz := z_first + k * 3.0
-				w.box(Vector3(rx1 - rx0, 0.012, 0.12), Vector3((rx0 + rx1) * 0.5, top + 0.006, lz), white, false)
+				w.box(Vector3(rx1 - rx0, 0.012, 0.12), Vector3((rx0 + rx1) * 0.5, mk + 0.006, lz), white, false)
 			var span := (nl - 1) * 3.0
-			w.box(Vector3(0.12, 0.012, span), Vector3(rx1 if rx0 < 130 else rx0, top + 0.006, z_first + span * 0.5), white, false)
+			w.box(Vector3(0.12, 0.012, span), Vector3(rx1 if rx0 < 130 else rx0, mk + 0.006, z_first + span * 0.5), white, false)
 			for k in nl - 1:
 				w.box(Vector3(0.25, 0.12, 1.6), Vector3(row[2], top + 0.06, z_first + 1.5 + k * 3.0), conc, false)
 		# sürüş okları ve orta kesik çizgi; rampa yönü okları
 		for k in 8:
-			w.box(Vector3(0.12, 0.012, 2.0), Vector3(131.5, top + 0.006, -70.0 + k * 5.5), yellow, false)
+			w.box(Vector3(0.12, 0.012, 2.0), Vector3(131.5, mk + 0.006, -70.0 + k * 5.5), yellow, false)
 		for az in [-62.0, -42.0]:
 			for side in [-1.0, 1.0]:
 				var ax: float = 131.5 + side * 4.0
-				w.box(Vector3(0.35, 0.012, 2.4), Vector3(ax, top + 0.006, az), white, false)
-				w.box(Vector3(1.2, 0.012, 0.3), Vector3(ax, top + 0.006, az + side * 1.1), white, false, side * 0.6)
-				w.box(Vector3(1.2, 0.012, 0.3), Vector3(ax, top + 0.006, az + side * 1.1), white, false, -side * 0.6)
+				w.box(Vector3(0.35, 0.012, 2.4), Vector3(ax, mk + 0.006, az), white, false)
+				w.box(Vector3(1.2, 0.012, 0.3), Vector3(ax, mk + 0.006, az + side * 1.1), white, false, side * 0.6)
+				w.box(Vector3(1.2, 0.012, 0.3), Vector3(ax, mk + 0.006, az + side * 1.1), white, false, -side * 0.6)
 		# tavan: floresanlar, boru hatları, iki lamba
 		var ceil_y := (fi + 1) * H - 0.32 if fi < FLOORS - 1 else 13.55
 		for lx in [119.0, 131.5, 144.0]:
@@ -284,14 +287,14 @@ static func _details(w, conc: Material, white: Material, yellow: Material, steel
 	# --- zemin kat: engelli yerleri, elektrikli araç şarjı, motosiklet/bisiklet alanı
 	var blue := Tex.color_mat(Color(0.12, 0.35, 0.8), 0.6)
 	for z in [-71.0, -68.0]:
-		w.box(Vector3(4.6, 0.014, 2.6), Vector3(119.0, 0.008, z), blue, false)
+		w.box(Vector3(4.6, 0.01, 2.6), Vector3(119.0, 0.017, z), blue, false)
 		w.label("ENGELLİ", Vector3(119.0, 0.02, z), 60, Color.WHITE, PI * 0.5, 0).rotation.x = - PI * 0.5
 	for k in 2:
 		var ez := -36.0 + k * 3.0
 		w.box(Vector3(0.45, 1.5, 0.35), Vector3(116.2, 0.75, ez), Tex.color_mat(Color(0.95, 0.95, 0.95), 0.4))
 		w.box(Vector3(0.3, 0.25, 0.02), Vector3(116.2, 1.15, ez + 0.18), Tex.emissive_mat(Color(0.1, 0.9, 0.4), 1.5), false)
 		w.label("ŞARJ", Vector3(116.2, 1.62, ez + 0.18), 18, Color(0.1, 0.6, 0.2), 0.0, 2)
-		w.box(Vector3(4.6, 0.014, 2.6), Vector3(119.0, 0.008, ez), Tex.color_mat(Color(0.1, 0.55, 0.25), 0.6), false)
+		w.box(Vector3(4.6, 0.01, 2.6), Vector3(119.0, 0.017, ez), Tex.color_mat(Color(0.1, 0.55, 0.25), 0.6), false)
 	# bisiklet park demiri ve motosiklet alanı (giriş yanında, dışarıda)
 	for k in 6:
 		w.box(Vector3(0.05, 0.8, 0.7), Vector3(110.5 + k * 0.8, 0.4, -26.0), steel, false)

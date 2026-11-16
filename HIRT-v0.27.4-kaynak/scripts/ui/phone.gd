@@ -60,8 +60,16 @@ const WALLS: = [
 	[Color(0.02, 0.05, 0.16), Color(0.05, 0.3, 0.6)], 
 	[Color(0.25, 0.02, 0.06), Color(0.95, 0.35, 0.25)], 
 	[Color(0.05, 0.12, 0.05), Color(0.55, 0.75, 0.2)], 
+	[Color(0.0, 0.0, 0.0), Color(0.85, 0.65, 0.1)], 
+	[Color(0.12, 0.0, 0.2), Color(0.1, 0.85, 0.85)], 
+	[Color(0.3, 0.05, 0.0), Color(0.95, 0.8, 0.3)], 
 ]
+const APP_TIER: = {"fener": 1, "navi": 2, "uydu": 3}
 const APPS: = [
+	["karanlik", "KaranlıkAğ", "◆", Color(0.07, 0.07, 0.09)], 
+	["fener", "Fener", "F", Color(0.95, 0.85, 0.35)], 
+	["navi", "Navigasyon", "N", Color(0.15, 0.7, 0.95)], 
+	["uydu", "Uydu", "U", Color(0.2, 0.3, 0.6)], 
 	["mesaj", "Mesajlar", "M", Color(0.2, 0.75, 0.35)], 
 	["rehber", "Rehber", "R", Color(0.2, 0.55, 0.95)], 
 	["harita", "Harita", "H", Color(0.95, 0.55, 0.15)], 
@@ -74,9 +82,38 @@ const APPS: = [
 	["galeri", "Galeri", "Ga", Color(0.95, 0.45, 0.35)], 
 	["gram", "Mahallegram", "Mg", Color(0.85, 0.25, 0.55)], 
 	["hava", "Hava", "Hv", Color(0.25, 0.6, 0.95)], 
+	["ezan", "Ezan Vakti", "☾", Color(0.04, 0.32, 0.28)], 
 	["hesap", "Hesap", "=", Color(0.3, 0.3, 0.34)], 
 	["ayarlar", "Ayarlar", "A", Color(0.5, 0.5, 0.55)], 
 ]
+## v0.28.0: telefon modelleri ve kılıflar (Telefoncu Baran'dan alınır)
+const MODELS: = [
+	{"ad": "Kasa K1", "fiyat": 0, "radius": 26, "notch": "bar", "bezel": 18, "renk": Color(0.12, 0.12, 0.13), "ozellik": "Temel uygulamalar."},
+	{"ad": "Nova X", "fiyat": 650, "radius": 40, "notch": "notch", "bezel": 12, "renk": Color(0.16, 0.18, 0.22), "ozellik": "Fener uygulaması, 3 yeni duvar kâğıdı, harita paketi +1 gün."},
+	{"ad": "Nova Pro", "fiyat": 1200, "radius": 46, "notch": "island", "bezel": 9, "renk": Color(0.33, 0.3, 0.27), "ozellik": "Fener + Navigasyon (her dükkâna rota), harita paketi +2 gün."},
+	{"ad": "Nova Ultra", "fiyat": 2500, "radius": 50, "notch": "hole", "bezel": 7, "renk": Color(0.07, 0.08, 0.1), "ozellik": "Hepsi + Uydu harita (geniş mini harita) ve Asistan (ana ekranda görev mesafesi)."},
+]
+const CASES: = {
+	"": ["Kılıfsız", 0, Color(0, 0, 0, 0), ""],
+	"deri": ["Siyah Deri", 120, Color(0.09, 0.07, 0.06), "dikis"],
+	"karbon": ["Karbon Fiber", 180, Color(0.13, 0.13, 0.14), "karbon"],
+	"kirmizi": ["Kırmızı Silikon", 90, Color(0.62, 0.08, 0.1), ""],
+	"altin": ["Altın Kaplama", 450, Color(0.78, 0.6, 0.2), "parlak"],
+	"kamuflaj": ["Kamuflaj", 150, Color(0.27, 0.32, 0.18), "kamuflaj"],
+	"neon": ["Neon Mor", 130, Color(0.55, 0.15, 0.85), "parlak"],
+	"hirt": ["HIRT Özel (siyah-sarı)", 300, Color(0.08, 0.08, 0.08), "hirt"],
+}
+var _case_deco: Control
+var _corner_mask: Control
+var _sc: ScrollContainer
+var _home_bar: Button
+var _side_btns: Array = []
+var _notch: Panel
+var _fener: SpotLight3D
+
+static func tier() -> int:
+	return clampi(int(Game.flags.get("phone_tier", 0)), 0, 3)
+
 const DAYS: = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"]
 
 func _ready() -> void :
@@ -119,14 +156,14 @@ func _ready() -> void :
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	screen.add_child(dim)
 
-	var notch: = Panel.new()
+	_notch = Panel.new()
 	var nsb: = StyleBoxFlat.new()
-	nsb.bg_color = Color(0.02, 0.02, 0.02)
+	nsb.bg_color = Color(0.0, 0.0, 0.0)
 	nsb.set_corner_radius_all(10)
-	notch.add_theme_stylebox_override("panel", nsb)
-	notch.position = Vector2((W - 24) * 0.5 - 45, 6)
-	notch.size = Vector2(90, 20)
-	screen.add_child(notch)
+	_notch.add_theme_stylebox_override("panel", nsb)
+	_notch.position = Vector2((W - 24) * 0.5 - 45, 6)
+	_notch.size = Vector2(90, 20)
+	screen.add_child(_notch)
 	status_lbl = _lbl(screen, "", 14, Color(1, 1, 1, 0.95))
 	status_lbl.position = Vector2(18, 6)
 	status_lbl.size = Vector2(80, 20)
@@ -149,6 +186,7 @@ func _ready() -> void :
 	title_lbl.size = Vector2(W - 24 - 140, 26)
 	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var sc: = ScrollContainer.new()
+	_sc = sc
 	sc.position = Vector2(10, 66)
 	sc.size = Vector2(W - 44, H - 24 - 66 - 30)
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -173,6 +211,7 @@ func _ready() -> void :
 	bar.focus_mode = Control.FOCUS_NONE
 	bar.pressed.connect( func(): open_app(""))
 	screen.add_child(bar)
+	_home_bar = bar
 	_flash = ColorRect.new()
 	_flash.color = Color(1, 1, 1, 0)
 	_flash.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -192,8 +231,129 @@ func _ready() -> void :
 	_toast_lbl.custom_minimum_size = Vector2(300, 0)
 	_toast.visible = false
 	root.add_child(_toast)
+	_case_deco = Control.new()
+	_case_deco.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_case_deco.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_case_deco.draw.connect(_draw_case)
+	body.add_child(_case_deco)
+	body.move_child(_case_deco, 0)
+	_corner_mask = Control.new()
+	_corner_mask.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_corner_mask.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_corner_mask.draw.connect(_draw_corners)
+	body.add_child(_corner_mask)
 	_set_wall(int(Game.flags.get("tel_wall", 0)))
+	apply_style()
 	body.visible = false
+
+## v0.28.0: model + kılıfa göre gövde: köşe yuvarlaklığı, çerçeve, çentik/ada/delik kamera, yan tuşlar
+func apply_style() -> void:
+	var m: Dictionary = MODELS[tier()]
+	var c: Array = CASES.get(str(Game.flags.get("tel_case", "")), CASES[""])
+	var sb: = StyleBoxFlat.new()
+	sb.bg_color = Color(0.02, 0.02, 0.025)
+	sb.set_corner_radius_all(int(m["radius"]))
+	var cased: bool = (c[2] as Color).a > 0.0
+	sb.set_border_width_all(10 if cased else 4)
+	sb.border_color = (c[2] as Color) if cased else (m["renk"] as Color).lightened(0.25)
+	sb.shadow_color = Color(0, 0, 0, 0.6)
+	sb.shadow_size = 22
+	sb.anti_aliasing = true
+	body.add_theme_stylebox_override("panel", sb)
+	var bz: float = float(m["bezel"])
+	screen.position = Vector2(bz, bz + (10 if m["notch"] == "bar" else 0))
+	screen.size = Vector2(W - bz * 2, H - bz * 2 - (22 if m["notch"] == "bar" else 0))
+	var ns: StyleBoxFlat = _notch.get_theme_stylebox("panel")
+	match str(m["notch"]):
+		"bar":
+			_notch.visible = false
+		"notch":
+			_notch.visible = true
+			_notch.size = Vector2(120, 26)
+			_notch.position = Vector2(screen.size.x * 0.5 - 60, -8)
+			ns.set_corner_radius_all(12)
+		"island":
+			_notch.visible = true
+			_notch.size = Vector2(96, 26)
+			_notch.position = Vector2(screen.size.x * 0.5 - 48, 6)
+			ns.set_corner_radius_all(13)
+		"hole":
+			_notch.visible = true
+			_notch.size = Vector2(16, 16)
+			_notch.position = Vector2(screen.size.x * 0.5 - 8, 9)
+			ns.set_corner_radius_all(8)
+	# ekran öğelerini yeni ekran boyutuna göre yerleştir
+	var sw: = screen.size.x
+	var sh: = screen.size.y
+	status_r.position = Vector2(sw - 118, 7)
+	title_lbl.size = Vector2(sw - 140, 26)
+	if _sc:
+		_sc.size = Vector2(sw - 20, sh - 66 - 30)
+		content.custom_minimum_size = Vector2(sw - 26, 0)
+	if _home_bar:
+		_home_bar.position = Vector2(sw * 0.5 - 60, sh - 22)
+	if _case_deco:
+		_case_deco.queue_redraw()
+	if _corner_mask:
+		_corner_mask.queue_redraw()
+
+## ekranın köşelerini gövdenin yuvarlak iç kenarına göre maskeler
+func _draw_corners() -> void:
+	var m: Dictionary = MODELS[tier()]
+	var r: float = maxf(4.0, float(m["radius"]) - float(m["bezel"]) * 0.6)
+	var rc: = Rect2(screen.position, screen.size)
+	var col: = Color(0.02, 0.02, 0.025)
+	for k in 4:
+		var corner: Vector2 = [rc.position, Vector2(rc.end.x, rc.position.y), rc.end, Vector2(rc.position.x, rc.end.y)][k]
+		var center: Vector2 = corner + Vector2(r if k in [0, 3] else -r, r if k in [0, 1] else -r)
+		var a0: float = [PI, -PI * 0.5, 0.0, PI * 0.5][k]
+		var pts: = PackedVector2Array([corner])
+		for i in 9:
+			var a: = a0 + PI * 0.5 * float(i) / 8.0
+			pts.append(center + Vector2(cos(a), sin(a)) * r)
+		_corner_mask.draw_colored_polygon(pts, col)
+
+func _draw_case() -> void:
+	var m: Dictionary = MODELS[tier()]
+	var c: Array = CASES.get(str(Game.flags.get("tel_case", "")), CASES[""])
+	var col: Color = (c[2] as Color) if (c[2] as Color).a > 0.0 else (m["renk"] as Color)
+	# yan tuşlar (ses +/- solda, güç sağda)
+	_case_deco.draw_rect(Rect2(-5, 120, 5, 46), col.lightened(0.15))
+	_case_deco.draw_rect(Rect2(-5, 176, 5, 46), col.lightened(0.15))
+	_case_deco.draw_rect(Rect2(W, 150, 5, 70), col.lightened(0.15))
+	# kılıf deseni (çerçeve üstünde)
+	var pat: String = str(c[3])
+	var y0: = int(m["radius"])
+	var y1: = int(H) - int(m["radius"])
+	var r: = RandomNumberGenerator.new()
+	r.seed = 9
+	match pat:
+		"dikis":
+			for k in range(y0, y1, 14):
+				_case_deco.draw_line(Vector2(4, k), Vector2(4, k + 7), Color(0.7, 0.6, 0.45, 0.6), 1.0)
+				_case_deco.draw_line(Vector2(W - 4, k), Vector2(W - 4, k + 7), Color(0.7, 0.6, 0.45, 0.6), 1.0)
+		"karbon":
+			for k in range(y0, y1, 6):
+				_case_deco.draw_line(Vector2(1, k), Vector2(8, k + 3), Color(1, 1, 1, 0.08), 1.0)
+				_case_deco.draw_line(Vector2(W - 8, k), Vector2(W - 1, k + 3), Color(1, 1, 1, 0.08), 1.0)
+		"kamuflaj":
+			for k in 40:
+				var y: = r.randf_range(y0, y1)
+				var x: = 4.0 if k % 2 == 0 else W - 4.0
+				_case_deco.draw_circle(Vector2(x, y), r.randf_range(3, 6), [Color(0.16, 0.2, 0.1), Color(0.45, 0.4, 0.25), Color(0.1, 0.12, 0.08)][k % 3])
+		"parlak":
+			_case_deco.draw_line(Vector2(6, 30), Vector2(6, H * 0.45), Color(1, 1, 1, 0.35), 2.0)
+		"hirt":
+			for k in range(y0, y1 - 24, 24):
+				_case_deco.draw_rect(Rect2(1, k, 8, 12), Color(1.0, 0.78, 0.1))
+				_case_deco.draw_rect(Rect2(W - 9, k + 12, 8, 12), Color(1.0, 0.78, 0.1))
+	if str(m["notch"]) == "bar":
+		# eski model: üst hoparlör ızgarası + alt ana tuş
+		_case_deco.draw_rect(Rect2(W * 0.5 - 30, 10, 60, 5), Color(0.25, 0.25, 0.27))
+		_case_deco.draw_circle(Vector2(W * 0.5 - 50, 12), 3.5, Color(0.1, 0.12, 0.2))
+		_case_deco.draw_arc(Vector2(W * 0.5, H - 14), 9.0, 0, TAU, 24, Color(0.35, 0.35, 0.38), 2.0)
+	# ekran camı parlaması
+	_case_deco.draw_line(Vector2(W * 0.62, 14), Vector2(W - 14, H * 0.22), Color(1, 1, 1, 0.05), 18.0)
 
 func setup(m: Node) -> void :
 	main = m
@@ -303,7 +463,7 @@ func _process(delta: float) -> void :
 	_layout()
 	var t: float = Game.day_time
 	status_lbl.text = "%02d:%02d" % [int(t), int(fmod(t, 1.0) * 60.0)]
-	status_r.text = "%s  ▮▮▮ %d%%" % ["4.5G", 100 - int(fmod(float(Game.day) * 7.0 + t, 70.0))]
+	status_r.text = "%s  ▂▄▆█  %d%% ▮" % [["4G", "4.5G", "5G", "5G+"][tier()], 100 - int(fmod(float(Game.day) * 7.0 + t, 70.0))]
 	if not _call.is_empty() and _call.get("accepted", false):
 		_typing += delta
 		var full: String = _call["lines"][_call_i]
@@ -394,7 +554,13 @@ func _show(app: String, arg: Variant, _pushed: bool) -> void :
 		"ayarlar": _app_settings()
 		"gram": _app_gram()
 		"hava": _app_weather()
+		"ezan": _app_ezan()
 		"hesap": _app_calc()
+		"karanlik": _app_darkweb()
+		"dw_urun": _app_dw_product(str(arg))
+		"fener": _app_fener()
+		"navi": _app_navi()
+		"uydu": _app_uydu()
 		"cagri": _app_call_screen()
 	_focus_first.call_deferred()
 
@@ -455,47 +621,95 @@ func _card(text: String, size: int = 15, col: Color = Color(1, 1, 1)) -> Label:
 
 func _home() -> void :
 	var t: float = Game.day_time
-	var clock: = _lbl(content, "%02d:%02d" % [int(t), int(fmod(t, 1.0) * 60.0)], 56, Color(1, 1, 1))
+	var clock: = _lbl(content, "%02d:%02d" % [int(t), int(fmod(t, 1.0) * 60.0)], 48, Color(1, 1, 1))
 	clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	clock.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.4))
-	clock.add_theme_constant_override("outline_size", 4)
+	clock.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.35))
+	clock.add_theme_constant_override("outline_size", 5)
 	var dl: = _lbl(content, "%s · Gün %d  ·  %s" % [DAYS[(Game.day - 1) % 7], Game.day, "Gece" if Game.is_night() else "Gündüz"], 15, Color(1, 1, 1, 0.85))
 	dl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	# v0.28.0: cam efekti widget: para + model (+ Ultra asistan)
+	var wg: = PanelContainer.new()
+	var ws: = StyleBoxFlat.new()
+	ws.bg_color = Color(1, 1, 1, 0.12)
+	ws.set_corner_radius_all(18)
+	ws.border_color = Color(1, 1, 1, 0.22)
+	ws.set_border_width_all(1)
+	ws.content_margin_left = 14
+	ws.content_margin_right = 14
+	ws.content_margin_top = 8
+	ws.content_margin_bottom = 8
+	wg.add_theme_stylebox_override("panel", ws)
+	var wtxt: = "₺ %d   ·   %s" % [Game.money, MODELS[tier()]["ad"]]
+	if tier() >= 3 and main and main.missions and main.missions.target != null:
+		var tg: Vector3 = main.missions.target
+		wtxt += "\nAsistan: görev hedefi %d m uzakta" % int(tg.distance_to(main.player.global_position))
+	var wl: = _lbl(wg, wtxt, 14, Color(1, 1, 1, 0.95))
+	wl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	content.add_child(wg)
 	var unread: = unread_count()
 	if unread > 0:
 		_btn(content, "  %d okunmamış mesaj — %s" % [unread, _last_from()], func(): _push("mesaj", null), Color(0.15, 0.55, 0.3, 0.92), 38)
 	var grid: = GridContainer.new()
-	grid.columns = 3
-	grid.add_theme_constant_override("h_separation", 10)
-	grid.add_theme_constant_override("v_separation", 12)
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 4)
+	grid.add_theme_constant_override("v_separation", 6)
 	content.add_child(grid)
+	var dock_ids: = ["mesaj", "rehber", "harita", "kamera"]
 	for a in APPS:
-		var v: = VBoxContainer.new()
-		v.add_theme_constant_override("separation", 2)
-		v.custom_minimum_size = Vector2(88, 0)
-		var b: = Button.new()
-		b.custom_minimum_size = Vector2(62, 62)
-		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		for st in ["normal", "hover", "pressed", "focus"]:
-			var s: = StyleBoxFlat.new()
-			s.bg_color = Color(0, 0, 0, 0) if st != "pressed" else Color(0, 0, 0, 0.25)
-			s.set_corner_radius_all(16)
-			if st == "focus" or st == "hover":
-				s.set_border_width_all(3 if st == "focus" else 2)
-				s.border_color = Color(1, 1, 1, 0.9 if st == "focus" else 0.4)
-			b.add_theme_stylebox_override(st, s)
-		var ic: = IconArt.make(a[0], a[3], 62.0, 16.0)
-		if a[0] == "mesaj":
-			ic.badge = unread
-		b.add_child(ic)
-		var id: String = a[0]
-		b.pressed.connect( func():
-			Sfx.play("click", -14.0, 1.5)
-			_push(id, null))
-		v.add_child(b)
-		var nm: = _lbl(v, a[1] + ((" (%d)" % unread) if id == "mesaj" and unread > 0 else ""), 12, Color(1, 1, 1))
+		if dock_ids.has(a[0]) or APP_TIER.get(a[0], 0) > tier():
+			continue
+		grid.add_child(_app_icon(a, unread, 52.0, true))
+	# dock
+	var dock: = PanelContainer.new()
+	var ds: = StyleBoxFlat.new()
+	ds.bg_color = Color(1, 1, 1, 0.16)
+	ds.set_corner_radius_all(24)
+	ds.content_margin_top = 8
+	ds.content_margin_bottom = 8
+	ds.content_margin_left = 8
+	ds.content_margin_right = 8
+	dock.add_theme_stylebox_override("panel", ds)
+	var dh: = HBoxContainer.new()
+	dh.alignment = BoxContainer.ALIGNMENT_CENTER
+	dh.add_theme_constant_override("separation", 8)
+	dock.add_child(dh)
+	for a in APPS:
+		if dock_ids.has(a[0]):
+			dh.add_child(_app_icon(a, unread, 48.0, false))
+	content.add_child(dock)
+
+func _app_icon(a: Array, unread: int, sz: float, label: bool) -> Control:
+	var v: = VBoxContainer.new()
+	v.add_theme_constant_override("separation", 2)
+	v.custom_minimum_size = Vector2(sz + (12 if label else 2), 0)
+	var b: = Button.new()
+	b.custom_minimum_size = Vector2(sz, sz)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	for st in ["normal", "hover", "pressed", "focus"]:
+		var s: = StyleBoxFlat.new()
+		s.bg_color = Color(0, 0, 0, 0) if st != "pressed" else Color(0, 0, 0, 0.25)
+		s.set_corner_radius_all(int(sz * 0.26))
+		if st == "focus" or st == "hover":
+			s.set_border_width_all(3 if st == "focus" else 2)
+			s.border_color = Color(1, 1, 1, 0.9 if st == "focus" else 0.4)
+		b.add_theme_stylebox_override(st, s)
+	var ic: = IconArt.make(a[0], a[3], sz, sz * 0.26)
+	if a[0] == "mesaj":
+		ic.badge = unread
+	b.add_child(ic)
+	var id: String = a[0]
+	b.pressed.connect( func():
+		Sfx.play("click", -14.0, 1.5)
+		_push(id, null))
+	v.add_child(b)
+	if label:
+		var nm: = _lbl(v, a[1], 11, Color(1, 1, 1))
 		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		grid.add_child(v)
+		nm.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
+		nm.add_theme_constant_override("shadow_offset_y", 1)
+		nm.clip_text = true
+		nm.custom_minimum_size = Vector2(sz + 12, 0)
+	return v
 
 
 func msgs() -> Array:
@@ -830,7 +1044,7 @@ func _app_hood() -> void :
 			ours += 1
 		lines.append("%s  —  %s" % [z, {"biz": "Bizim", "cakal": "Çakallar", "kartal": "Kartallar"}.get(o, o)])
 	_card("Bölgeler (%d/%d bizim)\n%s" % [ours, Game.zones.size(), "\n".join(lines)], 14)
-	_card("Ekip: %d/4%s" % [main.crew_size(), ("\n" + ", ".join(main.crew_members().map( func(n): return n.npc_name))) if main.crew_size() > 0 else ""], 14, Color(0.75, 0.9, 1))
+	_card("Ekip: %d/3%s" % [main.crew_size(), ("\n" + ", ".join(main.crew_members().map( func(n): return n.npc_name))) if main.crew_size() > 0 else ""], 14, Color(0.75, 0.9, 1))
 
 
 func taxi_cost(to: Vector3) -> int:
@@ -972,7 +1186,17 @@ func _app_settings() -> void :
 		for m in msgs():
 			m["r"] = true
 		_show("ayarlar", null, false))
-	_card("HIRT OS 2.4\nTelefon: P tuşu  •  Geri: Esc / sağ tık", 12, Color(1, 1, 1, 0.6))
+	var cs: Array = CASES.get(str(Game.flags.get("tel_case", "")), CASES[""])
+	_card("Telefonun: %s\n%s\nKılıf: %s" % [MODELS[tier()]["ad"], MODELS[tier()]["ozellik"], cs[0]], 13, Color(0.8, 0.9, 1))
+	var owned: Array = Game.flags.get("tel_cases", [])
+	if not owned.is_empty():
+		for cid in [""] + owned:
+			var cid2: String = cid
+			_btn(content, ("✓ " if str(Game.flags.get("tel_case", "")) == cid2 else "   ") + "Kılıf: " + str(CASES[cid2][0]), func():
+				Game.flags["tel_case"] = cid2
+				apply_style()
+				_show("ayarlar", null, false))
+	_card("HIRT OS 3.0\nTelefon: P tuşu  •  Geri: Esc / sağ tık", 12, Color(1, 1, 1, 0.6))
 
 
 func on_new_day() -> void :
@@ -1051,6 +1275,45 @@ func _app_weather() -> void :
 	_card("Gün batımı 19:40 · Nem %%%d · Rüzgâr %d km/sa" % [40 + (Game.day * 13) % 40, 5 + (Game.day * 7) % 20], 12, Color(1, 1, 1, 0.7))
 
 
+## v0.56.0: Ezan Vakti Pro — vakitler, geri sayım, vakit başına alarm, alarm sesi
+func _app_ezan() -> void:
+	title_lbl.text = "Ezan Vakti Pro"
+	var ea: EzanAlarm = main.get("ezan_alarm")
+	if ea == null:
+		return
+	var h: float = Game.day_time
+	var cami = main.get("cami")
+	var win: Array = cami.current_window() if cami != null else []
+	var nv: Array = cami.next_vakit() if cami != null else ["ogle", 1.0]
+	var mins: = int(float(nv[1]) * 60.0)
+	var top: = _card(tr("Şu an %s  ·  Kavaklık") % EzanAlarm.hm(h) + "\n" + (tr("%s vakti içindesin") % tr(CamiSystem.AD[win[0]]) + "\n" if not win.is_empty() else "") + tr("%s vaktine %d sa %02d dk") % [tr(CamiSystem.AD[nv[0]]), mins / 60, mins % 60], 18, Color(0.75, 1.0, 0.85))
+	top.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var na: Array = ea.next_alarm()
+	_card((tr("Sıradaki alarm: %s  %s") % [tr(CamiSystem.AD[na[0]]), EzanAlarm.hm(float(na[1]))]) if not na.is_empty() else tr("Bütün alarmlar kapalı."), 13, Color(1, 0.85, 0.45))
+	_card(tr("İmsak   %s          Güneş   %s") % [EzanAlarm.hm(EzanAlarm.vakit_saat("sabah") - 0.1), EzanAlarm.hm(EzanAlarm.vakit_saat("sabah") + 1.4)], 13, Color(1, 1, 1, 0.75))
+	for id in EzanAlarm.VAKITLER:
+		var on: bool = ea.enabled(id)
+		var cur: bool = not win.is_empty() and str(win[0]) == id
+		var id2: String = id
+		var txt: = "%s   %s      %s" % [tr(CamiSystem.AD[id]).rpad(8), EzanAlarm.hm(EzanAlarm.vakit_saat(id)), tr("Alarm AÇIK") if on else tr("Alarm kapalı")]
+		var col: = Color(0.06, 0.42, 0.3, 0.95) if on else Color(0.16, 0.17, 0.2, 0.92)
+		if cur:
+			col = col.lightened(0.18)
+		_btn(content, ("● " if cur else "   ") + txt, func():
+			ea.set_enabled(id2, not ea.enabled(id2))
+			_show("ezan", null, false), col)
+	var snd: = ea.sound_kind()
+	_btn(content, tr("Alarm sesi: %s") % (tr("Ezan (İmam Efendi)") if snd == "ezan" else tr("Zil")), func():
+		Game.flags["ezan_alarm_ses"] = "zil" if snd == "ezan" else "ezan"
+		_show("ezan", null, false))
+	_btn(content, tr("Alarmı dene (3 sn)"), func(): ea.ring(3.0))
+	_btn(content, tr("Bütün alarmları aç"), func():
+		for id in EzanAlarm.VAKITLER:
+			ea.set_enabled(id, true)
+		_show("ezan", null, false))
+	_card(tr("Kıble: güneydoğu (152°)\nUyurken alarm seni sabah namazına kaldırır. Gündüz yatakta \"Şekerleme\" seçersen sıradaki ezana kadar uyur, alarmla kalkarsın."), 12, Color(1, 1, 1, 0.65))
+
+
 func _app_calc() -> void :
 	title_lbl.text = "Hesap Makinesi"
 	var disp: = _card(str(_calc["shown"]), 34)
@@ -1093,3 +1356,227 @@ func _calc_key(k: String) -> void :
 			c["shown"] = str(c["shown"]) + k
 		c["fresh"] = false
 	_show("hesap", null, false)
+
+
+# ------------------------------------------------------------------ v0.27.9: KaranlıkAğ (VPN dahili)
+## v0.59.0: KaranlıkAğ yeniden — resimli ürün kartları, ürün sayfası, yeni ürünler
+## [id, ad, fiyat, açıklama, resim]
+const DW_ITEMS: = [
+	["maymuncuk", "Maymuncuk seti (3 adet)", 450, "Kilitli arabaları açar. Her araçta bir tane kırılır.", "dw_maymuncuk"],
+	["maymuncuk10", "Çelik maymuncuk seti (10 adet)", 1300, "Profesyonel set: on maymuncuk, tanesi 130 ₺'ye gelir.", "dw_maymuncuk10"],
+	["hirsiz", "Hırsız maskesi & siyah kıyafet", 600, "Yüzün görünmez: polis seni tanıyamaz, olay görse en fazla 1 yıldız. Çıkarınca kıyafet tarifine uymazsın.", "dw_hirsiz"],
+	["kamera", "Güvenlik kamerası erişimi (1 gün)", 800, "Mahalle kameraları senin: haritada çete adamları turuncu görünür, devriye yaklaşınca haber gelir.", "dw_kamera"],
+	["kimlik", "Sahte kimlik", 1200, "Aranma seviyen 1 yıldız düşer, kayıtlardaki kıyafet tarifi silinir.", "dw_kimlik"],
+	["plaka", "Sahte plaka", 900, "Arabanın plakası değişir: arabadayken aranma seviyen 1 yıldız düşer. Önce arabana bin.", "dw_plaka"],
+]
+const DW_BG: = Color(0.035, 0.04, 0.05, 0.96)
+const DW_NEON: = Color(0.25, 1.0, 0.45)
+
+func _dw_panel(parent: Node, border: Color = Color(0.25, 1.0, 0.45, 0.35)) -> PanelContainer:
+	var pc: = PanelContainer.new()
+	var st: = StyleBoxFlat.new()
+	st.bg_color = DW_BG
+	st.set_corner_radius_all(14)
+	st.border_color = border
+	st.set_border_width_all(1)
+	st.content_margin_left = 10
+	st.content_margin_right = 10
+	st.content_margin_top = 8
+	st.content_margin_bottom = 8
+	pc.add_theme_stylebox_override("panel", st)
+	parent.add_child(pc)
+	return pc
+
+func _dw_extra(id: String) -> String:
+	match id:
+		"maymuncuk", "maymuncuk10":
+			return "Sende: %d" % int(Game.inventory.get("maymuncuk", 0))
+		"hirsiz":
+			return "Sende var" if Game.owned_outfits.has("hirsiz") else ""
+		"kamera":
+			return "Aktif" if main.camera_access_active() else ""
+	return ""
+
+func _app_darkweb() -> void:
+	title_lbl.text = "KaranlıkAğ"
+	# başlık bandı
+	var hd: = _dw_panel(content, Color(0.25, 1.0, 0.45, 0.6))
+	var hv: = VBoxContainer.new()
+	hd.add_child(hv)
+	var t1: = _lbl(hv, "◆ K A R A N L I K A Ğ", 20, DW_NEON)
+	t1.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var t2: = _lbl(hv, "● VPN bağlı  ·  Konum gizli  ·  Düğüm #%d" % ((Game.day * 37 + 11) % 97), 12, Color(0.55, 0.9, 0.65))
+	t2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var t3: = _lbl(hv, "Bakiye: %d ₺   ·   Teslimat: kurye çantana bırakır" % Game.money, 12, Color(1, 1, 1, 0.7))
+	t3.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	for it in DW_ITEMS:
+		_dw_card(it)
+	if Game.owned_outfits.has("hirsiz"):
+		var wearing: = Game.outfit == "hirsiz"
+		_btn(content, "Maskeyi çıkar" if wearing else "Maskeyi tak", _dw_mask, Color(0.12, 0.14, 0.16, 0.95))
+	var foot: = _lbl(content, "Burada silah satılmaz. İz bırakma, soru sorma.", 11, Color(1, 1, 1, 0.4))
+	foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+func _dw_card(it: Array) -> void:
+	var id: String = it[0]
+	var pc: = _dw_panel(content)
+	var hb: = HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 10)
+	pc.add_child(hb)
+	var img: = TextureButton.new()
+	img.texture_normal = ProductArt.icon(str(it[4]))
+	img.ignore_texture_size = true
+	img.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+	img.custom_minimum_size = Vector2(78, 78)
+	img.pressed.connect(func(): _push("dw_urun", id))
+	hb.add_child(img)
+	var vb: = VBoxContainer.new()
+	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vb.add_theme_constant_override("separation", 2)
+	hb.add_child(vb)
+	var nm: = _lbl(vb, str(it[1]), 14, Color(1, 1, 1))
+	nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	nm.custom_minimum_size = Vector2(W - 150, 0)
+	var ex: = _dw_extra(id)
+	var pr: = _lbl(vb, "%d ₺%s" % [int(it[2]), ("   ·   " + tr(ex)) if ex != "" else ""], 15, DW_NEON)
+	var row: = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	vb.add_child(row)
+	var b1: = _btn(row, "İncele", func(): _push("dw_urun", id), Color(0.12, 0.14, 0.16, 0.95), 32)
+	b1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var b2: = _btn(row, "Satın al", _dw_buy.bind(id, int(it[2]), str(it[1])), Color(0.08, 0.38, 0.18, 0.95), 32)
+	b2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+func _app_dw_product(id: String) -> void:
+	title_lbl.text = "KaranlıkAğ"
+	var it: Array = []
+	for x in DW_ITEMS:
+		if x[0] == id:
+			it = x
+	if it.is_empty():
+		return
+	var pc: = _dw_panel(content, Color(0.25, 1.0, 0.45, 0.6))
+	var vb: = VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 6)
+	pc.add_child(vb)
+	var tr_: = TextureRect.new()
+	tr_.texture = ProductArt.photo(str(it[4]))
+	tr_.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr_.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tr_.custom_minimum_size = Vector2(W - 60, (W - 60) * 0.5)
+	vb.add_child(tr_)
+	var nm: = _lbl(vb, str(it[1]), 18, Color(1, 1, 1))
+	nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	nm.custom_minimum_size = Vector2(W - 70, 0)
+	var ex: = _dw_extra(id)
+	_lbl(vb, "%d ₺%s" % [int(it[2]), ("   ·   " + tr(ex)) if ex != "" else ""], 18, DW_NEON)
+	var ds: = _lbl(vb, str(it[3]), 13, Color(1, 1, 1, 0.78))
+	ds.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ds.custom_minimum_size = Vector2(W - 70, 0)
+	var stars: = _lbl(vb, "★★★★☆  ·  Satıcı: %s  ·  %d satış" % [["gölge_47", "kurye_x", "nokta"][posmod(id.hash(), 3)], 40 + posmod(id.hash(), 300)], 11, Color(1, 0.85, 0.4, 0.8))
+	stars.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_btn(content, "Satın al — %d ₺" % int(it[2]), _dw_buy.bind(id, int(it[2]), str(it[1])), Color(0.08, 0.38, 0.18, 0.95), 50)
+
+func _dw_buy(id: String, price: int, nm: String) -> void:
+	if id == "hirsiz" and Game.owned_outfits.has("hirsiz"):
+		main.hud.show_notify("Maske zaten sende.")
+		return
+	if id == "plaka":
+		var v = main.player.get("vehicle")
+		if v == null or not is_instance_valid(v):
+			main.hud.show_notify("Sahte plaka için önce arabana bin.")
+			return
+		if Game.wanted <= 0:
+			main.hud.show_notify("Aranmıyorsun; plakayı boşa değiştirme.")
+			return
+	if (id == "maymuncuk" or id == "maymuncuk10") and not Game.can_add("maymuncuk", 3 if id == "maymuncuk" else 10):
+		main.hud.show_notify("Çantan dolu!")
+		return
+	if not Game.spend(price, "KaranlıkAğ: " + nm):
+		return
+	match id:
+		"maymuncuk":
+			Game.add_item("maymuncuk", 3, true)
+			main.hud.show_notify("Kurye maymuncukları çantana bıraktı (3 adet).")
+		"maymuncuk10":
+			Game.add_item("maymuncuk", 10, true)
+			main.hud.show_notify("Çelik maymuncuk seti çantanda (10 adet).")
+		"hirsiz":
+			if not Game.owned_outfits.has("hirsiz"):
+				Game.owned_outfits.append("hirsiz")
+			main.hud.show_notify("Maske ve siyah kıyafet çantanda. KaranlıkAğ'dan takıp çıkarabilirsin.")
+		"kamera":
+			Game.flags["kamera_bitis"] = maxf(float(Game.flags.get("kamera_bitis", 0.0)), main._abs_hour()) + 24.0
+			main.hud.show_notify("Kamera erişimi açıldı (1 gün). Çete adamları haritada turuncu.")
+		"kimlik":
+			Game.set_wanted(maxi(0, Game.wanted - 1))
+			if main.police:
+				main.police.suspect_outfit = ""
+			main.hud.show_notify("Sahte kimlik hazır. Kayıtlardaki tarifin silindi.")
+		"plaka":
+			Game.set_wanted(maxi(0, Game.wanted - 1))
+			main.hud.show_notify("Kurye plakayı taktı. Kayıtlarda araban artık başka birinin.")
+	if _app == "dw_urun":
+		_show("dw_urun", id, false)
+	else:
+		_show("karanlik", null, false)
+
+func _dw_mask() -> void:
+	if Game.outfit == "hirsiz":
+		Game.wear_outfit(str(Game.flags.get("maske_once", "esofman")) if Game.owned_outfits.has(str(Game.flags.get("maske_once", "esofman"))) else "esofman")
+		main.hud.show_notify("Maskeyi çıkardın.")
+	else:
+		Game.flags["maske_once"] = Game.outfit
+		Game.wear_outfit("hirsiz")
+		main.hud.show_notify("Maskeyi taktın. Yüzün görünmüyor.")
+	_show("karanlik", null, false)
+
+
+# ------------------------------------------------------------------ v0.28.0: model uygulamaları
+func _app_fener() -> void:
+	title_lbl.text = "Fener"
+	var on: bool = _fener != null and is_instance_valid(_fener) and _fener.visible
+	_card("Telefonun arka ışığı. Gece karanlık sokaklarda önünü aydınlatır.", 13, Color(1, 1, 1, 0.8))
+	_btn(content, "Feneri " + ("KAPAT" if on else "AÇ"), func():
+		set_fener(not on)
+		_show("fener", null, false), Color(0.6, 0.5, 0.1, 0.95) if not on else Color(0.25, 0.25, 0.3, 0.95), 70)
+
+func set_fener(v: bool) -> void:
+	if main == null or main.player == null:
+		return
+	if _fener == null or not is_instance_valid(_fener):
+		_fener = SpotLight3D.new()
+		_fener.light_color = Color(1.0, 0.97, 0.88)
+		_fener.light_energy = 9.0
+		_fener.spot_range = 22.0
+		_fener.spot_angle = 30.0
+		_fener.shadow_enabled = false
+		_fener.position = Vector3(0.25, 1.3, 0.35)
+		_fener.rotation = Vector3(-0.15, PI, 0)
+		main.player.model.add_child(_fener)
+	_fener.visible = v
+	Game.flags["tel_fener"] = v
+
+func _app_navi() -> void:
+	title_lbl.text = "Navigasyon"
+	_card("Gitmek istediğin yeri seç; haritada rota çizilir.", 13, Color(1, 1, 1, 0.8))
+	if main.hud.minimap.waypoint != Vector3.INF:
+		_btn(content, "Rotayı temizle", func():
+			main.hud.minimap.clear_waypoint()
+			_show("navi", null, false), Color(0.4, 0.15, 0.15, 0.95))
+	var names: Array = main.world.shop_labels.keys()
+	names.sort()
+	for nm in names:
+		var nm2: String = nm
+		_btn(content, nm2, func():
+			main.hud.minimap.set_waypoint(main.world.shop_labels[nm2])
+			main.hud.show_notify("Rota: " + nm2)
+			close())
+
+func _app_uydu() -> void:
+	title_lbl.text = "Uydu"
+	var on: bool = Game.flags.get("tel_uydu", false)
+	_card("Uydu görünümü mini haritayı genişletir; çevreyi çok daha uzaktan görürsün.", 13, Color(1, 1, 1, 0.8))
+	_btn(content, "Uydu görünümü: " + ("AÇIK" if on else "KAPALI"), func():
+		Game.flags["tel_uydu"] = not on
+		_show("uydu", null, false), Color(0.15, 0.25, 0.55, 0.95), 60)

@@ -138,10 +138,14 @@ func sleep(i: int) -> void :
 		return
 	var wait: float = main.sleep_wait_hours()
 	if wait > 0.0:
-		main.hud.show_dialog("Yatak", "Daha uykun gelmedi. %d saat %02d dakika sonra uyuyabilirsin (12 saatte bir)." % [int(wait), int(fmod(wait, 1.0) * 60.0)], [
-			["Sadece kaydet", func(): main._save_only(main.world.points["house_%d_in" % i])], ["Vazgeç", Callable()]])
+		var ch: Array = []
+		var nap: Array = main.nap_choice(main.world.points["house_%d_in" % i])
+		if not nap.is_empty():
+			ch.append(nap)
+		ch.append_array([["Sadece kaydet", func(): main._save_only(main.world.points["house_%d_in" % i])], ["Vazgeç", Callable()]])
+		main.hud.show_dialog("Yatak", "Daha uykun gelmedi. Geceleri yatabilirsin (21:00–06:00) — %d saat %02d dakika sonra." % [int(wait), int(fmod(wait, 1.0) * 60.0)], ch)
 		return
-	main.hud.show_dialog("Yatak", "Kendi evinde 8 saat uyuyup oyunu kaydetmek ister misin?", [
+	main.hud.show_dialog("Yatak", "Kendi evinde sabaha kadar (07:30) uyuyup oyunu kaydetmek ister misin?", [
 		["Uyu ve kaydet", func():
 			main.do_sleep()
 			Game.stamina = 100.0

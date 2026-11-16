@@ -260,6 +260,14 @@ func _baba(p: IndoorPerson) -> void :
 		ch.append(["Kiraya katkı: 100 ₺", func(): _rent_pay(p, 100)])
 		if owed > 100:
 			ch.append(["Payımın tamamını ver: %d ₺" % owed, func(): _rent_pay(p, owed)])
+	# v0.60.0: kasaptan alınan et babayı sevindirir
+	if Game.has_item("et"):
+		ch.append(["Kasaptan aldığın eti ver", func():
+			Game.remove_item("et")
+			change_aile(6)
+			main.hud.show_dialog(p.display_name, ["Kuzu eti mi?! Hah, işte bu! Akşama balkonda mangal yakıyorum, kömürü ben alırım. Aferin oğlum, adam gibi adam oldun.", 
+				"Bülent'ten mi aldın? İyi adamdır, tartıda kandırmaz. Gel bir sarılayım... Bu akşam etin başında ben dururum, kimse dokunmasın!", 
+				"Oğlum benim! Otuz yıl dolmuşta direksiyon salladım, eve et getirmek ne demek bilirim. Sağ ol, gözlerim doldu valla."].pick_random() + "\n\n(Aile +6)", [])])
 	ch.append(["Nasılsın baba?", func():
 		main.hud.show_dialog(p.display_name, ["Belim ağrıyor oğlum, otuz yıl direksiyon. Sen benim gibi olma, okusaydın keşke.", 
 			"İyiyim iyiyim. Dolmuş hattını belediye değiştirecekmiş, ekmek parası bu...", 
@@ -297,13 +305,12 @@ func _anne(p: IndoorPerson) -> void :
 			"Kardeşin yine maçı dinliyor, dersine bakmıyor. Bir de sen söyle.", 
 			"Komşunun kızı nişanlanmış, duydun mu? Senin de vaktin geldi..."]
 	var ch: Array = []
-	if Game.has_item("et"):
-		ch.append(["Kasaptan aldığın eti ver", func():
-			Game.remove_item("et")
-			change_aile(6)
-			main.hud.show_dialog(p.display_name, ["Kuzu eti mi?! Maşallah oğluma... Akşama tandır yapıyorum, babana da söyle erken gelsin.", 
-				"Bu kadar et nereden çıktı? Kasap Bülent'ten mi? İyi adamdır, tartıda kandırmaz. Eline sağlık yavrum."].pick_random() + "\n\n(Aile +6)", [])])
-	for gid in [["meyve_sepeti", 4, "Bu meyveler ne güzel! Manav Kemal'den mi? Akşama hoşaf yaparım."], ["baklava_kutu", 5, "Baklava mı aldın?! Oğlum benim... Komşulara da ikram ederim, herkes duysun."]]:
+	# v0.60.0: et artık babaya; anneye züccaciyeden hediyeler
+	for gid in [["meyve_sepeti", 4, "Bu meyveler ne güzel! Manav Kemal'den mi? Akşama hoşaf yaparım."], ["baklava_kutu", 5, "Baklava mı aldın?! Oğlum benim... Komşulara da ikram ederim, herkes duysun."], 
+			["cay_takimi", 6, "Çay takımı mı?! İnce belli bardaklar... Eskisinin iki bardağı kırıktı, utanıyordum misafire. Hemen demliyorum, ilk çayı sen içeceksin."], 
+			["fincan", 5, "Porselen fincanlar... Ay ne zarif! Bunları vitrine koyacağım, yalnız bayramda çıkarırım. Allah razı olsun yavrum."], 
+			["vazo", 4, "Vazo mu? Balkondaki sardunyalardan koparıp koyarım. Evimizin havası değişti, eline sağlık."], 
+			["sekerlik", 3, "Kristal şekerlik! Ayşe Teyze gelince lokumları bunda ikram edeceğim, gözü kalsın."]]:
 		var gi: String = gid[0]
 		var gv: int = gid[1]
 		var gt: String = gid[2]

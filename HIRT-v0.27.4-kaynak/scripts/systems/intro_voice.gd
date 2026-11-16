@@ -45,6 +45,8 @@ static func key(text: String) -> String:
 	return " ".join(text.replace("\n", " ").split(" ", false))
 
 static func find(text: String) -> Array:
+	if muted:
+		return []
 	return LINES.get(key(text), [])
 
 ## v0.24.8: sesler sabit klasörde: %APPDATA%\HIRT\seslendirme (HIRT Ses Stüdyosu buraya kaydeder).
@@ -118,6 +120,8 @@ static func stream_for(id: String) -> AudioStream:
 	return s
 
 static func find_external(text: String) -> Array:
+	if muted:
+		return []
 	var k: = key(text)
 	for t in EXTERNAL:
 		if key(t) == k:
@@ -125,8 +129,16 @@ static func find_external(text: String) -> Array:
 	return []
 
 static var _player: AudioStreamPlayer
+## v0.39.0: İngilizce dilde Türkçe seslendirme çalınmaz
+static var muted: = false
 ## Oyun içi diyaloglar için: dosya varsa çalar, süresini döndürür (yoksa 0)
+static func stop() -> void:
+	if _player != null and is_instance_valid(_player):
+		_player.stop()
+
 static func play(owner: Node, id: String) -> float:
+	if muted:
+		return 0.0
 	var s: = stream_for(id)
 	if s == null or owner == null:
 		return 0.0

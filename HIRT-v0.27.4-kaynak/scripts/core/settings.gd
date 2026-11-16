@@ -20,7 +20,7 @@ const REBINDABLE: = {
 	"run": "Koş", "jump": "Zıpla", "brake": "Fren (araç)", "interact": "Etkileşim", 
 	"vehicle": "Araca bin / in", "horn": "Korna", "camera_mode": "Kamera modu", "relations": "Mahalle paneli", 
 	"crouch": "Eğil", "whistle": "Islık (ekip çağır)", "dismiss": "Ekibi dağıt", "inventory": "Envanter", 
-	"slot1": "Yumruk", "slot2": "Bıçak", "slot3": "Sopa", "slot4": "Ateşli silah (sırayla)", "reload": "Şarjör doldur", "use_heal": "Hızlı iyileş", 
+	"slot1": "Kutucuk 1", "slot2": "Kutucuk 2", "slot3": "Kutucuk 3", "slot4": "Kutucuk 4", "slot5": "Kutucuk 5", "reload": "Şarjör doldur", "use_heal": "Hızlı iyileş", "weapon_next": "Silah değiştir", 
 	"attack": "Vur", "block": "Savun / hedefe kilitlen", "map": "Büyük harita", "phone": "Telefon", 
 }
 const DEFAULT_KEYS: = {
@@ -28,7 +28,7 @@ const DEFAULT_KEYS: = {
 	"run": KEY_SHIFT, "jump": KEY_SPACE, "brake": KEY_SPACE, "interact": KEY_E, 
 	"vehicle": KEY_F, "horn": KEY_H, "pause": KEY_ESCAPE, "camera_mode": KEY_V, "relations": KEY_TAB, 
 	"crouch": KEY_C, "whistle": KEY_Q, "dismiss": KEY_G, "inventory": KEY_I, 
-	"slot1": KEY_1, "slot2": KEY_2, "slot3": KEY_3, "slot4": KEY_4, "reload": KEY_R, "use_heal": KEY_X, 
+	"slot1": KEY_1, "slot2": KEY_2, "slot3": KEY_3, "slot4": KEY_4, "slot5": KEY_5, "reload": KEY_R, "use_heal": KEY_X, "weapon_next": KEY_T, 
 	"attack": "mouse:1", "block": "mouse:2", "map": KEY_M, "phone": KEY_P, 
 }
 const MOUSE_NAMES: = {1: "Sol tık", 2: "Sağ tık", 3: "Orta tık (tekerlek)", 4: "Tekerlek yukarı", 5: "Tekerlek aşağı", 8: "Fare yan tuşu 1", 9: "Fare yan tuşu 2"}
@@ -44,7 +44,7 @@ func defaults() -> Dictionary:
 		"zoom_wheel": true, "confine_mouse": false, "pad_sens": 1.0, "keys": DEFAULT_KEYS.duplicate(), 
 		"warm_ver": "", "show_minimap": true, "show_hints": true, "show_names": true, "day_length": 1, "pause_unfocused": true, 
 		"cam_distance": 4.6, "camera_mode": 0, "subtitles": true, "subtitle_size": 1, "blood": 2, 
-		"dyn_res": true, "intro_cine": true, "profile": 2, "npc_density": 2, "fx_q": 2, "shadow_q": 1, "lod": 1, "aniso": 1, "dof": false, "ssr": false, "upscale": 1, "auto_quality_done": false, 
+		"dyn_res": true, "intro_cine": true, "profile": 2, "npc_density": 2, "fx_q": 2, "shadow_q": 1, "lod": 1, "aniso": 1, "dof": false, "ssr": false, "upscale": 1, "auto_quality_done": false, "language": "tr", 
 	}
 
 func _ready() -> void :
@@ -68,6 +68,8 @@ func set_v(key: String, value: Variant, apply_now: bool = true) -> void :
 		data["ssr"] = q >= 3
 	if key == "profile":
 		_apply_profile(int(value))
+	if key == "language" and has_node("/root/I18n"):
+		get_node("/root/I18n").set_lang(str(value))
 	if apply_now:
 		apply()
 
@@ -304,7 +306,7 @@ func toggle_fullscreen() -> void :
 	save()
 
 func day_length_sec() -> float:
-	return [480.0, 720.0, 1440.0][clampi(int(get_v("day_length")), 0, 2)]
+	return [720.0, 1440.0, 2880.0][clampi(int(get_v("day_length")), 0, 2)]
 
 func _notification(what: int) -> void :
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:

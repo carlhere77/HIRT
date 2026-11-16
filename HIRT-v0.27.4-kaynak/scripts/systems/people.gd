@@ -107,24 +107,25 @@ static func build(main: Node) -> Array:
 	var doors: Array = main.world.doors
 	var out: Array = []
 
+	# v0.60.1: esnaf (Hasan, Rıza, Necati, Bayram, Nur, Kemal) 08:00–22:00 dükkânda
 	var story: = [
 		{"id": "hasan", "name": "Bakkal Hasan", "role": "esnaf", "action": "talk_hasan", "work": P["bakkal"] + Vector3(0, 0, 1.85), "yaw": PI, 
-			"sched": [[7.0, "work"], [22.0, "home"]], "traits": [0.6, 0.15, 0.85, 0.85], "wealth": 0.7, "female": false, 
+			"sched": [[8.0, "work"], [22.0, "home"]], "traits": [0.6, 0.15, 0.85, 0.85], "wealth": 0.7, "female": false, 
 			"look": {"top": Color(0.85, 0.85, 0.8), "beard": true, "hair": "bald", "age": "orta", "build": 1.25, "hair_col": Color(0.4, 0.38, 0.36), "apron": true, "style": "shirt"}}, 
-		{"id": "riza", "name": "Berber Rıza", "role": "esnaf", "action": "talk_riza", "work": P["berber"] + Vector3(0, 0, 0.6), "yaw": PI, 
-			"sched": [[9.0, "work"], [20.0, "home"]], "traits": [0.55, 0.2, 0.7, 0.9], "wealth": 0.6, "female": false, 
+		{"id": "riza", "name": "Berber Rıza", "role": "esnaf", "action": "talk_riza", "work": P["berber"] + Vector3(0, 0, 0.6), "yaw": float(P.get("berber_yaw", PI)), 
+			"sched": [[8.0, "work"], [22.0, "home"]], "traits": [0.55, 0.2, 0.7, 0.9], "wealth": 0.6, "female": false, 
 			"look": {"top": Color(0.95, 0.95, 0.95), "beard": false, "hair": "short", "age": "orta", "build": 1.0}}, 
 		{"id": "necati", "name": "Çaycı Necati", "role": "esnaf", "action": "talk_necati", "work": P["cay"] + Vector3(0, 0, 1.8), "yaw": PI, 
-			"sched": [[7.0, "work"], [23.5, "home"]], "traits": [0.5, 0.2, 0.8, 0.95], "wealth": 0.45, "female": false, 
+			"sched": [[8.0, "work"], [22.0, "home"]], "traits": [0.5, 0.2, 0.8, 0.95], "wealth": 0.45, "female": false, 
 			"look": {"top": Color(0.6, 0.15, 0.1), "beard": true, "hair": "short", "age": "orta", "build": 1.1}}, 
 		{"id": "bayram", "name": "Fırıncı Bayram", "role": "esnaf", "action": "talk_firin", "work": P["carsi_firin"] + Vector3(0, 0, 1.7), "yaw": PI, 
-			"sched": [[6.0, "work"], [21.5, "home"]], "traits": [0.5, 0.15, 0.8, 0.9], "wealth": 0.5, "female": false, 
+			"sched": [[8.0, "work"], [22.0, "home"]], "traits": [0.5, 0.15, 0.8, 0.9], "wealth": 0.5, "female": false, 
 			"look": {"top": Color(0.95, 0.95, 0.92), "beard": false, "stubble": true, "hair": "short", "age": "orta", "build": 1.2, "apron": true, "style": "shirt"}}, 
 		{"id": "nur", "name": "Tezgâhtar Nur", "role": "esnaf", "action": "talk_giyim", "work": P["giyim"] + Vector3(0, 0, 1.7), "yaw": PI, 
-			"sched": [[9.5, "work"], [21.0, "home"]], "traits": [0.45, 0.2, 0.7, 0.9], "wealth": 0.5, "female": true, 
+			"sched": [[8.0, "work"], [22.0, "home"]], "traits": [0.45, 0.2, 0.7, 0.9], "wealth": 0.5, "female": true, 
 			"look": {"top": Color(0.4, 0.2, 0.5), "hair": "long", "age": "genc", "build": 0.95, "hair_col": Color(0.3, 0.16, 0.08)}}, 
 		{"id": "kemal", "name": "Usta Kemal", "role": "esnaf", "action": "talk_sanayi", "work": P["sanayi"], "yaw": PI * 0.75, 
-			"sched": [[8.0, "work"], [19.0, "home"]], "traits": [0.75, 0.35, 0.55, 0.6], "wealth": 0.6, "female": false, 
+			"sched": [[8.0, "work"], [22.0, "home"]], "traits": [0.75, 0.35, 0.55, 0.6], "wealth": 0.6, "female": false, 
 			"look": {"top": Color(0.2, 0.25, 0.45), "hair": "cap", "accent": Color(0.6, 0.15, 0.1), "beard": true, "age": "orta", "build": 1.15, "style": "shirt", "shoes": "dress"}}, 
 		{"id": "cemil", "name": "Kara Cemil", "role": "genc", "action": "talk_cemil", "work": P["cemil"], "yaw": PI, 
 			"sched": [[0.0, "work"]], "traits": [0.9, 0.8, 0.3, 0.5], "wealth": 0.8, "female": false, 
@@ -217,7 +218,7 @@ static func build(main: Node) -> Array:
 			"schedule": sched, "look": appearance(rng, role, female)})
 		idx += 1
 
-	var sg: = [["Şanzıman", "Ali"], ["Bujici", "Mert"], ["Kriko", "Emre"], ["Yağcı", "Batu"], ["Rotbalans", "Serkan"]]
+	var sg: = [["Deli", "Ali"], ["Kara", "Mert"], ["Kıvırcık", "Emre"], ["Uzun", "Batu"], ["Çakır", "Serkan"]]   # v0.28.0: sokak lakapları
 	var sgc: = [Color(0.18, 0.22, 0.35), Color(0.55, 0.32, 0.1), Color(0.1, 0.1, 0.12), Color(0.25, 0.35, 0.2), Color(0.45, 0.08, 0.1), Color(0.018, 0.019, 0.025)]
 	for i in 6:
 		if i == 5:

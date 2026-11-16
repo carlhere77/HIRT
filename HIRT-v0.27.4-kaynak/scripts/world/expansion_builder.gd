@@ -27,10 +27,13 @@ static func build(w) -> void :
 	_build_concert(w, concrete, metal, dark)
 	_build_auction(w, concrete, metal, wood, paint)
 	EastDistrict.build_surroundings(w)
-	w.ped_chains.append(PackedVector3Array([Vector3(97, 0, 9), Vector3(115, 0, 9), Vector3(135, 0, 17), Vector3(135, 0, 25)]))
-	w.ped_chains.append(PackedVector3Array([Vector3(115, 0, -9), Vector3(130, 0, -21), Vector3(130, 0, -38)]))
-	w.ped_chains.append(PackedVector3Array([Vector3(150, 0, -9.4), Vector3(178, 0, -9.4), Vector3(178, 0, -79), Vector3(230, 0, -79), Vector3(230, 0, -101)]))
-	w.ped_chains.append(PackedVector3Array([Vector3(250, 0, -9.4), Vector3(282, 0, -9.4), Vector3(288, 0, -14), Vector3(288, 0, -23), Vector3(304, 0, -23)]))
+	# v0.42.2: z = 9 duvar ağzının (−8,5…8,5) dışında kalıyordu, yayalar sınır duvarına yürüyordu
+	w.ped_chains.append(PackedVector3Array([Vector3(97, 0, 7.6), Vector3(115, 0, 7.6), Vector3(135, 0, 17), Vector3(135, 0, 25)]))
+	# v0.42.2: zincirler birbirine ancak duvar/bina içinden geçen uzun bağlarla tutunuyordu; artık ilk noktaları bir önceki
+	# zincirin noktasıyla çakışıyor (yol karşıdan karşıya), konser zinciri de kapı ağzının ortasından (x = 236) giriyor
+	w.ped_chains.append(PackedVector3Array([Vector3(115, 0, 7.6), Vector3(115, 0, -9), Vector3(130, 0, -21), Vector3(130, 0, -38)]))
+	w.ped_chains.append(PackedVector3Array([Vector3(115, 0, -9), Vector3(150, 0, -9.4), Vector3(178, 0, -9.4), Vector3(178, 0, -79), Vector3(236, 0, -79), Vector3(236, 0, -101)]))
+	w.ped_chains.append(PackedVector3Array([Vector3(178, 0, -9.4), Vector3(250, 0, -9.4), Vector3(282, 0, -9.4), Vector3(288, 0, -14), Vector3(288, 0, -23), Vector3(304, 0, -23)]))
 
 static func _build_parking(w, asphalt: Material, paint: Material, metal: Material) -> void :
 	ParkingGarage.build(w, asphalt, paint, metal)
@@ -111,7 +114,7 @@ static func _build_concert(w, concrete: Material, metal: Material, dark: Materia
 		var poster_x: float = cx + side * 29.0
 		w.box(Vector3(12.0, 7.0, 0.13), Vector3(poster_x, 5.0, z1 + 0.42), dark, false)
 		w.box(Vector3(11.3, 6.3, 0.04), Vector3(poster_x, 5.0, z1 + 0.52), screen, false)
-		w.label("UZI\nCANLI SAHNE", Vector3(poster_x, 5.0, z1 + 0.64), 62, Color(1, 0.91, 0.68), 0.0, 8)
+		w.label("BULVAR ORKESTRASI\nCANLI SAHNE", Vector3(poster_x, 5.0, z1 + 0.64), 62, Color(1, 0.91, 0.68), 0.0, 8)
 		for x in [poster_x - 6.5, poster_x + 6.5]:
 			w.box(Vector3(0.38, 8.8, 0.5), Vector3(x, 5.0, z1 + 0.55), gold, false)
 	w.label("GİRİŞ · BİLET KONTROL", Vector3(cx, 7.3, z1 + 0.55), 44, Color.WHITE, 0.0, 6)
@@ -246,7 +249,7 @@ static func _build_concert(w, concrete: Material, metal: Material, dark: Materia
 	w.box(Vector3(58.0, 0.35, 0.14), Vector3(cx, 9.7, -205.52), gold, false)
 	w.box(Vector3(58.0, 0.28, 0.14), Vector3(cx, 2.3, -205.52), stage_pink, false)
 	w.label("DOĞU KONSER", Vector3(cx, 6.6, -205.25), 132, Color(1.0, 0.95, 0.75), 0.0, 12)
-	w.label("UZI · DOĞU KONSER", Vector3(cx, 8.2, -205.25), 50, Color(1.0, 0.89, 0.7), 0.0, 8)
+	w.label("BULVAR ORKESTRASI · CANLI", Vector3(cx, 8.2, -205.25), 50, Color(1.0, 0.89, 0.7), 0.0, 8)
 	for side in [-1.0, 1.0]:
 		var sx: float = cx + side * 26.0
 		w.box(Vector3(2.0, 8.3, 2.0), Vector3(sx, 5.55, -186.5), dark)

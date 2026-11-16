@@ -6,6 +6,7 @@ extends Control
 var world: WorldBuilder
 var player: Player
 var police: Array = []
+var gangs: Array = []   # v0.27.9: KaranlıkAğ kamera erişimi
 var target: Variant = null
 
 
@@ -177,7 +178,7 @@ func _update_route(delta: float) -> void :
 		Game.notify.emit("İşaretlediğin yere vardın.")
 		dest = target if target != null else Vector3.INF
 	_route_t -= delta
-	if dest == Vector3.INF or pp.x > 200.0 or (dest as Vector3).x > 200.0:
+	if dest == Vector3.INF or WorldBuilder.is_far_interior(pp) or WorldBuilder.is_far_interior(dest as Vector3):
 		route = PackedVector3Array()
 		route_dest = Vector3.INF
 		guidance = ""
@@ -190,7 +191,7 @@ func _update_route(delta: float) -> void :
 		if in_car and world:
 			pts = world.road_path(pp, dest)
 		elif pednav != null:
-			pts = pednav.path(pp, dest)
+			pts = _ped_route(pp, dest)
 		route = PackedVector3Array([pp])
 
 		var start: = 0
@@ -205,6 +206,37 @@ func _update_route(delta: float) -> void :
 		while route.size() > 2 and pp.distance_to(route[1]) < (9.0 if in_car else 2.5):
 			route.remove_at(1)
 	guidance = _guidance(pp, in_car)
+
+
+## v0.44.6: yaya rotasının son düğümü hedefe en yakın düğüm değil, hedefi duvar arkasından görmeyen (görüş hattı
+## açık) en yakın düğüm seçilir. Eskiden duvarlı bölgelerdeki (Yokuşbaşı, Çakal Yamacı, depo, kıraathane) hedeflerde
+## rota duvarın öbür yanındaki yola gidip bitiyordu; harita hedefi başka yerde gösteriyormuş gibi görünüyordu.
+func _ped_route(pp: Vector3, dest: Vector3) -> PackedVector3Array:
+	var a: AStar3D = pednav.astar
+	var sa: = a.get_closest_point(pp)
+	var best: = a.get_closest_point(dest)
+	if player != null and player.is_inside_tree():
+		var space: = player.get_world_3d().direct_space_state
+		var cands: Array = []
+		for id in a.get_point_ids():
+			var q: = a.get_point_position(id)
+			var d: = Vector2(q.x - dest.x, q.z - dest.z).length()
+			if d < 60.0:
+				cands.append([d, id])
+		cands.sort_custom(func(x, y): return x[0] < y[0])
+		var tries: = 0
+		for c in cands:
+			tries += 1
+			if tries > 30:
+				break
+			var q: = a.get_point_position(c[1])
+			var rq: = PhysicsRayQueryParameters3D.create(q + Vector3(0, 1.3, 0), Vector3(dest.x, q.y + 1.3, dest.z), 1)
+			if space.intersect_ray(rq).is_empty():
+				best = c[1]
+				break
+	var out: = PackedVector3Array(a.get_point_path(sa, best))
+	out.append(Vector3(dest.x, 0, dest.z))
+	return out
 
 
 func _guidance(pp: Vector3, in_car: bool) -> String:
@@ -253,7 +285,7 @@ func _rect(r: Rect2) -> Rect2:
 	return Rect2(a, r.size * _scale)
 
 func _draw() -> void :
-	_scale = _big_base_scale() * _big_zoom if big else SCALE
+	_scale = _big_base_scale() * _big_zoom if big else (SCALE * 0.6 if Game.flags.get("tel_uydu", false) else SCALE)
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.08, 0.09, 0.1, 0.985 if big else 0.78))
 	if world == null:
 		return
@@ -290,6 +322,9 @@ func _draw() -> void :
 		var zp: Vector3 = z[0]
 		if zp.x < 200:
 			draw_arc(_w2m(zp), 6.0, 0, TAU, 16, Color(0.3, 1.0, 0.4), 1.5)
+	for g in gangs:
+		if is_instance_valid(g):
+			draw_circle(_w2m(g.global_position), 2.6, Color(1.0, 0.55, 0.1))
 	for p in police:
 		if is_instance_valid(p):
 			var flash: = int(_t * 6) % 2 == 0
@@ -328,6 +363,24 @@ func _draw() -> void :
 		var pr: = 6.0 + sin(_t * 5.0) * 2.0
 		draw_circle(tp, pr, Color(1, 0.8, 0.1, 0.5))
 		draw_arc(tp, pr, 0, TAU, 20, Color(1, 0.85, 0.2), 2.0)
+	# v0.58.0: kendi arabaların haritada (Cemil'in emanet arabası dahil): mavi araba simgesi + "A"
+	if mn and mn.get("cars") != null:
+		for c in mn.cars:
+			if not is_instance_valid(c) or not (c.kind in ["player_owned", "owned_extra"] or c == mn.get("_own_car")):
+				continue
+			if player and player.vehicle == c:
+				continue
+			var cp: = _w2m(c.global_position)
+			if not big and (cp.x < -8 or cp.y < -8 or cp.x > size.x + 8 or cp.y > size.y + 8):
+				continue
+			var cr: = Rect2(cp - Vector2(7, 4.5), Vector2(14, 9))
+			draw_rect(cr.grow(1.5), Color(0, 0, 0, 0.8))
+			draw_rect(cr, Color(0.25, 0.65, 1.0))
+			draw_circle(cp + Vector2(-4, 4.5), 2.2, Color(0.05, 0.05, 0.05))
+			draw_circle(cp + Vector2(4, 4.5), 2.2, Color(0.05, 0.05, 0.05))
+			draw_string(font, cp + Vector2(-4, 3.5), "A", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1, 1, 1))
+			if big:
+				draw_string(font, cp + Vector2(10, 4), tr("Arabam"), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.6, 0.85, 1.0))
 	if player:
 		var pos: = player.global_position
 		var yaw: = player.model.rotation.y
@@ -345,7 +398,7 @@ func _draw() -> void :
 	if big:
 		draw_string(font, Vector2(12, size.y - 12), "Sol tık: işaret koy   Sağ tık: işareti kaldır   Tekerlek: yakınlaş   Sürükle: kaydır   Enter: görev hedefini işaretle   M/Esc: kapat", HORIZONTAL_ALIGNMENT_LEFT, size.x - 24, 14, Color(1, 1, 1, 0.8))
 		var lg: = [["Sen", Color(1, 0.95, 0.3)], ["Görev", Color(1, 0.8, 0.1)], ["İşaret", Color(0.75, 0.45, 1.0)], ["Ekip", Color(0.3, 1.0, 0.4)], 
-			["Çete", Color(0.95, 0.15, 0.1)], ["Polis", Color(0.2, 0.4, 1.0)], ["Dükkân/yer", Color(0.1, 0.45, 0.75)]]
+			["Çete", Color(0.95, 0.15, 0.1)], ["Polis", Color(0.2, 0.4, 1.0)], ["Dükkân/yer", Color(0.1, 0.45, 0.75)], ["Arabam", Color(0.25, 0.65, 1.0)]]
 		for i in lg.size():
 			var y: = 22.0 + i * 18.0
 			draw_circle(Vector2(18, y - 4), 5.0, lg[i][1])

@@ -38,7 +38,7 @@ const APPS: = [["haber", "Mahalle Postası", Color(0.75, 0.2, 0.18)], ["forum", 
 	["muzik", "Mahalle FM", Color(0.9, 0.3, 0.6)], ["store", "Hırt Store", Color(0.1, 0.62, 0.55)]]
 
 ## v0.26: iş odaklı uygulamalar (ofiste masaüstünün başında, oyunlar gizli)
-const BIZ_APPS: = [["isler", "İşler Paneli", Color(0.15, 0.45, 0.3)], ["ihale", "İhaleler", Color(0.6, 0.35, 0.1)],
+const BIZ_APPS: = [["isler", "İşler Paneli", Color(0.15, 0.45, 0.3)], ["isletme", "İşletmelerim", Color(0.85, 0.35, 0.1)], ["ihale", "İhaleler", Color(0.6, 0.35, 0.1)],
 	["muhasebe", "Muhasebe", Color(0.25, 0.3, 0.45)], ["ekip", "Ekip", Color(0.5, 0.15, 0.2)]]
 const OFFICE_HIDE: = ["yilan", "mayin", "tv", "muzik"]
 
@@ -61,6 +61,17 @@ var sky: Control
 var _tv_t: = 0.0
 var _tv: Control
 var _mines: Dictionary = {}
+## v0.42.0: yeni arayüz parçaları
+var widgets: Control
+var _titlebar: Panel
+var _brand: Label
+var _led: ColorRect
+var _pins: HBoxContainer
+var _tray: Control
+var _start: Panel
+var _maxed: = false
+var _clock_lbl: Label
+var _date_lbl: Label
 
 func _ready() -> void :
 	layer = 34
@@ -71,45 +82,45 @@ func _ready() -> void :
 	add_child(root)
 	win = Panel.new()
 	var sb: = StyleBoxFlat.new()
-	sb.bg_color = Color(0.03, 0.03, 0.035)
-	sb.set_corner_radius_all(10)
-	sb.set_border_width_all(14)
-	sb.border_color = Color(0.09, 0.09, 0.1)
-	sb.shadow_color = Color(0, 0, 0, 0.6)
-	sb.shadow_size = 22
+	sb.bg_color = Color(0.02, 0.02, 0.025)
+	sb.set_corner_radius_all(14)
+	sb.border_width_left = 12
+	sb.border_width_right = 12
+	sb.border_width_top = 12
+	sb.border_width_bottom = 30
+	sb.border_color = Color(0.075, 0.078, 0.085)
+	sb.shadow_color = Color(0, 0, 0, 0.65)
+	sb.shadow_size = 28
+	sb.anti_aliasing = true
 	win.add_theme_stylebox_override("panel", sb)
+	win.theme = _make_theme()
 	root.add_child(win)
+	# v0.42.0: monitör çenesi — marka ve güç ışığı
+	_brand = Label.new()
+	_brand.text = "H I R T"
+	_brand.add_theme_font_size_override("font_size", 11)
+	_brand.add_theme_color_override("font_color", Color(0.55, 0.57, 0.6, 0.8))
+	_brand.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	win.add_child(_brand)
+	_led = ColorRect.new()
+	_led.color = Color(0.25, 0.85, 0.45)
+	_led.size = Vector2(5, 5)
+	win.add_child(_led)
 	desk = Control.new()
 	desk.clip_contents = true
 	win.add_child(desk)
-	var bg: = TextureRect.new()
-	var g: = Gradient.new()
-	g.set_color(0, Color(0.05, 0.22, 0.32))
-	g.set_color(1, Color(0.02, 0.06, 0.12))
-	var gt: = GradientTexture2D.new()
-	gt.gradient = g
-	gt.fill_to = Vector2(1, 1)
-	bg.texture = gt
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	desk.add_child(bg)
-
 	sky = Control.new()
 	sky.set_anchors_preset(Control.PRESET_FULL_RECT)
 	sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	sky.draw.connect(_draw_sky)
+	sky.draw.connect(_draw_wallpaper)
 	desk.add_child(sky)
-	var logo: = Label.new()
-	logo.text = "HIRT OS"
-	logo.add_theme_font_size_override("font_size", 64)
-	logo.add_theme_color_override("font_color", Color(1, 1, 1, 0.08))
-	logo.set_anchors_preset(Control.PRESET_CENTER)
-	logo.position = Vector2(-90, -120)
-	desk.add_child(logo)
+	widgets = Control.new()
+	widgets.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	desk.add_child(widgets)
 
 	icons_box = GridContainer.new()
 	icons_box.columns = 2
-	icons_box.position = Vector2(14, 12)
+	icons_box.position = Vector2(12, 14)
 	icons_box.add_theme_constant_override("h_separation", 6)
 	icons_box.add_theme_constant_override("v_separation", 4)
 	desk.add_child(icons_box)
@@ -117,44 +128,64 @@ func _ready() -> void :
 
 	appwin = Panel.new()
 	var ws: = StyleBoxFlat.new()
-	ws.bg_color = Color(0.07, 0.08, 0.1, 0.97)
-	ws.set_corner_radius_all(8)
+	ws.bg_color = Color(0.085, 0.09, 0.105, 0.985)
+	ws.set_corner_radius_all(10)
 	ws.set_border_width_all(1)
-	ws.border_color = Color(1, 1, 1, 0.12)
-	ws.shadow_color = Color(0, 0, 0, 0.5)
-	ws.shadow_size = 14
+	ws.border_color = Color(1, 1, 1, 0.1)
+	ws.shadow_color = Color(0, 0, 0, 0.55)
+	ws.shadow_size = 24
+	ws.shadow_offset = Vector2(0, 6)
+	ws.anti_aliasing = true
 	appwin.add_theme_stylebox_override("panel", ws)
 	desk.add_child(appwin)
-	var tb: = ColorRect.new()
-	tb.color = Color(0.13, 0.15, 0.2)
-	tb.anchor_right = 1
-	tb.offset_bottom = 34
-	appwin.add_child(tb)
-	win_icon = IconArt.make("haber", Color(0.3, 0.3, 0.35), 24.0, 6.0)
-	win_icon.position = Vector2(8, 5)
+	_titlebar = Panel.new()
+	_titlebar.anchor_right = 1
+	_titlebar.offset_bottom = 38
+	_titlebar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	appwin.add_child(_titlebar)
+	_set_titlebar(Color(0.3, 0.3, 0.35))
+	win_icon = IconArt.make("haber", Color(0.3, 0.3, 0.35), 22.0, 6.0)
+	win_icon.position = Vector2(12, 8)
 	appwin.add_child(win_icon)
 	title_lbl = Label.new()
-	title_lbl.add_theme_font_size_override("font_size", 16)
-	title_lbl.position = Vector2(40, 7)
+	title_lbl.add_theme_font_size_override("font_size", 15)
+	title_lbl.add_theme_color_override("font_color", Color(0.96, 0.97, 1.0))
+	title_lbl.position = Vector2(44, 9)
 	appwin.add_child(title_lbl)
-	var xb: = Button.new()
-	xb.text = "✕"
-	xb.anchor_left = 1
-	xb.anchor_right = 1
-	xb.offset_left = -40
-	xb.offset_right = -4
-	xb.offset_top = 3
-	xb.offset_bottom = 31
-	xb.focus_mode = Control.FOCUS_NONE
-	xb.pressed.connect( func(): _show(""))
-	appwin.add_child(xb)
+	# pencere düğmeleri: küçült (masaüstüne), büyüt, kapat
+	var wb: = [["—", func(): _show(""), Color(1, 1, 1, 0.12)], ["▢", func():
+		_maxed = not _maxed
+		_layout(), Color(1, 1, 1, 0.12)], ["✕", func(): _show(""), Color(0.85, 0.2, 0.18)]]
+	for k in 3:
+		var xb: = Button.new()
+		xb.text = wb[k][0]
+		xb.anchor_left = 1
+		xb.anchor_right = 1
+		xb.offset_left = -46 * (3 - k)
+		xb.offset_right = -46 * (2 - k) - 2
+		xb.offset_top = 2
+		xb.offset_bottom = 36
+		xb.focus_mode = Control.FOCUS_NONE
+		xb.add_theme_font_size_override("font_size", 14)
+		var hn: = StyleBoxFlat.new()
+		hn.bg_color = Color(0, 0, 0, 0)
+		var hh: = StyleBoxFlat.new()
+		hh.bg_color = wb[k][2]
+		hh.set_corner_radius_all(6)
+		xb.add_theme_stylebox_override("normal", hn)
+		xb.add_theme_stylebox_override("hover", hh)
+		xb.add_theme_stylebox_override("pressed", hh)
+		xb.add_theme_color_override("font_color", Color(0.85, 0.87, 0.9))
+		xb.add_theme_color_override("font_hover_color", Color.WHITE)
+		xb.pressed.connect(wb[k][1])
+		appwin.add_child(xb)
 	var sc: = ScrollContainer.new()
 	sc.anchor_right = 1
 	sc.anchor_bottom = 1
-	sc.offset_left = 14
-	sc.offset_top = 42
-	sc.offset_right = -14
-	sc.offset_bottom = -10
+	sc.offset_left = 16
+	sc.offset_top = 48
+	sc.offset_right = -12
+	sc.offset_bottom = -12
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	appwin.add_child(sc)
 	body = VBoxContainer.new()
@@ -162,45 +193,81 @@ func _ready() -> void :
 	body.add_theme_constant_override("separation", 8)
 	sc.add_child(body)
 
-	var bar: = ColorRect.new()
-	bar.color = Color(0.02, 0.02, 0.03, 0.94)
+	var bar: = Panel.new()
+	var bs: = StyleBoxFlat.new()
+	bs.bg_color = Color(0.055, 0.06, 0.075, 0.86)
+	bs.border_width_top = 1
+	bs.border_color = Color(1, 1, 1, 0.09)
+	bar.add_theme_stylebox_override("panel", bs)
 	bar.anchor_left = 0
 	bar.anchor_right = 1
 	bar.anchor_top = 1
 	bar.anchor_bottom = 1
-	bar.offset_top = -34
+	bar.offset_top = -44
 	desk.add_child(bar)
 	var sb2: = Button.new()
-	sb2.text = " HIRT  ⏻ Kalk"
+	sb2.text = "      Başlat"
 	sb2.add_theme_font_size_override("font_size", 14)
 	sb2.anchor_top = 1
 	sb2.anchor_bottom = 1
-	sb2.offset_top = -31
-	sb2.offset_bottom = -3
-	sb2.offset_left = 4
-	sb2.offset_right = 118
+	sb2.offset_top = -40
+	sb2.offset_bottom = -4
+	sb2.offset_left = 6
+	sb2.offset_right = 112
 	sb2.focus_mode = Control.FOCUS_NONE
-	sb2.pressed.connect( func(): stand())
+	sb2.pressed.connect(_toggle_start)
 	desk.add_child(sb2)
+	var emb: = Control.new()
+	emb.custom_minimum_size = Vector2(22, 22)
+	emb.size = Vector2(22, 22)
+	emb.position = Vector2(10, 7)
+	emb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	emb.draw.connect(func(): _draw_emblem(emb, 22.0))
+	sb2.add_child(emb)
+	_pins = HBoxContainer.new()
+	_pins.add_theme_constant_override("separation", 4)
+	_pins.anchor_top = 1
+	_pins.anchor_bottom = 1
+	_pins.offset_top = -40
+	_pins.offset_bottom = -4
+	_pins.offset_left = 124
+	desk.add_child(_pins)
 	tab_lbl = Label.new()
-	tab_lbl.add_theme_font_size_override("font_size", 14)
-	tab_lbl.add_theme_color_override("font_color", Color(0.85, 0.9, 1.0))
+	tab_lbl.add_theme_font_size_override("font_size", 13)
+	tab_lbl.add_theme_color_override("font_color", Color(0.85, 0.9, 1.0, 0.85))
 	tab_lbl.anchor_top = 1
 	tab_lbl.anchor_bottom = 1
-	tab_lbl.offset_top = -27
-	tab_lbl.offset_left = 132
+	tab_lbl.offset_top = -31
+	tab_lbl.offset_left = 470
+	tab_lbl.visible = false
 	desk.add_child(tab_lbl)
 	task_lbl = Label.new()
-	task_lbl.add_theme_font_size_override("font_size", 14)
+	task_lbl.add_theme_font_size_override("font_size", 13)
+	task_lbl.add_theme_color_override("font_color", Color(0.88, 0.9, 0.94))
 	task_lbl.anchor_left = 0
 	task_lbl.anchor_right = 1
 	task_lbl.anchor_top = 1
 	task_lbl.anchor_bottom = 1
-	task_lbl.offset_top = -28
+	task_lbl.offset_top = -40
+	task_lbl.offset_bottom = -4
 	task_lbl.offset_left = 12
-	task_lbl.offset_right = -12
+	task_lbl.offset_right = -14
+	task_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	task_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	desk.add_child(task_lbl)
+	_tray = Control.new()
+	_tray.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tray.anchor_left = 1
+	_tray.anchor_right = 1
+	_tray.anchor_top = 1
+	_tray.anchor_bottom = 1
+	_tray.offset_left = -320
+	_tray.offset_right = -230
+	_tray.offset_top = -40
+	_tray.offset_bottom = -4
+	_tray.draw.connect(_draw_tray)
+	desk.add_child(_tray)
+	_build_start_menu()
 	root.visible = false
 
 
@@ -227,23 +294,35 @@ func _rebuild_icons() -> void :
 	for ap in list:
 		var id: String = ap[0]
 		var b: = Button.new()
-		b.custom_minimum_size = Vector2(66, 68)
-		b.flat = true
+		b.custom_minimum_size = Vector2(70, 72)
+		b.focus_mode = Control.FOCUS_NONE
+		var bn: = StyleBoxFlat.new()
+		bn.bg_color = Color(0, 0, 0, 0)
+		var bh: = StyleBoxFlat.new()
+		bh.bg_color = Color(1, 1, 1, 0.14)
+		bh.set_corner_radius_all(8)
+		bh.set_border_width_all(1)
+		bh.border_color = Color(1, 1, 1, 0.18)
+		b.add_theme_stylebox_override("normal", bn)
+		b.add_theme_stylebox_override("hover", bh)
+		b.add_theme_stylebox_override("pressed", bh)
 		var vb: = VBoxContainer.new()
 		vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		vb.alignment = BoxContainer.ALIGNMENT_CENTER
 		vb.set_anchors_preset(Control.PRESET_FULL_RECT)
 		b.add_child(vb)
-		var ic: = IconArt.make(id, ap[2], 38.0, 10.0)
+		var ic: = IconArt.make(id, ap[2], 40.0, 11.0)
 		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		vb.add_child(ic)
 		var nl: = Label.new()
 		nl.text = ap[1]
 		nl.add_theme_font_size_override("font_size", 10)
 		nl.clip_text = true
-		nl.custom_minimum_size = Vector2(66, 0)
-		nl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
-		nl.add_theme_constant_override("outline_size", 4)
+		nl.custom_minimum_size = Vector2(70, 0)
+		nl.add_theme_color_override("font_color", Color(1, 1, 1, 0.95))
+		nl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+		nl.add_theme_constant_override("shadow_offset_x", 1)
+		nl.add_theme_constant_override("shadow_offset_y", 1)
 		nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		nl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		vb.add_child(nl)
@@ -267,11 +346,23 @@ func _layout() -> void :
 	var h: = minf(vs.y * 0.74, 660.0)
 	win.position = Vector2((vs.x - w) * 0.5, (vs.y - h) * 0.42)
 	win.size = Vector2(w, h)
-	desk.position = Vector2(14, 14)
-	desk.size = Vector2(w - 28, h - 28)
+	desk.position = Vector2(12, 12)
+	desk.size = Vector2(w - 24, h - 42)
+	_brand.position = Vector2(0, h - 26)
+	_brand.size = Vector2(w, 20)
+	_led.position = Vector2(w - 40, h - 18)
 	var ix: float = 236.0
-	appwin.position = Vector2(ix, 14)
-	appwin.size = Vector2(desk.size.x - ix - 14, desk.size.y - 62)
+	if _maxed:
+		appwin.position = Vector2(8, 8)
+		appwin.size = Vector2(desk.size.x - 16, desk.size.y - 60)
+	else:
+		appwin.position = Vector2(ix, 14)
+		appwin.size = Vector2(desk.size.x - ix - 14, desk.size.y - 70)
+	if widgets:
+		widgets.position = Vector2(desk.size.x - 300, 16)
+		widgets.size = Vector2(284, desk.size.y - 70)
+	if _start:
+		_start.position = Vector2(6, desk.size.y - 50 - _start.size.y)
 
 
 ## v0.23.2: aynı bilgisayar evde ve çay ocağındaki ofiste açılır (koltuk yönüne göre)
@@ -357,7 +448,9 @@ func _process(delta: float) -> void :
 		return
 	_layout()
 	var t: float = Game.day_time
-	task_lbl.text = "%s  ·  Bakiye %d ₺  ·  %s  %02d:%02d" % ["Wi-Fi ▮▮▮", Game.money, "Gün %d" % Game.day, int(t), int(fmod(t, 1.0) * 60.0)]
+	task_lbl.text = tr("%02d:%02d\nGün %d") % [int(t), int(fmod(t, 1.0) * 60.0), Game.day]
+	if _clock_lbl and is_instance_valid(_clock_lbl) and widgets.visible:
+		_clock_lbl.text = "%02d:%02d" % [int(t), int(fmod(t, 1.0) * 60.0)]
 	if _app == "tv" and _tv != null and is_instance_valid(_tv):
 		_tv_t += delta
 		_tv.queue_redraw()
@@ -423,11 +516,13 @@ func _box(t: String, size: int = 15, bgc: Color = Color(1, 1, 1, 0.06)) -> Label
 	var pc: = PanelContainer.new()
 	var s: = StyleBoxFlat.new()
 	s.bg_color = bgc
-	s.set_corner_radius_all(8)
-	s.content_margin_left = 12
-	s.content_margin_right = 12
-	s.content_margin_top = 8
-	s.content_margin_bottom = 8
+	s.set_corner_radius_all(10)
+	s.set_border_width_all(1)
+	s.border_color = Color(1, 1, 1, 0.06)
+	s.content_margin_left = 14
+	s.content_margin_right = 14
+	s.content_margin_top = 10
+	s.content_margin_bottom = 10
 	pc.add_theme_stylebox_override("panel", s)
 	pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var l: = Label.new()
@@ -441,8 +536,8 @@ func _box(t: String, size: int = 15, bgc: Color = Color(1, 1, 1, 0.06)) -> Label
 func _btn(parent: Node, t: String, cb: Callable) -> Button:
 	var b: = Button.new()
 	b.text = t
-	b.add_theme_font_size_override("font_size", 16)
-	b.custom_minimum_size = Vector2(0, 38)
+	b.add_theme_font_size_override("font_size", 15)
+	b.custom_minimum_size = Vector2(0, 36)
 	b.pressed.connect( func():
 		Sfx.play("click", -12.0, 1.3)
 		cb.call())
@@ -455,11 +550,17 @@ func _show(app: String) -> void :
 	_tv = null
 	_clear()
 	appwin.visible = app != ""
+	widgets.visible = app == ""
+	if _start:
+		_start.visible = false
 	tab_lbl.text = "▣ Masaüstü" if app == "" else "▣ " + _app_name(app)
 	if app != "":
 		win_icon.icon_id = app
 		win_icon.base = _app_col(app)
 		win_icon.queue_redraw()
+		_set_titlebar(_app_col(app))
+	_rebuild_pins()
+	sky.queue_redraw()
 	match app:
 		"": _desktop()
 		"haber": _news()
@@ -484,6 +585,7 @@ func _show(app: String) -> void :
 		"coin": _coin_app()
 		"cctv": _cctv_app()
 		"isler": _biz_dashboard()
+		"isletme": _isl_list()
 		"ihale": _tenders()
 		"muhasebe": _ledger()
 		"ekip": _crew_app()
@@ -507,41 +609,501 @@ func _app_col(id: String) -> Color:
 
 func _desktop() -> void :
 	title_lbl.text = "Hırt Holding · Ofis" if _office else "Masaüstü"
+	_build_widgets()
 
 
-func _draw_sky() -> void :
-	var sz: = sky.size
+## ------------------------------------------------------------------ v0.42.0: masaüstü tasarımı
+func _make_theme() -> Theme:
+	var th: = Theme.new()
+	var acc: = Color(0.95, 0.55, 0.2)
+	var mk: = func(bg: Color, border: Color, bw: int = 1) -> StyleBoxFlat:
+		var sb: = StyleBoxFlat.new()
+		sb.bg_color = bg
+		sb.set_corner_radius_all(7)
+		sb.set_border_width_all(bw)
+		sb.border_color = border
+		sb.content_margin_left = 14
+		sb.content_margin_right = 14
+		sb.content_margin_top = 6
+		sb.content_margin_bottom = 6
+		sb.anti_aliasing = true
+		return sb
+	th.set_stylebox("normal", "Button", mk.call(Color(1, 1, 1, 0.07), Color(1, 1, 1, 0.09)))
+	th.set_stylebox("hover", "Button", mk.call(Color(acc.r, acc.g, acc.b, 0.22), Color(acc.r, acc.g, acc.b, 0.55)))
+	th.set_stylebox("pressed", "Button", mk.call(Color(acc.r, acc.g, acc.b, 0.4), acc))
+	th.set_stylebox("disabled", "Button", mk.call(Color(1, 1, 1, 0.025), Color(1, 1, 1, 0.04)))
+	th.set_stylebox("focus", "Button", mk.call(Color(0, 0, 0, 0), Color(acc.r, acc.g, acc.b, 0.7), 2))
+	th.set_color("font_color", "Button", Color(0.92, 0.93, 0.96))
+	th.set_color("font_hover_color", "Button", Color(1, 1, 1))
+	th.set_color("font_pressed_color", "Button", Color(1, 1, 1))
+	th.set_color("font_disabled_color", "Button", Color(1, 1, 1, 0.3))
+	th.set_color("font_color", "Label", Color(0.9, 0.92, 0.95))
+	var le: StyleBoxFlat = mk.call(Color(0, 0, 0, 0.35), Color(1, 1, 1, 0.12))
+	th.set_stylebox("normal", "LineEdit", le)
+	th.set_stylebox("focus", "LineEdit", mk.call(Color(0, 0, 0, 0.45), acc))
+	var sbg: = StyleBoxFlat.new()
+	sbg.bg_color = Color(1, 1, 1, 0.03)
+	sbg.set_corner_radius_all(4)
+	var sgr: = StyleBoxFlat.new()
+	sgr.bg_color = Color(1, 1, 1, 0.22)
+	sgr.set_corner_radius_all(4)
+	var sgh: = sgr.duplicate()
+	sgh.bg_color = Color(acc.r, acc.g, acc.b, 0.7)
+	for sbn in ["VScrollBar", "HScrollBar"]:
+		th.set_stylebox("scroll", sbn, sbg)
+		th.set_stylebox("grabber", sbn, sgr)
+		th.set_stylebox("grabber_highlight", sbn, sgh)
+		th.set_stylebox("grabber_pressed", sbn, sgh)
+	return th
+
+func _set_titlebar(col: Color) -> void:
+	var tb: = StyleBoxFlat.new()
+	tb.bg_color = col.darkened(0.62)
+	tb.bg_color.a = 0.98
+	tb.corner_radius_top_left = 10
+	tb.corner_radius_top_right = 10
+	tb.border_width_bottom = 2
+	tb.border_color = col.lightened(0.05)
+	tb.anti_aliasing = true
+	_titlebar.add_theme_stylebox_override("panel", tb)
+
+## HIRT logosu: yuvarlatılmış kare içinde stilize "H" ve çay bardağı kıvrımı
+func _draw_emblem(c: Control, s: float) -> void:
+	var sb: = StyleBoxFlat.new()
+	sb.bg_color = Color(0.92, 0.38, 0.12)
+	sb.set_corner_radius_all(int(s * 0.28))
+	sb.anti_aliasing = true
+	c.draw_style_box(sb, Rect2(Vector2.ZERO, Vector2(s, s)))
+	var w: = s * 0.13
+	c.draw_rect(Rect2(s * 0.27, s * 0.22, w, s * 0.56), Color.WHITE)
+	c.draw_rect(Rect2(s * 0.6, s * 0.22, w, s * 0.56), Color.WHITE)
+	c.draw_rect(Rect2(s * 0.27, s * 0.45, s * 0.46, w), Color.WHITE)
+	c.draw_arc(Vector2(s * 0.5, s * 0.82), s * 0.14, PI, TAU, 10, Color(1, 1, 1, 0.75), 1.5)
+
+func _draw_tray() -> void:
+	var t: = _tray
+	var y: = t.size.y * 0.5
+	# Wi-Fi yayları
+	var c: = Vector2(10, y + 6)
+	for k in 3:
+		t.draw_arc(c, 4.0 + k * 4.0, -PI * 0.75, -PI * 0.25, 10, Color(0.9, 0.92, 0.95, 0.9 - k * 0.15), 1.6, true)
+	t.draw_circle(c, 1.6, Color(0.9, 0.92, 0.95))
+	# hoparlör
+	var sx: = 34.0
+	t.draw_rect(Rect2(sx, y - 3, 4, 6), Color(0.9, 0.92, 0.95))
+	t.draw_colored_polygon(PackedVector2Array([Vector2(sx + 4, y - 3), Vector2(sx + 9, y - 7), Vector2(sx + 9, y + 7), Vector2(sx + 4, y + 3)]), Color(0.9, 0.92, 0.95))
+	for k in 2:
+		t.draw_arc(Vector2(sx + 10, y), 3.5 + k * 3.5, -PI * 0.3, PI * 0.3, 8, Color(0.9, 0.92, 0.95, 0.8 - k * 0.25), 1.4, true)
+	# bakiye
+	t.draw_string(ThemeDB.fallback_font, Vector2(58, y + 5), "%s ₺" % _money_str(Game.money), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.55, 0.9, 0.55))
+
+func _money_str(v: int) -> String:
+	var s: = str(absi(v))
+	var out: = ""
+	while s.length() > 3:
+		out = "." + s.right(3) + out
+		s = s.left(s.length() - 3)
+	return ("-" if v < 0 else "") + s + out
+
+func _rebuild_pins() -> void:
+	if _pins == null:
+		return
+	for c in _pins.get_children():
+		_pins.remove_child(c)
+		c.queue_free()
+	var ids: Array = (["isletme", "isler", "muhasebe"] if _office else ["haber", "eposta", "market"]) + ["muzik", "tv"]
+	if _app != "" and not ids.has(_app):
+		ids.append(_app)
+	for id in ids:
+		var b: = Button.new()
+		b.custom_minimum_size = Vector2(40, 36)
+		b.focus_mode = Control.FOCUS_NONE
+		b.tooltip_text = _app_name(id)
+		var n: = StyleBoxFlat.new()
+		n.bg_color = Color(1, 1, 1, 0.1) if id == _app else Color(0, 0, 0, 0)
+		n.set_corner_radius_all(6)
+		var h: = StyleBoxFlat.new()
+		h.bg_color = Color(1, 1, 1, 0.14)
+		h.set_corner_radius_all(6)
+		b.add_theme_stylebox_override("normal", n)
+		b.add_theme_stylebox_override("hover", h)
+		b.add_theme_stylebox_override("pressed", h)
+		var ic: = IconArt.make(id, _app_col(id), 24.0, 6.0)
+		ic.position = Vector2(8, 6)
+		b.add_child(ic)
+		if id == _app:
+			var ul: = ColorRect.new()
+			ul.color = Color(0.95, 0.55, 0.2)
+			ul.position = Vector2(12, 32)
+			ul.size = Vector2(16, 3)
+			b.add_child(ul)
+		var iid: String = id
+		b.pressed.connect(func():
+			Sfx.play("click", -12.0, 1.3)
+			_show(iid))
+		_pins.add_child(b)
+
+func _build_start_menu() -> void:
+	_start = Panel.new()
+	var ss: = StyleBoxFlat.new()
+	ss.bg_color = Color(0.07, 0.075, 0.09, 0.97)
+	ss.set_corner_radius_all(12)
+	ss.set_border_width_all(1)
+	ss.border_color = Color(1, 1, 1, 0.1)
+	ss.shadow_color = Color(0, 0, 0, 0.5)
+	ss.shadow_size = 20
+	_start.add_theme_stylebox_override("panel", ss)
+	_start.size = Vector2(360, 420)
+	_start.visible = false
+	desk.add_child(_start)
+
+func _toggle_start() -> void:
+	Sfx.play("click", -10.0, 1.1)
+	if _start.visible:
+		_start.visible = false
+		return
+	for c in _start.get_children():
+		_start.remove_child(c)
+		c.queue_free()
+	var vb: = VBoxContainer.new()
+	vb.position = Vector2(16, 14)
+	vb.size = Vector2(328, 392)
+	vb.add_theme_constant_override("separation", 10)
+	_start.add_child(vb)
+	# kullanıcı başlığı
+	var hb: = HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 10)
+	vb.add_child(hb)
+	var av: = Control.new()
+	av.custom_minimum_size = Vector2(40, 40)
+	av.draw.connect(func():
+		av.draw_circle(Vector2(20, 20), 20, Color(0.92, 0.38, 0.12))
+		av.draw_string(ThemeDB.fallback_font, Vector2(0, 28), "H", HORIZONTAL_ALIGNMENT_CENTER, 40, 22, Color.WHITE))
+	hb.add_child(av)
+	var nl: = Label.new()
+	nl.text = "Hırt\n%s" % tr("Hırt Holding · yönetici" if _office else "Ev bilgisayarı")
+	nl.add_theme_font_size_override("font_size", 14)
+	hb.add_child(nl)
+	var sep: = HSeparator.new()
+	vb.add_child(sep)
+	var lab: = Label.new()
+	lab.text = "Tüm uygulamalar"
+	lab.add_theme_font_size_override("font_size", 12)
+	lab.add_theme_color_override("font_color", Color(1, 1, 1, 0.55))
+	vb.add_child(lab)
+	var sc: = ScrollContainer.new()
+	sc.custom_minimum_size = Vector2(328, 250)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	vb.add_child(sc)
+	var gr: = GridContainer.new()
+	gr.columns = 4
+	gr.add_theme_constant_override("h_separation", 6)
+	gr.add_theme_constant_override("v_separation", 6)
+	sc.add_child(gr)
+	var list: Array = (BIZ_APPS if _office else [BIZ_APPS[0]]) + APPS
+	for sa in STORE_APPS:
+		if installed(sa[0]):
+			list.append(sa)
+	for ap in list:
+		var id: String = ap[0]
+		var b: = Button.new()
+		b.custom_minimum_size = Vector2(76, 70)
+		b.focus_mode = Control.FOCUS_NONE
+		var n: = StyleBoxFlat.new()
+		n.bg_color = Color(0, 0, 0, 0)
+		var h: = StyleBoxFlat.new()
+		h.bg_color = Color(1, 1, 1, 0.1)
+		h.set_corner_radius_all(8)
+		b.add_theme_stylebox_override("normal", n)
+		b.add_theme_stylebox_override("hover", h)
+		var ic: = IconArt.make(id, ap[2], 32.0, 9.0)
+		ic.position = Vector2(22, 6)
+		b.add_child(ic)
+		var l: = Label.new()
+		l.text = ap[1]
+		l.add_theme_font_size_override("font_size", 10)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.clip_text = true
+		l.position = Vector2(0, 44)
+		l.size = Vector2(76, 18)
+		b.add_child(l)
+		b.pressed.connect(func():
+			Sfx.play("click", -12.0, 1.3)
+			_show(id))
+		gr.add_child(b)
+	var pw: = Button.new()
+	pw.text = "⏻  Bilgisayardan kalk"
+	pw.focus_mode = Control.FOCUS_NONE
+	pw.pressed.connect(func(): stand())
+	vb.add_child(pw)
+	_start.visible = true
+	_layout()
+
+## masaüstü pencereleri (widget): saat, hava, kasa, işletmeler, gelen kutusu
+func _build_widgets() -> void:
+	for c in widgets.get_children():
+		widgets.remove_child(c)
+		c.queue_free()
+	var vb: = VBoxContainer.new()
+	vb.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vb.add_theme_constant_override("separation", 10)
+	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	widgets.add_child(vb)
+	var card: = func(h: float) -> PanelContainer:
+		var pc: = PanelContainer.new()
+		var sb: = StyleBoxFlat.new()
+		sb.bg_color = Color(0.04, 0.05, 0.07, 0.55)
+		sb.set_corner_radius_all(14)
+		sb.set_border_width_all(1)
+		sb.border_color = Color(1, 1, 1, 0.12)
+		sb.content_margin_left = 16
+		sb.content_margin_right = 16
+		sb.content_margin_top = 12
+		sb.content_margin_bottom = 12
+		sb.anti_aliasing = true
+		pc.add_theme_stylebox_override("panel", sb)
+		pc.custom_minimum_size = Vector2(0, h)
+		pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vb.add_child(pc)
+		return pc
 	var t: float = Game.day_time
+	# saat
+	var c1: PanelContainer = card.call(0)
+	var v1: = VBoxContainer.new()
+	v1.add_theme_constant_override("separation", 0)
+	c1.add_child(v1)
+	_clock_lbl = Label.new()
+	_clock_lbl.text = "%02d:%02d" % [int(t), int(fmod(t, 1.0) * 60.0)]
+	_clock_lbl.add_theme_font_size_override("font_size", 52)
+	_clock_lbl.add_theme_color_override("font_color", Color(1, 1, 1, 0.95))
+	v1.add_child(_clock_lbl)
+	var gun: String = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"][(Game.day - 1) % 7]
+	_date_lbl = Label.new()
+	_date_lbl.text = tr("%s · Gün %d") % [tr(gun), Game.day]
+	_date_lbl.add_theme_font_size_override("font_size", 15)
+	_date_lbl.add_theme_color_override("font_color", Color(1, 1, 1, 0.7))
+	v1.add_child(_date_lbl)
+	# hava
+	var c2: PanelContainer = card.call(0)
+	var h2: = HBoxContainer.new()
+	h2.add_theme_constant_override("separation", 12)
+	c2.add_child(h2)
+	var wic: = Control.new()
+	wic.custom_minimum_size = Vector2(46, 46)
 	var night: = t < 6.5 or t > 19.5
+	wic.draw.connect(func():
+		if night:
+			wic.draw_circle(Vector2(22, 22), 15, Color(0.95, 0.93, 0.8))
+			wic.draw_circle(Vector2(29, 17), 13, Color(0.08, 0.1, 0.16))
+		else:
+			for k in 8:
+				var a: = k * TAU / 8.0
+				wic.draw_line(Vector2(20, 20) + Vector2(cos(a), sin(a)) * 15, Vector2(20, 20) + Vector2(cos(a), sin(a)) * 20, Color(1, 0.8, 0.3), 2.0, true)
+			wic.draw_circle(Vector2(20, 20), 11, Color(1, 0.82, 0.3))
+			wic.draw_circle(Vector2(30, 32), 9, Color(1, 1, 1, 0.95))
+			wic.draw_circle(Vector2(38, 30), 7, Color(1, 1, 1, 0.95))
+			wic.draw_rect(Rect2(26, 32, 18, 8), Color(1, 1, 1, 0.95)))
+	h2.add_child(wic)
+	var r: = RandomNumberGenerator.new()
+	r.seed = Game.day * 31
+	var temp: = r.randi_range(9, 24) - (5 if night else 0)
+	var wl: = Label.new()
+	wl.text = tr("%d°  %s\nMahalle · nem %%%d") % [temp, tr("Açık hava" if night else ["Güneşli", "Parçalı bulutlu", "Hafif rüzgârlı"][Game.day % 3]), r.randi_range(45, 78)]
+	wl.add_theme_font_size_override("font_size", 15)
+	h2.add_child(wl)
+	# kasa ve işletmeler
+	var c3: PanelContainer = card.call(0)
+	var v3: = VBoxContainer.new()
+	c3.add_child(v3)
+	var ml: = Label.new()
+	ml.text = "KASA"
+	ml.add_theme_font_size_override("font_size", 11)
+	ml.add_theme_color_override("font_color", Color(1, 1, 1, 0.55))
+	v3.add_child(ml)
+	var mv: = Label.new()
+	mv.text = "%s ₺" % _money_str(Game.money)
+	mv.add_theme_font_size_override("font_size", 26)
+	mv.add_theme_color_override("font_color", Color(0.55, 0.92, 0.6))
+	v3.add_child(mv)
+	if main and main.get("business") != null and not main.business.all().is_empty():
+		var bl: = Label.new()
+		var lines: PackedStringArray = []
+		for id in main.business.all():
+			var b: Dictionary = main.business.all()[id]
+			var e: int = main.business.daily_estimate(b)
+			lines.append("%s   %s%d ₺" % [b["ad"], "+" if e >= 0 else "", e])
+		bl.text = "\n".join(lines)
+		bl.add_theme_font_size_override("font_size", 13)
+		bl.add_theme_color_override("font_color", Color(1, 1, 1, 0.8))
+		v3.add_child(bl)
+	# hızlı erişim
+	var c4: PanelContainer = card.call(0)
+	var v4: = VBoxContainer.new()
+	v4.add_theme_constant_override("separation", 6)
+	c4.add_child(v4)
+	var ql: = Label.new()
+	ql.text = "HIZLI ERİŞİM"
+	ql.add_theme_font_size_override("font_size", 11)
+	ql.add_theme_color_override("font_color", Color(1, 1, 1, 0.55))
+	v4.add_child(ql)
+	var qh: = HBoxContainer.new()
+	qh.add_theme_constant_override("separation", 8)
+	v4.add_child(qh)
+	for id in (["isletme", "isler", "ihale"] if _office else ["isler", "eposta", "haber"]):
+		var b: = Button.new()
+		b.custom_minimum_size = Vector2(70, 58)
+		b.focus_mode = Control.FOCUS_NONE
+		b.tooltip_text = _app_name(id)
+		var ic: = IconArt.make(id, _app_col(id), 30.0, 8.0)
+		ic.position = Vector2(20, 6)
+		b.add_child(ic)
+		var l: = Label.new()
+		l.text = _app_name(id)
+		l.add_theme_font_size_override("font_size", 9)
+		l.clip_text = true
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.position = Vector2(0, 38)
+		l.size = Vector2(70, 16)
+		b.add_child(l)
+		var iid: String = id
+		b.pressed.connect(func(): _show(iid))
+		qh.add_child(b)
+
+## duvar kağıdı: günün saatine göre gökyüzü, deniz kıyısında mahalle siluetleri, cami kubbeleri ve minareler
+func _draw_wallpaper() -> void:
+	var sz: = sky.size
+	if sz.x < 10:
+		return
+	var t: float = Game.day_time
+	var night: = t < 6.0 or t > 20.0
+	var dusk: = (t >= 17.5 and t <= 20.0) or (t >= 6.0 and t < 7.5)
+	var top: Color
+	var mid: Color
+	var hor: Color
+	if night:
+		top = Color(0.02, 0.03, 0.08); mid = Color(0.05, 0.07, 0.16); hor = Color(0.14, 0.12, 0.22)
+	elif dusk:
+		top = Color(0.12, 0.14, 0.32); mid = Color(0.62, 0.34, 0.42); hor = Color(1.0, 0.62, 0.34)
+	else:
+		top = Color(0.18, 0.42, 0.78); mid = Color(0.45, 0.66, 0.9); hor = Color(0.86, 0.9, 0.95)
+	var hy: = sz.y * 0.64
+	# gökyüzü degradesi
+	var steps: = 24
+	for k in steps:
+		var a: = float(k) / steps
+		var b: = float(k + 1) / steps
+		var ca: Color = top.lerp(mid, a * 2.0) if a < 0.5 else mid.lerp(hor, (a - 0.5) * 2.0)
+		var cb: Color = top.lerp(mid, b * 2.0) if b < 0.5 else mid.lerp(hor, (b - 0.5) * 2.0)
+		sky.draw_polygon(PackedVector2Array([Vector2(0, hy * a), Vector2(sz.x, hy * a), Vector2(sz.x, hy * b), Vector2(0, hy * b)]), PackedColorArray([ca, ca, cb, cb]))
 	var r: = RandomNumberGenerator.new()
 	r.seed = 4321
+	# yıldızlar / güneş / ay
+	var sun: = Vector2(sz.x * 0.68, hy * (0.82 if dusk else 0.3))
 	if night:
-		for k in 70:
-			sky.draw_circle(Vector2(r.randf() * sz.x, r.randf() * sz.y * 0.55), r.randf_range(0.6, 1.6), Color(1, 1, 1, r.randf_range(0.3, 0.9)))
-		sky.draw_circle(Vector2(sz.x * 0.82, sz.y * 0.18), 26, Color(0.95, 0.95, 0.85, 0.9))
-		sky.draw_circle(Vector2(sz.x * 0.82 + 10, sz.y * 0.18 - 6), 24, Color(0.05, 0.12, 0.2))
+		for k in 120:
+			var p: = Vector2(r.randf() * sz.x, r.randf() * hy * 0.85)
+			sky.draw_circle(p, r.randf_range(0.5, 1.4), Color(1, 1, 1, r.randf_range(0.25, 0.9)))
+		var mp: = Vector2(sz.x * 0.74, hy * 0.25)
+		for g in 6:
+			sky.draw_circle(mp, 22.0 + g * 9.0, Color(0.85, 0.88, 1.0, 0.035))
+		sky.draw_circle(mp, 20, Color(0.96, 0.95, 0.88))
+		sky.draw_circle(mp + Vector2(8, -5), 18, top.lerp(mid, 0.4))
 	else:
-		sky.draw_circle(Vector2(sz.x * 0.8, sz.y * 0.2), 34, Color(1, 0.85, 0.4, 0.85))
-		for k in 5:
-			var cx: = r.randf_range(0.1, 0.7) * sz.x
-			var cy: = r.randf_range(0.08, 0.3) * sz.y
-			for j in 4:
-				sky.draw_circle(Vector2(cx + j * 22, cy + sin(j) * 6), 18 + j % 2 * 6, Color(1, 1, 1, 0.16))
-	var x: = 0.0
-	while x < sz.x:
-		var bw: = r.randf_range(40, 90)
-		var bh: = r.randf_range(0.18, 0.45) * sz.y
-		var by: = sz.y - 34 - bh
-		sky.draw_rect(Rect2(x, by, bw - 4, bh), Color(0.03, 0.05, 0.09, 0.92))
-		var wy: = by + 8.0
-		while wy < sz.y - 44:
-			var wx: = x + 6.0
-			while wx < x + bw - 14:
-				if r.randf() < (0.45 if night else 0.12):
-					sky.draw_rect(Rect2(wx, wy, 6, 8), Color(1, 0.8, 0.4, 0.75))
-				wx += 12
-			wy += 14
-		x += bw
+		for g in 10:
+			sky.draw_circle(sun, 18.0 + g * 14.0, Color(1, 0.9, 0.6, 0.06 if dusk else 0.045))
+		sky.draw_circle(sun, 22, Color(1, 0.93, 0.7) if not dusk else Color(1, 0.75, 0.45))
+		# bulutlar: üst üste binen yumuşak elipsler
+		for k in 6:
+			var cx: = r.randf_range(0.0, 1.0) * sz.x
+			var cy: = r.randf_range(0.1, 0.45) * hy
+			var cw: = r.randf_range(60, 140)
+			var cc: = Color(1, 1, 1, 0.18) if not dusk else Color(1, 0.8, 0.7, 0.22)
+			for j in 7:
+				var ox: = (float(j) / 6.0 - 0.5) * cw
+				var oy: = -sin(float(j) / 6.0 * PI) * cw * 0.12
+				sky.draw_circle(Vector2(cx + ox, cy + oy), cw * (0.14 + 0.05 * sin(j * 1.7)), cc)
+	# uzak tepeler
+	for layer in 2:
+		var pts: = PackedVector2Array()
+		pts.append(Vector2(0, hy))
+		var x: = 0.0
+		var lc: = hor.lerp(top, 0.55 + layer * 0.15).darkened(0.25 + layer * 0.15)
+		while x <= sz.x + 20:
+			pts.append(Vector2(x, hy - 18 - layer * 10 - 22 * (0.5 + 0.5 * sin(x * 0.006 + layer * 2.0)) - 10 * sin(x * 0.021 + layer)))
+			x += 20
+		pts.append(Vector2(sz.x, hy))
+		sky.draw_colored_polygon(pts, lc)
+	# siluet: binalar, kubbeler, minareler
+	var sil: = Color(0.04, 0.05, 0.08) if night else (Color(0.16, 0.12, 0.2) if dusk else Color(0.24, 0.3, 0.42))
+	var winc: = Color(1.0, 0.82, 0.45, 0.85)
+	var x2: = 0.0
+	var mosque_x: = sz.x * 0.36
+	while x2 < sz.x:
+		var bw: = r.randf_range(26, 64)
+		var bh: = r.randf_range(0.06, 0.2) * sz.y
+		if absf(x2 - mosque_x) < 120:
+			bh *= 0.5
+		var by: = hy - bh
+		sky.draw_rect(Rect2(x2, by, bw - 2, bh), sil)
+		if r.randf() < 0.4:
+			sky.draw_colored_polygon(PackedVector2Array([Vector2(x2 - 2, by), Vector2(x2 + bw * 0.5 - 1, by - 10), Vector2(x2 + bw, by)]), sil)
+		if night or dusk:
+			var wy: = by + 6.0
+			while wy < hy - 6:
+				var wx: = x2 + 4.0
+				while wx < x2 + bw - 8:
+					if r.randf() < (0.4 if night else 0.18):
+						sky.draw_rect(Rect2(wx, wy, 3, 4), winc)
+					wx += 7
+				wy += 8
+		x2 += bw
+	# cami: ana kubbe, yarım kubbeler, dört minare
+	var mb: = hy - sz.y * 0.07
+	sky.draw_rect(Rect2(mosque_x - 70, mb, 140, hy - mb), sil)
+	sky.draw_circle(Vector2(mosque_x, mb), 46, sil)
+	sky.draw_rect(Rect2(mosque_x - 1.5, mb - 62, 3, 18), sil)
+	for sd in [-1.0, 1.0]:
+		sky.draw_circle(Vector2(mosque_x + sd * 52, mb + 6), 24, sil)
+		for mi in [72.0, 96.0]:
+			var mx: float = mosque_x + sd * mi
+			sky.draw_rect(Rect2(mx - 3, mb - 70, 6, hy - mb + 70), sil)
+			sky.draw_rect(Rect2(mx - 5, mb - 40, 10, 3), sil)
+			sky.draw_colored_polygon(PackedVector2Array([Vector2(mx - 3.5, mb - 70), Vector2(mx, mb - 92), Vector2(mx + 3.5, mb - 70)]), sil)
+	# kule
+	var tx: = sz.x * 0.82
+	sky.draw_rect(Rect2(tx - 12, hy - sz.y * 0.2, 24, sz.y * 0.2), sil)
+	sky.draw_colored_polygon(PackedVector2Array([Vector2(tx - 15, hy - sz.y * 0.2), Vector2(tx, hy - sz.y * 0.27), Vector2(tx + 15, hy - sz.y * 0.2)]), sil)
+	if night or dusk:
+		for k in 3:
+			sky.draw_rect(Rect2(tx - 8 + k * 6, hy - sz.y * 0.17, 3, 5), winc)
+	# deniz ve yansımalar
+	var sea_top: = hor.lerp(top, 0.5).darkened(0.35)
+	var sea_bot: = top.darkened(0.55)
+	sky.draw_polygon(PackedVector2Array([Vector2(0, hy), Vector2(sz.x, hy), Vector2(sz.x, sz.y), Vector2(0, sz.y)]), PackedColorArray([sea_top, sea_top, sea_bot, sea_bot]))
+	var refl: = Color(1, 0.85, 0.55, 0.35) if not night else Color(0.9, 0.9, 1.0, 0.22)
+	var rx: float = sun.x if not night else sz.x * 0.74
+	for k in 28:
+		var yy: = hy + 4 + k * (sz.y - hy) / 28.0
+		var wdt: = r.randf_range(8, 46) * (1.0 - float(k) / 40.0)
+		sky.draw_rect(Rect2(rx - wdt * 0.5 + r.randf_range(-14, 14), yy, wdt, 1.5), refl)
+	if night or dusk:
+		for k in 60:
+			var px: = r.randf() * sz.x
+			sky.draw_rect(Rect2(px, hy + 3 + r.randf() * 30, r.randf_range(2, 6), 1), Color(winc.r, winc.g, winc.b, 0.3))
+	# vapur
+	var fx: = sz.x * 0.2
+	var fy: = hy + (sz.y - hy) * 0.35
+	sky.draw_colored_polygon(PackedVector2Array([Vector2(fx - 34, fy), Vector2(fx + 34, fy), Vector2(fx + 28, fy + 8), Vector2(fx - 28, fy + 8)]), sil)
+	sky.draw_rect(Rect2(fx - 20, fy - 8, 40, 8), Color(0.9, 0.9, 0.88) if not night else sil.lightened(0.1))
+	sky.draw_rect(Rect2(fx + 4, fy - 15, 5, 7), Color(0.12, 0.12, 0.14))
+	if night or dusk:
+		for k in 6:
+			sky.draw_rect(Rect2(fx - 17 + k * 6, fy - 6, 3, 3), winc)
+	# kenar karartma (vinyet)
+	for k in 10:
+		var a: = 0.035
+		var m: = k * 6.0
+		sky.draw_rect(Rect2(m, m, sz.x - m * 2, sz.y - m * 2), Color(0, 0, 0, a), false, 6.0)
 
 func _tv_app() -> void :
 	title_lbl.text = "Mahalle TV — Canlı"
@@ -1338,11 +1900,18 @@ func _biz_dashboard() -> void :
 		for v in inv:
 			lines.append("%s — %d ₺ yatırıldı, sonuç Gün %d" % [v["ad"], v["yatirim"], v["gun"]])
 		_box("SÜREN İHALELER\n" + "\n".join(lines), 14, Color(0.6, 0.35, 0.1, 0.2))
+	if main.get("business") != null and not main.business.all().is_empty():
+		var bl: PackedStringArray = []
+		for id in main.business.all():
+			var bb: Dictionary = main.business.all()[id]
+			bl.append("%s (dün net %s%d ₺)" % [bb["ad"], "+" if main.business.daily_estimate(bb) >= 0 else "", main.business.daily_estimate(bb)])
+		_box(tr("İŞLETMELER  %d ₺/gün\n%s") % [main.business.daily_income(), "\n".join(bl)], 14, Color(0.85, 0.35, 0.1, 0.18))
 	if kredi > 0:
 		_box("ARAÇ KREDİSİ: kalan %d ₺, günlük %d ₺" % [int(Game.flags["kredi"]["kalan"]), kredi], 14, Color(0.6, 0.15, 0.15, 0.2))
 	var row: = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	body.add_child(row)
+	_btn(row, "İşletmelerim", func(): _show("isletme"))
 	_btn(row, "İhaleler", func(): _show("ihale"))
 	_btn(row, "Muhasebe", func(): _show("muhasebe"))
 	_btn(row, "Ekip", func(): _show("ekip"))
@@ -1354,7 +1923,7 @@ const TENDERS: = [
 	["Pazaryeri tezgâh kiralama hakkı", 500, 0.85, 1.35, "Pazaryeri"],
 	["Doğu Pisti kantin işletmesi", 900, 0.6, 1.7, ""],
 	["Düğün salonu organizasyonu", 700, 0.7, 1.6, ""],
-	["Hurda metal ihracatı (Hurdacı Rıza ile)", 1500, 0.5, 1.9, ""],
+	["Hurda metal ihracatı (Hurdacı Bedri ile)", 1500, 0.5, 1.9, ""],
 	["Taksi durağı hissesi", 1000, 0.8, 1.4, ""],
 	["Hırt Çay Ocağı 2. şube", 2000, 0.75, 1.65, "Çarşı"],
 	["Çarşıbaşı esnafına toptan çay-şeker", 650, 0.8, 1.4, "Çarşıbaşı"],
@@ -1488,3 +2057,500 @@ func _crew_app() -> void :
 				_show("ekip"))
 	_text("Günlük ekip gideri: ortalama %d ₺ (yemek, benzin, telefon)." % (40 * crew.size()), 13, Color(1, 1, 1, 0.5))
 	_btn(body, "← İşler Paneli", func(): _show("isler"))
+
+
+# ------------------------------------------------------------------ v0.40.0 / v0.41.0: İşletmelerim (yönetim paketi)
+var _isl_msg: = ""
+var _isl_tab: = "ozet"
+
+func _row() -> HBoxContainer:
+	var row: = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	body.add_child(row)
+	return row
+
+## KPI kutucukları: [[başlık, değer, renk], ...]
+func _tiles(items: Array) -> void:
+	var row: = _row()
+	for it in items:
+		var pc: = PanelContainer.new()
+		var sb: = StyleBoxFlat.new()
+		sb.bg_color = (it[2] as Color).darkened(0.55)
+		sb.bg_color.a = 0.85
+		sb.set_corner_radius_all(8)
+		sb.set_border_width_all(1)
+		sb.border_color = (it[2] as Color).lightened(0.1)
+		sb.content_margin_left = 10
+		sb.content_margin_right = 10
+		sb.content_margin_top = 6
+		sb.content_margin_bottom = 6
+		pc.add_theme_stylebox_override("panel", sb)
+		pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var vb: = VBoxContainer.new()
+		var l1: = Label.new()
+		l1.text = str(it[0])
+		l1.add_theme_font_size_override("font_size", 11)
+		l1.add_theme_color_override("font_color", Color(1, 1, 1, 0.7))
+		var l2: = Label.new()
+		l2.text = str(it[1])
+		l2.add_theme_font_size_override("font_size", 20)
+		l2.add_theme_color_override("font_color", (it[2] as Color).lightened(0.35))
+		vb.add_child(l1)
+		vb.add_child(l2)
+		pc.add_child(vb)
+		row.add_child(pc)
+
+## çubuk grafik: series = [[ad, renk, [değerler]], ...], labels = x etiketleri
+func _chart(series: Array, labels: PackedStringArray, height: float = 150.0) -> void:
+	var c: = Control.new()
+	c.custom_minimum_size = Vector2(0, height)
+	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	c.draw.connect(func():
+		var sz: = c.size
+		var pad: = Vector2(46, 18)
+		var font: Font = ThemeDB.fallback_font
+		c.draw_rect(Rect2(Vector2.ZERO, sz), Color(1, 1, 1, 0.04))
+		var vmax: = 1.0
+		var vmin: = 0.0
+		for sr in series:
+			for v in sr[2]:
+				vmax = maxf(vmax, float(v))
+				vmin = minf(vmin, float(v))
+		var rng_v: = vmax - vmin
+		var y_of: = func(v: float) -> float: return sz.y - pad.y - (v - vmin) / rng_v * (sz.y - pad.y * 2.0)
+		for g in 4:
+			var gv: = vmin + rng_v * g / 3.0
+			var gy: float = y_of.call(gv)
+			c.draw_line(Vector2(pad.x, gy), Vector2(sz.x - 6, gy), Color(1, 1, 1, 0.08))
+			c.draw_string(font, Vector2(2, gy + 4), _short_num(gv), HORIZONTAL_ALIGNMENT_LEFT, pad.x - 4, 10, Color(1, 1, 1, 0.55))
+		var zy: float = y_of.call(0.0)
+		c.draw_line(Vector2(pad.x, zy), Vector2(sz.x - 6, zy), Color(1, 1, 1, 0.3))
+		var n: = labels.size()
+		if n == 0:
+			return
+		var slot_w: = (sz.x - pad.x - 8) / n
+		var bw: = slot_w / (series.size() + 1)
+		for i in n:
+			var x0: = pad.x + i * slot_w + bw * 0.5
+			for si in series.size():
+				var vals: Array = series[si][2]
+				if i >= vals.size():
+					continue
+				var v: = float(vals[i])
+				var y1: float = y_of.call(v)
+				var r: = Rect2(Vector2(x0 + si * bw, minf(y1, zy)), Vector2(bw - 2, absf(zy - y1)))
+				c.draw_rect(r, (series[si][1] as Color) if v >= 0 else Color(0.85, 0.25, 0.2))
+			c.draw_string(font, Vector2(pad.x + i * slot_w, sz.y - 4), labels[i], HORIZONTAL_ALIGNMENT_CENTER, slot_w, 10, Color(1, 1, 1, 0.6))
+		var lx: = pad.x + 4
+		for sr in series:
+			c.draw_rect(Rect2(Vector2(lx, 4), Vector2(10, 10)), sr[1])
+			c.draw_string(font, Vector2(lx + 14, 13), str(sr[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1, 1, 1, 0.8))
+			lx += 20 + str(sr[0]).length() * 7)
+	body.add_child(c)
+
+func _short_num(v: float) -> String:
+	if absf(v) >= 1000.0:
+		return "%.1fk" % (v / 1000.0)
+	return str(int(v))
+
+func _bar(label: String, frac: float, col: Color, right: String = "") -> void:
+	var c: = Control.new()
+	c.custom_minimum_size = Vector2(0, 22)
+	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	c.draw.connect(func():
+		var sz: = c.size
+		var font: Font = ThemeDB.fallback_font
+		c.draw_string(font, Vector2(0, 15), label, HORIZONTAL_ALIGNMENT_LEFT, 150, 12, Color(1, 1, 1, 0.85))
+		var bx: = 156.0
+		var bwid: = sz.x - bx - 70
+		c.draw_rect(Rect2(Vector2(bx, 5), Vector2(bwid, 12)), Color(1, 1, 1, 0.08))
+		c.draw_rect(Rect2(Vector2(bx, 5), Vector2(bwid * clampf(frac, 0.0, 1.0), 12)), col)
+		c.draw_string(font, Vector2(sz.x - 66, 15), right, HORIZONTAL_ALIGNMENT_RIGHT, 64, 12, Color(1, 1, 1, 0.85)))
+	body.add_child(c)
+
+func _tabs(id: String, cur: String) -> void:
+	var row: = _row()
+	for tb in [["ozet", "Özet"], ["personel", "Personel"], ["stok", "Stok ve Tedarik"], ["pazarlama", "Pazarlama"], ["finans", "Finans"], ["olaylar", "Olaylar"]]:
+		var tid: String = tb[0]
+		var b: = _btn(row, tb[1], func():
+			_isl_tab = tid
+			_isl_detail(id))
+		b.disabled = tid == cur
+		b.add_theme_font_size_override("font_size", 14)
+		b.custom_minimum_size = Vector2(0, 30)
+
+func _isl_list() -> void:
+	_clear()
+	title_lbl.text = "İşletmelerim — Hırt Holding"
+	var B = main.business
+	if _isl_msg != "":
+		_box(_isl_msg, 15, Color(0.2, 0.5, 0.3, 0.3))
+		_isl_msg = ""
+	var mine: Dictionary = B.all()
+	# holding özeti
+	var tot_ciro: = 0
+	var tot_net: = 0
+	var tot_staff: = 0
+	var tot_val: = 0
+	var days: = 0
+	for id in mine:
+		var b: Dictionary = mine[id]
+		tot_staff += (b["calisanlar"] as Array).size()
+		tot_val += int(B.value(b))
+		for r in b.get("gecmis", []).slice(-7):
+			tot_ciro += int(r["ciro"])
+			tot_net += int(r["net"])
+		days = maxi(days, (b.get("gecmis", []) as Array).size())
+	_tiles([["İşletme", "%d / %d" % [mine.size(), B.MAX_ISLETME], Color(0.85, 0.35, 0.1)], ["7 günlük ciro", "%d ₺" % tot_ciro, Color(0.2, 0.55, 0.85)],
+		["7 günlük net", "%s%d ₺" % ["+" if tot_net >= 0 else "", tot_net], Color(0.2, 0.7, 0.35) if tot_net >= 0 else Color(0.85, 0.25, 0.2)],
+		["Çalışan", str(tot_staff), Color(0.6, 0.4, 0.8)], ["Portföy değeri", "%d ₺" % tot_val, Color(0.85, 0.7, 0.2)]])
+	if mine.is_empty():
+		_box("Boş dükkânları al, içine istediğin işletmeyi kur. Her gün ciro, mal alımı, dükkân gideri ve maaşlar hesaplanır; net kâr kasana girer, zarar kasandan çıkar. Tezgâha geçip kendin de çalışabilirsin.", 14)
+		_text("Henüz işletmen yok.", 16, Color(1, 0.85, 0.5))
+	else:
+		# holding grafiği: işletme başına günlük net (son 7 gün)
+		var series: Array = []
+		var cols: = [Color(0.85, 0.35, 0.1), Color(0.2, 0.55, 0.85), Color(0.2, 0.7, 0.35), Color(0.6, 0.4, 0.8)]
+		var labels: PackedStringArray = []
+		var ci: = 0
+		for id in mine:
+			var b: Dictionary = mine[id]
+			var vals: Array = []
+			for r in b.get("gecmis", []).slice(-7):
+				vals.append(int(r["net"]))
+				if labels.size() < vals.size():
+					labels.append("G%d" % int(r["gun"]))
+			series.append([str(b["ad"]), cols[ci % cols.size()], vals])
+			ci += 1
+		if not labels.is_empty():
+			_text("GÜNLÜK NET KÂR (son 7 gün)", 13, Color(1, 1, 1, 0.7))
+			_chart(series, labels, 140)
+	for id in mine:
+		var b: Dictionary = mine[id]
+		var t: Dictionary = B.TYPES[str(b["tur"])]
+		var hist: Array = b.get("gecmis", [])
+		var st: = "Tadilatta — Gün %d açılıyor" % int(b["acilis"]) if int(b.get("acilis", 0)) > Game.day else ("Açık" if B.is_open_now(id) else "Kapalı")
+		var last: = "Henüz gün sonu raporu yok."
+		if not hist.is_empty():
+			var r: Dictionary = hist[hist.size() - 1]
+			last = "Dün (Gün %d): ciro %d ₺ · net %s%d ₺" % [r["gun"], r["ciro"], "+" if int(r["net"]) >= 0 else "", r["net"]]
+		var warn: = ""
+		if (b["calisanlar"] as Array).is_empty():
+			warn = "  ⚠ çalışan yok"
+		elif B.stock_avg(b) < 35.0:
+			warn = "  ⚠ raflar boşalıyor"
+		elif float(b.get("memnun", 55)) < 35.0:
+			warn = "  ⚠ memnuniyet düşük"
+		_box("%s — %s · %s\n%s · seviye %d · çalışan %d/%d · memnuniyet %d/100 · raf %%%d%s\n%s" % [b["ad"], t["ad"], B.place_name(id), st, int(b.get("seviye", 1)),
+			(b["calisanlar"] as Array).size(), int(t["ihtiyac"]), int(float(b.get("memnun", 55))), int(B.stock_avg(b)), warn, last], 15, Color(0.85, 0.35, 0.1, 0.15))
+		var row: = _row()
+		var iid: String = id
+		_btn(row, "Yönet", func():
+			_isl_tab = "ozet"
+			_isl_detail(iid))
+		_btn(row, "Haritada göster", func():
+			B.mark(iid)
+			_isl_msg = "Konum haritana eklendi."
+			_isl_list())
+	_text("SATILIK / KİRALIK DÜKKÂNLAR", 18, Color(1, 0.85, 0.5))
+	var any: = false
+	for sl in B.slots:
+		var sid: String = sl["id"]
+		if mine.has(sid):
+			continue
+		any = true
+		_box("%s — %s · fiyat %d ₺" % [StreetShops.pretty(str(sl["title"])), B.place_name(sid), B.shop_price(sid)], 14)
+		var row2: = _row()
+		_btn(row2, "İşletme kur", func(): _isl_buy(sid))
+		_btn(row2, "Haritada göster", func():
+			B.mark(sid)
+			_isl_msg = "Dükkân haritana eklendi."
+			_isl_list())
+	if not any:
+		_text("Boş dükkân kalmadı.", 14)
+
+func _isl_buy(sid: String) -> void:
+	_clear()
+	var B = main.business
+	title_lbl.text = "Yeni işletme"
+	if B.all().size() >= B.MAX_ISLETME:
+		_box("Şimdilik en fazla %d işletme yönetebilirsin." % B.MAX_ISLETME, 16)
+		_btn(body, "← İşletmelerim", func(): _show("isletme"))
+		return
+	var price: int = B.shop_price(sid)
+	_box("Dükkân: %s · %d ₺   ·   Bakiye: %d ₺\nKuracağın işletmeyi ve adını seç." % [B.place_name(sid), price, Game.money], 16)
+	for t in B.TYPES:
+		var td: Dictionary = B.TYPES[t]
+		var tot: = price + int(td["kurulum"])
+		var dm: float = B.demand({"tur": t})
+		_box("%s — kurulum %d ₺ (toplam %d ₺)\n%s\nTahmini ciro ~%d ₺/gün · mal %%%d · gider %d ₺/gün · çalışan %d · bu hafta talep ×%.2f" % [td["ad"], td["kurulum"], tot, td["aciklama"], td["ciro"],
+			int(float(td["mal"]) * 100.0), td["gider"], td["ihtiyac"], dm], 14, Color(1, 1, 1, 0.07))
+		var row: = _row()
+		for nm in td["isimler"]:
+			var tt: String = t
+			var nn: String = nm
+			var bb: = _btn(row, nn, func():
+				if B.buy(sid, tt, nn):
+					_isl_msg = "%s kuruldu! Yarın 08:00'de açılıyor. Şimdi çalışan al." % nn
+					_isl_tab = "personel"
+					_isl_detail(sid)
+				else:
+					_isl_msg = "Yeterli paran yok."
+					_isl_list())
+			bb.disabled = Game.money < tot
+	_btn(body, "← İşletmelerim", func(): _show("isletme"))
+
+func _isl_detail(id: String) -> void:
+	_clear()
+	var B = main.business
+	var b: Dictionary = B.get_b(id)
+	if b.is_empty():
+		_show("isletme")
+		return
+	var t: Dictionary = B.TYPES[str(b["tur"])]
+	title_lbl.text = "%s — %s" % [b["ad"], {"ozet": "özet", "personel": "personel", "stok": "stok ve tedarik", "pazarlama": "pazarlama", "finans": "finans", "olaylar": "olaylar"}.get(_isl_tab, "")]
+	if _isl_msg != "":
+		_box(_isl_msg, 15, Color(0.2, 0.5, 0.3, 0.3))
+		_isl_msg = ""
+	_tabs(id, _isl_tab)
+	match _isl_tab:
+		"personel": _isl_staff(id, b, B)
+		"stok": _isl_stock(id, b, B)
+		"pazarlama": _isl_marketing(id, b, B)
+		"finans": _isl_finance(id, b, B)
+		"olaylar": _isl_events(id, b, B)
+		_: _isl_summary(id, b, B, t)
+	_btn(body, "← İşletmelerim", func(): _show("isletme"))
+
+func _isl_summary(id: String, b: Dictionary, B, t: Dictionary) -> void:
+	var lv: = int(b.get("seviye", 1))
+	var hist: Array = b.get("gecmis", [])
+	var last: Dictionary = hist[hist.size() - 1] if not hist.is_empty() else {}
+	var net7: = 0
+	for r in hist.slice(-7):
+		net7 += int(r["net"])
+	_tiles([["Dünkü ciro", "%d ₺" % int(last.get("ciro", 0)), Color(0.2, 0.55, 0.85)], ["Dünkü net", "%s%d ₺" % ["+" if int(last.get("net", 0)) >= 0 else "", int(last.get("net", 0))], Color(0.2, 0.7, 0.35) if int(last.get("net", 0)) >= 0 else Color(0.85, 0.25, 0.2)],
+		["7 günlük net", "%s%d ₺" % ["+" if net7 >= 0 else "", net7], Color(0.2, 0.7, 0.35) if net7 >= 0 else Color(0.85, 0.25, 0.2)],
+		["Memnuniyet", "%d/100" % int(float(b.get("memnun", 55))), Color(0.85, 0.7, 0.2)], ["Raf doluluğu", "%%%d" % int(B.stock_avg(b)), Color(0.6, 0.4, 0.8)]])
+	var status: = "Tadilatta — Gün %d açılıyor" % int(b["acilis"]) if int(b.get("acilis", 0)) > Game.day else ("Şu an AÇIK" if B.is_open_now(id) else "Şu an kapalı")
+	_box("%s · %s · seviye %d/3 · değer %d ₺ · %s%s\nÇalışan %d (gereken %d, kadro %d) · günlük maaş %d ₺ · bu hafta talep: %s (×%.2f)\nFiyat: %s · Tedarikçi: %s · Kampanya: %s · Sadakat kartı: %s · Kamera: %s" % [
+		t["ad"], B.place_name(id), lv, B.value(b), status, "  ·  SEN KAPATTIN" if bool(b.get("kapali", false)) else "",
+		(b["calisanlar"] as Array).size(), int(t["ihtiyac"]), int(t["kadro"]) + lv - 1, B.wages(b), B.demand_label(b), B.demand(b),
+		B.price_label(str(b.get("fiyat", "normal"))), B.SUPPLIERS[str(b.get("tedarikci", "normal"))]["ad"],
+		(B.CAMPAIGNS[B.campaign_active(b)]["ad"] + " (Gün %d'e kadar)" % int(b["kampanya"]["bitis"])) if B.campaign_active(b) != "" else "yok",
+		"var" if bool(b.get("sadakat", false)) else "yok", "var" if bool(b.get("kamera", false)) else "yok"], 14, Color(0.85, 0.35, 0.1, 0.15))
+	if hist.size() >= 2:
+		var labels: PackedStringArray = []
+		var ciro: Array = []
+		var net: Array = []
+		for r in hist.slice(-7):
+			labels.append("G%d" % int(r["gun"]))
+			ciro.append(int(r["ciro"]))
+			net.append(int(r["net"]))
+		_text("CİRO VE NET (son 7 gün)", 13, Color(1, 1, 1, 0.7))
+		_chart([["Ciro", Color(0.2, 0.55, 0.85), ciro], ["Net", Color(0.2, 0.7, 0.35), net]], labels, 150)
+	# uyarılar ve öneriler
+	var tips: PackedStringArray = []
+	if (b["calisanlar"] as Array).is_empty():
+		tips.append("• Çalışan yok: dükkân açılmıyor. Personel sekmesinden aday al.")
+	elif B.staff_eff(b) < float(t["ihtiyac"]):
+		tips.append("• Kadro eksik (%.1f / %d): ciro kapasitenin altında." % [B.staff_eff(b), int(t["ihtiyac"])])
+	if B.duty_count(b, "Kasa") == 0 and not (b["calisanlar"] as Array).is_empty():
+		tips.append("• Kasada kimse yok: kuyruk oluşuyor, memnuniyet düşüyor. Personel → görev.")
+	if B.stock_avg(b) < 40.0:
+		tips.append("• Raflar boşalıyor (%%%d): Stok sekmesinden sipariş ver ya da otomatik siparişi aç." % int(B.stock_avg(b)))
+	if float(b.get("memnun", 55)) < 40.0:
+		tips.append("• Memnuniyet düşük: fiyatı ucuzlat, müşteri hizmetlerine adam ver, premium tedarikçiye geç.")
+	if B.campaign_active(b) == "" and not hist.is_empty():
+		tips.append("• Kampanya yok: Pazarlama sekmesinden 2–4 günlük kampanya başlat.")
+	for c in b["calisanlar"]:
+		if B.can_promote(c):
+			tips.append("• %s terfiye hazır." % c["ad"])
+		if float(c["moral"]) < 30.0:
+			tips.append("• %s'in morali çok düşük, istifa edebilir (prim ver)." % c["ad"])
+	if not tips.is_empty():
+		_box("YÖNETİCİ NOTLARI\n" + "\n".join(tips), 13, Color(0.85, 0.7, 0.2, 0.15))
+	var row: = _row()
+	var ub: = _btn(row, "Mağazayı büyüt (%d ₺)" % B.level_cost(b) if lv < 3 else "En büyük seviye", func():
+		_isl_msg = B.upgrade(id)
+		_isl_detail(id))
+	ub.disabled = lv >= 3
+	var kb: = _btn(row, "Kamera kur (800 ₺)", func():
+		_isl_msg = B.buy_camera(id)
+		_isl_detail(id))
+	kb.disabled = bool(b.get("kamera", false))
+	_btn(row, "Dükkânı kapat" if not bool(b.get("kapali", false)) else "Dükkânı aç", func():
+		_isl_msg = B.toggle_closed(id)
+		_isl_detail(id))
+	_btn(row, "İşletmeyi sat (%d ₺)" % B.value(b), func(): _isl_sell(id))
+
+func _isl_staff(id: String, b: Dictionary, B) -> void:
+	var cs: Array = b["calisanlar"]
+	var t: Dictionary = B.TYPES[str(b["tur"])]
+	var lv: = int(b.get("seviye", 1))
+	_tiles([["Kadro", "%d / %d" % [cs.size(), int(t["kadro"]) + lv - 1], Color(0.6, 0.4, 0.8)], ["İş gücü", "%.1f / %d" % [B.staff_eff(b), int(t["ihtiyac"])], Color(0.2, 0.55, 0.85)],
+		["Günlük maaş", "%d ₺" % B.wages(b), Color(0.85, 0.25, 0.2)], ["Ort. beceri", "%.1f / 5" % B.avg_skill(b), Color(0.85, 0.7, 0.2)]])
+	var dut: PackedStringArray = []
+	for d in B.DUTIES:
+		dut.append("%s: %d" % [d, B.duty_count(b, d)])
+	_box("GÖREV DAĞILIMI  ·  " + "   ".join(dut) + "\nKasa: en az 1 kişi şart (yoksa kuyruk). Reyon: her kişi fireyi %1 azaltır. Depo: sipariş maliyeti -%4 (en fazla 2). Müşteri hizmetleri: memnuniyet +3/kişi.", 13)
+	if cs.is_empty():
+		_text("Çalışan yok: dükkân açılmaz. Aşağıdan aday seç.", 14, Color(1, 0.6, 0.5))
+	for k in cs.size():
+		var p: Dictionary = cs[k]
+		var tr: Dictionary = B.TRAITS.get(str(p.get("ozellik", "")), {"ad": "-"})
+		var days: = Game.day - int(p.get("giris", Game.day))
+		_box("%s — %s · %s · %d gündür burada\nBeceri %.1f/5 · moral %d/100 · %d ₺/gün · görev: %s%s" % [p["ad"], B.ROLES[str(p["rol"])]["ad"], tr["ad"], days, p["beceri"], int(float(p["moral"])), p["maas"], str(p.get("gorev", "Reyon")),
+			"   ★ terfiye hazır" if B.can_promote(p) else ""], 14, Color(0.6, 0.4, 0.8, 0.12))
+		_bar("   beceri", float(p["beceri"]) / 5.0, Color(0.85, 0.7, 0.2), "%.1f" % p["beceri"])
+		_bar("   moral", float(p["moral"]) / 100.0, Color(0.2, 0.7, 0.35) if float(p["moral"]) >= 40.0 else Color(0.85, 0.25, 0.2), "%d" % int(float(p["moral"])))
+		var row: = _row()
+		var kk: = k
+		for d in B.DUTIES:
+			var dd: String = d
+			var db: = _btn(row, dd, func():
+				B.set_duty(id, kk, dd)
+				_isl_msg = "%s artık %s görevinde." % [p["ad"], dd]
+				_isl_detail(id))
+			db.disabled = str(p.get("gorev", "Reyon")) == d
+			db.add_theme_font_size_override("font_size", 13)
+		var row2: = _row()
+		_btn(row2, "Kursa gönder (300 ₺)", func():
+			_isl_msg = B.train(id, kk)
+			_isl_detail(id))
+		var pb: = _btn(row2, "Terfi ettir", func():
+			_isl_msg = B.promote(id, kk)
+			_isl_detail(id))
+		pb.disabled = not B.can_promote(p)
+		_btn(row2, "İşten çıkar", func():
+			_isl_msg = B.fire(id, kk)
+			_isl_detail(id))
+	var rowb: = _row()
+	_btn(rowb, "Herkese prim (100 ₺/kişi)", func():
+		_isl_msg = B.bonus(id)
+		_isl_detail(id))
+	_text("BUGÜNÜN ADAYLARI", 17, Color(1, 0.85, 0.5))
+	var cand: Array = B.candidates(id)
+	if cand.is_empty():
+		_text("Bugün başka aday yok. Yarın yenileri gelir.", 14)
+	for k in cand.size():
+		var c: Dictionary = cand[k]
+		var tr2: Dictionary = B.TRAITS.get(str(c.get("ozellik", "")), {"ad": "-"})
+		var row3: = _row()
+		var kk3: = k
+		_btn(row3, "İşe al: %s — %s · %s · beceri %.1f · %d ₺/gün" % [c["ad"], B.ROLES[str(c["rol"])]["ad"], tr2["ad"], c["beceri"], c["maas"]], func():
+			_isl_msg = B.hire(id, kk3)
+			_isl_detail(id))
+
+func _isl_stock(id: String, b: Dictionary, B) -> void:
+	var st: Dictionary = B.stock(b)
+	var sup: Dictionary = B.SUPPLIERS[str(b.get("tedarikci", "normal"))]
+	_tiles([["Raf doluluğu", "%%%d" % int(B.stock_avg(b)), Color(0.6, 0.4, 0.8)], ["Sipariş tutarı", "%d ₺" % B.order_cost(b), Color(0.85, 0.25, 0.2)],
+		["Birim maliyet", "%.0f ₺/puan" % B.unit_cost(b), Color(0.2, 0.55, 0.85)], ["Oto. sipariş", "açık" if bool(b.get("oto_siparis", true)) else "KAPALI", Color(0.2, 0.7, 0.35) if bool(b.get("oto_siparis", true)) else Color(0.85, 0.25, 0.2)]])
+	_text("REYON DOLULUĞU", 13, Color(1, 1, 1, 0.7))
+	for r in st:
+		var v: = float(st[r])
+		_bar(str(r), v / 100.0, Color(0.2, 0.7, 0.35) if v > 50.0 else (Color(0.85, 0.7, 0.2) if v > 25.0 else Color(0.85, 0.25, 0.2)), "%%%d" % int(v))
+	_box("Raf doluluğu %35'in altına inen reyon satış kaybeder; %10'un altı boş sayılır ve memnuniyeti düşürür. Satılan malın maliyeti her gün 'mal' kalemine yazılır; sipariş rafları 100'e tamamlar.", 13)
+	var row: = _row()
+	_btn(row, "Şimdi sipariş ver (%d ₺)" % B.order_cost(b), func():
+		_isl_msg = B.order_now(id)
+		_isl_detail(id))
+	_btn(row, "Otomatik siparişi %s" % ("kapat" if bool(b.get("oto_siparis", true)) else "aç"), func():
+		_isl_msg = B.toggle_auto_order(id)
+		_isl_detail(id))
+	_text("TEDARİKÇİ  ·  şu an: %s" % sup["ad"], 17, Color(1, 0.85, 0.5))
+	for sk in B.SUPPLIERS:
+		var sd: Dictionary = B.SUPPLIERS[sk]
+		_box("%s — mal maliyeti ×%.2f · memnuniyet %s%d\n%s" % [sd["ad"], sd["carpan"], "+" if float(sd["memnun"]) >= 0 else "", int(sd["memnun"]), sd["aciklama"]], 13, Color(1, 1, 1, 0.07))
+		var ssk: String = sk
+		var sb: = _btn(body, "Bu tedarikçiye geç", func():
+			_isl_msg = B.set_supplier(id, ssk)
+			_isl_detail(id))
+		sb.disabled = str(b.get("tedarikci", "normal")) == sk
+
+func _isl_marketing(id: String, b: Dictionary, B) -> void:
+	var camp: String = B.campaign_active(b)
+	_tiles([["Memnuniyet", "%d/100" % int(float(b.get("memnun", 55))), Color(0.85, 0.7, 0.2)], ["Fiyat", B.price_label(str(b.get("fiyat", "normal"))).split(" ")[0], Color(0.2, 0.55, 0.85)],
+		["Kampanya", B.CAMPAIGNS[camp]["ad"] if camp != "" else "yok", Color(0.85, 0.35, 0.1)], ["Sadakat kartı", "var" if bool(b.get("sadakat", false)) else "yok", Color(0.2, 0.7, 0.35)]])
+	_bar("Müşteri memnuniyeti", float(b.get("memnun", 55)) / 100.0, Color(0.85, 0.7, 0.2), "%d" % int(float(b.get("memnun", 55))))
+	_text("FİYAT POLİTİKASI", 17, Color(1, 0.85, 0.5))
+	_box("Ucuz: müşteri ×1.18, kâr payı ×0.88, memnuniyet +10. Normal: dengeli. Pahalı: müşteri ×0.8, kâr payı ×1.15, memnuniyet -10 (premium tedarikçiyle dengelenir).", 13)
+	var row: = _row()
+	for pr in ["ucuz", "normal", "pahali"]:
+		var ppr: String = pr
+		var fb: = _btn(row, B.price_label(pr), func():
+			B.set_price(id, ppr)
+			_isl_msg = "Fiyat politikası: " + B.price_label(ppr)
+			_isl_detail(id))
+		fb.disabled = str(b.get("fiyat", "normal")) == pr
+	_text("KAMPANYALAR" + ("  ·  yayında: %s, Gün %d'e kadar" % [B.CAMPAIGNS[camp]["ad"], int(b["kampanya"]["bitis"])] if camp != "" else ""), 17, Color(1, 0.85, 0.5))
+	for ck in B.CAMPAIGNS:
+		var cd: Dictionary = B.CAMPAIGNS[ck]
+		_box("%s — %d ₺ · %d gün · müşteri ×%.2f%s\n%s" % [cd["ad"], cd["fiyat"], cd["gun"], cd["carpan"], " (e-ticarette ×%.2f)" % (float(cd["carpan"]) + 0.13) if ck == "sosyal" else "", cd["aciklama"]], 13, Color(1, 1, 1, 0.07))
+		var cck: String = ck
+		var cb: = _btn(body, "Başlat (%d ₺)" % int(cd["fiyat"]), func():
+			_isl_msg = B.advertise(id, cck)
+			_isl_detail(id))
+		cb.disabled = camp != ""
+	_text("SADAKAT PROGRAMI", 17, Color(1, 0.85, 0.5))
+	_box("Sadakat kartı (tek seferlik 1500 ₺): müşteriler geri gelir; ciro ×1.06 ve memnuniyet +8, kalıcı.", 13)
+	var lb: = _btn(body, "Sadakat kartı programı başlat (1500 ₺)", func():
+		_isl_msg = B.buy_loyalty(id)
+		_isl_detail(id))
+	lb.disabled = bool(b.get("sadakat", false))
+
+func _isl_finance(id: String, b: Dictionary, B) -> void:
+	var hist: Array = b.get("gecmis", [])
+	var sum: = {"ciro": 0, "mal": 0, "gider": 0, "maas": 0, "net": 0}
+	for r in hist:
+		for k in sum:
+			sum[k] += int(r[k])
+	var n: = maxi(1, hist.size())
+	_tiles([["Toplam ciro (%d gün)" % hist.size(), "%d ₺" % sum["ciro"], Color(0.2, 0.55, 0.85)], ["Toplam net", "%s%d ₺" % ["+" if sum["net"] >= 0 else "", sum["net"]], Color(0.2, 0.7, 0.35) if sum["net"] >= 0 else Color(0.85, 0.25, 0.2)],
+		["Günlük ort. net", "%s%d ₺" % ["+" if sum["net"] >= 0 else "", sum["net"] / n], Color(0.85, 0.7, 0.2)], ["Yatırım", "%d ₺" % int(b.get("yatirim", 0)), Color(0.6, 0.4, 0.8)],
+		["Geri ödeme", ("%d gün" % int(ceil(float(b.get("yatirim", 0)) / maxf(1.0, float(sum["net"]) / n)))) if sum["net"] > 0 else "—", Color(0.85, 0.35, 0.1)]])
+	if sum["ciro"] > 0:
+		_text("GİDER DAĞILIMI (cironun payı)", 13, Color(1, 1, 1, 0.7))
+		_bar("Mal alımı", float(sum["mal"]) / sum["ciro"], Color(0.85, 0.35, 0.1), "%%%d" % int(100.0 * sum["mal"] / sum["ciro"]))
+		_bar("Dükkân gideri", float(sum["gider"]) / sum["ciro"], Color(0.6, 0.4, 0.8), "%%%d" % int(100.0 * sum["gider"] / sum["ciro"]))
+		_bar("Maaşlar", float(sum["maas"]) / sum["ciro"], Color(0.85, 0.25, 0.2), "%%%d" % int(100.0 * sum["maas"] / sum["ciro"]))
+		_bar("Net kâr", maxf(0.0, float(sum["net"])) / sum["ciro"], Color(0.2, 0.7, 0.35), "%%%d" % int(100.0 * sum["net"] / sum["ciro"]))
+	if not hist.is_empty():
+		var labels: PackedStringArray = []
+		var sm: Array = []
+		var sg: Array = []
+		var sn: Array = []
+		for r in hist.slice(-7):
+			labels.append("G%d" % int(r["gun"]))
+			sm.append(int(r["mal"]))
+			sg.append(int(r["gider"]) + int(r["maas"]))
+			sn.append(int(r["net"]))
+		_text("GİDERLER VE NET (son 7 gün)", 13, Color(1, 1, 1, 0.7))
+		_chart([["Mal", Color(0.85, 0.35, 0.1), sm], ["Gider+maaş", Color(0.6, 0.4, 0.8), sg], ["Net", Color(0.2, 0.7, 0.35), sn]], labels, 150)
+		var lines: PackedStringArray = ["GÜN      CİRO     MAL   GİDER    MAAŞ      NET   MEMN  TALEP"]
+		for r in hist:
+			lines.append("G%-4d %7d %7d %7d %7d %s%7d   %3d  ×%.2f" % [r["gun"], r["ciro"], r["mal"], r["gider"], r["maas"], "+" if int(r["net"]) >= 0 else "", r["net"], int(r.get("memnun", 0)), float(r.get("talep", 1.0))])
+		_box("\n".join(lines), 12)
+	else:
+		_text("Henüz gün sonu raporu yok.", 14)
+
+func _isl_events(id: String, b: Dictionary, B) -> void:
+	var lg: Array = b.get("olaylar", [])
+	if lg.is_empty():
+		_text("Henüz olay kaydı yok.", 14)
+	for i in range(lg.size() - 1, -1, -1):
+		var e: Array = lg[i]
+		_box("Gün %d — %s" % [int(e[0]), str(e[1])], 13, Color(1, 1, 1, 0.06))
+
+func _isl_sell(id: String) -> void:
+	_clear()
+	var B = main.business
+	var b: Dictionary = B.get_b(id)
+	_box("%s satılsın mı? Eline %d ₺ geçer (yatırımının %%70'i). Çalışanların işten ayrılır, dükkân yeniden boşalır." % [b["ad"], B.value(b)], 16)
+	var row: = _row()
+	_btn(row, "Evet, sat", func():
+		B.sell(id)
+		_isl_msg = "İşletme satıldı."
+		_show("isletme"))
+	_btn(row, "Vazgeç", func(): _isl_detail(id))

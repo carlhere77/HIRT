@@ -54,8 +54,42 @@ func ax() -> RefCounted:
 		_act = load("res://scripts/systems/story_act3.gd").new(self)
 	return _act
 
+## v0.28.1: ilk görevde 1 maymuncuk (eski kayıtlarda bir kez telafi edilir)
+func _give_first_lockpick() -> void:
+	if Game.flags.get("ilk_maymuncuk", false):
+		return
+	Game.flags["ilk_maymuncuk"] = true
+	Game.add_item("maymuncuk", 1, true)
+	main.hud.show_notify("Cemil dedenin çekmecesinden çıkan 1 maymuncuğu verdi. Kilitli bir arabayı açar, kullanınca kırılır.")
+
+## v0.47.0: oyunun başında Cemil kendi arabasını emanet eder
+func _give_cemil_car() -> void:
+	if Game.flags.get("cemil_emanet", false) or Game.owns_car:
+		return
+	Game.flags["cemil_emanet"] = true
+	Game.owns_car = true
+	Game.car_model = "tofik"
+	Game.car_color = Color(0.07, 0.07, 0.08)
+	main._spawn_own_car()
+	main.hud.show_dialog("Kara Cemil", "Bir de şu anahtarı al. Bu benim arabam, kırk yıllık Şahan'ım; ocağın yanında park hâlinde duruyor. Sana emanet, bir yere sürterse kulağını çekerim. Bıçağı alınca doğru buraya.", [["Eyvallah abi, gözüm gibi bakarım.", Callable()]])
+	main.hud.show_notify("Cemil'in emanet arabası: siyah Tofik Şahan. Ocağın yanında park hâlinde.")
+
 func stage() -> int:
 	return int(Game.flags.get("m_stage", 0))
+
+## v0.28.1: çatışmalı görevlerde hedef çete; bu çetenin üyeleri oyuncuyu GÖRÜNCE saldırır
+const COMBAT_GANG: = {3: "cakal", 4: "cakal", 5: "cakal", 7: "cakal", 8: "cakal", 10: "cakal", 12: "cakal", 13: "cakal", 14: "cakal",
+	17: "kartal", 19: "kartal", 20: "kartal", 22: "kartal", 23: "kartal", 24: "kartal"}
+func hostile_gang() -> String:
+	var s: = stage()
+	if COMBAT_GANG.has(s):
+		return COMBAT_GANG[s]
+	if s > FINAL_STAGE and target is Vector3:
+		var z: = Game.zone_at(target)
+		var own: String = str(Game.zones.get(z, ""))
+		if own != "" and own != "biz":
+			return own
+	return ""
 
 
 const STAGE_SMS: = {
@@ -85,9 +119,16 @@ const STAGE_SMS: = {
 }
 
 func set_stage(s: int) -> void :
+	var prev: = stage()
 	Game.flags["m_stage"] = s
 	if s < TITLES.size():
 		main.hud.show_notify("Görev: " + TITLES[s])
+		# v0.47.0: tamamlanan görev ve yenisi ekranın ortasında
+		if s > prev and prev > 0 and prev < TITLES.size():
+			main.hud.show_banner("GÖREV TAMAMLANDI", tr(TITLES[prev]) + "  →  " + tr(TITLES[s]))
+			Sfx.play("cash", -4.0, 1.25)
+		elif s > prev:
+			main.hud.show_banner("YENİ GÖREV", tr(TITLES[s]), Color(0.7, 0.9, 1.0))
 	if main.get("phone") != null and STAGE_SMS.has(s):
 		main.phone.send(STAGE_SMS[s][0], STAGE_SMS[s][1])
 	refresh_hint()
@@ -96,8 +137,20 @@ func set_stage(s: int) -> void :
 func flag(k: String) -> bool:
 	return Game.flags.get(k, false)
 
+## v0.44.6: hedef bir kişinin o anki konumundan alındıysa (yönetici, gözcü, sağ kol...) harita o kişiyi takip eder.
+## Eskiden konum bir kez alınıp donuyordu; kişi yürüyünce harita ve işaret başka yeri gösteriyordu.
+var _follow: Node3D = null
+var _dyn_stage: = -1
+var _dyn_t: = 0.0
+
 func _set_target(p: Variant, text: String) -> void :
 	target = p
+	_follow = null
+	if p is Vector3 and main.get("npcs") != null:
+		for n in main.npcs:
+			if is_instance_valid(n) and not n.is_crew and (n as Node3D).global_position.distance_to(p) < 0.35:
+				_follow = n
+				break
 	main.hud.set_objective(text)
 	main.hud.minimap.target = p
 	if p != null:
@@ -110,6 +163,21 @@ func _npc_pos(id: String) -> Variant:
 	var n: NPC = main.npc_by_id(id)
 	return n.global_position if n != null else null
 
+
+## v0.27.9: bölge zaten bizimse (eski kayıt / görevden önce alınmış) "bölgeyi al" görevini atla
+func _sync_zone_stages() -> bool:
+	var st: = stage()
+	var zs: Dictionary = Game.zones
+	if st == 18 and zs.get("Pazaryeri", "") == "biz" and zs.get("Kavaklık", "") == "biz":
+		on_zone_captured("Kavaklık")
+		return true
+	if st == 22 and zs.get("Çarşıbaşı", "") == "biz":
+		on_zone_captured("Çarşıbaşı")
+		return true
+	if st == 23 and zs.get("Yeşilevler", "") == "biz":
+		on_zone_captured("Yeşilevler")
+		return true
+	return false
 
 func migrate() -> void :
 	if int(Game.flags.get("story_v", 0)) >= STORY_V:
@@ -134,6 +202,7 @@ func migrate() -> void :
 	Game.flags["story_v"] = STORY_V
 
 func _boss_pos(id: String) -> Variant:
+	_dyn_stage = stage()   # v0.44.6: bu aşamanın hedefi bir kişi; kişi doğunca/yürüyünce harita güncellensin
 	for g in main.territory.members:
 		if is_instance_valid(g) and g.boss_id == id and not g.is_neutralized():
 			return g.global_position
@@ -145,6 +214,10 @@ func refresh_hint() -> void :
 		main.demo_story._hint()
 		return
 	migrate()
+	if stage() >= 1 and not Game.flags.get("ilk_maymuncuk", false):
+		_give_first_lockpick()
+	if _sync_zone_stages():
+		return
 	if Game.flags.get("hakim", false) and stage() < ACT1_END:
 		Game.flags["m_stage"] = ACT1_END
 	if ax().hint():
@@ -168,6 +241,7 @@ func refresh_hint() -> void :
 			if flag("m3_done"):
 				_set_target(P["cemil"], "Gözcü halledildi. Cemil'e dön.")
 			else:
+				_dyn_stage = 3
 				var lp: Vector3 = lookout.global_position if lookout != null and is_instance_valid(lookout) else P["park"]
 				_set_target(lp, "Parktaki Çakal gözcüsünü sessizce indir. [%s] eğil, arkasından yaklaş, bıçakla." % Settings.key_name("crouch"))
 		4:
@@ -190,6 +264,9 @@ func refresh_hint() -> void :
 			var need: = 5
 			if Game.owned_count() >= need:
 				_set_target(P["cemil"], "Mahallenin çoğu bizim. Cemil'e dön.")
+			elif Game.zones.get("Park", "cakal") == "cakal":
+				# v0.59.1: Haydar görevinde dokunulmayan park Çakalları burada indirilir
+				_set_target(P["park"], "Parkı al: Haydar'ın parkta kalan adamlarını indir; park düşünce Doğu Yakası da bizim olur — %d/%d bölge (sonra Güney Sokakları, Kuzey Yokuşu)" % [Game.owned_count(), need])
 			else:
 				_set_target(null, "Mahalleyi al: bölge ele geçir — %d/%d (Park, Doğu Yakası, Güney Sokakları, Kuzey Yokuşu)" % [Game.owned_count(), need])
 		8:
@@ -215,8 +292,10 @@ func refresh_hint() -> void :
 			else:
 				_set_target(P["depo"], "Yokuşbaşı'ndaki depodan Necmi'nin defterini al. Kartla girmek için silahsız (1) ve ekipsiz (G) ol — ya da çöp konteynerlerinin arkasındaki delikten sız.")
 		11:
-			if flag("m11_done"):
-				_set_target(P["cemil"], "Silahın var. Cemil'e dön.")
+			if flag("m11_done") and not flag("m11_mermi"):
+				_set_target(P["bedri"], "Kör Bedri'ye git (hurdacı) ve sandığından mermi al. Hüsamettin Amca: \"Mermi biterse Kör Bedri'ye git.\"")
+			elif flag("m11_done"):
+				_set_target(P["cemil"], "Silahın ve mermin hazır. Cemil'e dön.")
 			else:
 				_set_target(P.get("ofis_pc", P["cemil"]), "Çay ocağındaki ofisine git (arka sol köşe): dedenin dostu Hüsamettin Amca dedenin sakladığı emaneti getiriyor. Silah: [%s], nişan: sağ tık, doldur: [%s]" % [Settings.key_name("slot4"), Settings.key_name("reload")])
 		12:
@@ -263,6 +342,10 @@ func refresh_hint() -> void :
 		21:
 			_set_target(P["hosp_door_out"], "Hastaneye git: 2. yatakta yatan Bıçkın Yaşar'la konuş. Kartal Rıfat'ın yerini öğren.")
 		22:
+			# v0.27.9: görev gelince Çarşıbaşı'nda Kartal adamları olsun (önceden temizlendiyse yeniden doğar)
+			if not flag("m22_refill"):
+				Game.flags["m22_refill"] = true
+				main.territory.refill_zone("Çarşıbaşı")
 			var rc: Rect2 = Game.ZONES["Çarşıbaşı"]
 			_set_target(Vector3(rc.get_center().x, 0, rc.get_center().y), "Çarşıbaşı'nı Kartallardan al: bölgedeki adamlarını temizle.")
 		23:
@@ -279,9 +362,33 @@ func _south_pos(pid: String) -> Vector3:
 		return main.south.person_pos(pid)
 	return Vector3(-35, 0, -125)
 
+var _dist_t: = 0.0
 func _process(delta: float) -> void :
 	if get_tree().paused:
 		return
+	# v0.47.0: görev metninde hedefe kalan mesafe
+	_dist_t -= delta
+	if _dist_t <= 0.0:
+		_dist_t = 0.5
+		if target is Vector3 and main.player != null:
+			var pp: Vector3 = main.player.vehicle.global_position if main.player.vehicle != null else main.player.global_position
+			var dd: float = Vector2(pp.x - target.x, pp.z - target.z).length()
+			main.hud.set_objective_distance(dd if dd > 6.0 else -1.0)
+		else:
+			main.hud.set_objective_distance(-1.0)
+	if _follow != null:
+		if is_instance_valid(_follow) and target is Vector3 and not _follow.is_neutralized():
+			target = _follow.global_position
+			marker.global_position = target + Vector3(0, 20, 0)
+			main.hud.minimap.target = target
+		else:
+			_follow = null
+	# hedef kişi henüz doğmadıysa (yedek nokta gösteriliyorsa) saniyede bir yeniden bak
+	if _follow == null and _dyn_stage == stage():
+		_dyn_t -= delta
+		if _dyn_t <= 0.0:
+			_dyn_t = 1.0
+			refresh_hint()
 	_process_act2(delta)
 	_process_carsi(delta)
 	ax().process(delta)
@@ -311,7 +418,7 @@ func _process(delta: float) -> void :
 
 	if stage() == 11 and not flag("m11_done") and Game.GUNS.any( func(g): return Game.has_item(g)):
 		Game.flags["m11_done"] = true
-		main.hud.show_notify("Silahın var. Cemil'e dön.")
+		main.hud.show_notify("Silahın var. Şimdi Kör Bedri'den mermi al.")
 		refresh_hint()
 
 
@@ -334,7 +441,10 @@ func talk_cemil() -> void :
 		0:
 			Game.flags["ocak_devir"] = true
 			hud.show_dialog("Kara Cemil", "Geldin mi... Otur şöyle, dedenin masasına. Ben kırk yıl Hasan Abi'nin adamı oldum; son nefesinde \"Ocağı torunuma devret Cemil\" dedi. Al, anahtar artık sende: Hırt Çay Ocağı senin, ben de senin adamınım. Necati çayı demler, hasılatı her gün sana verir. Ama bu ocak dedenin namusu; Necmi buna da göz dikti. Yokuşbaşı'nın Çakalları mahalleye göz dikti. Necmi denen it, bizim sokaklarda adam dolaştırıyor. İşlerini de iki yöneticisi çeviriyor: Kasap Haydar ve Tilki Remzi. Önce onları devireceğiz. Ama ilk iş: eli boş dolaşma. Ara sokaktaki Hırt Rüstem'e git, kendine bir bıçak al.", [
-				["Tamam abi, hallederim.", func(): set_stage(1)], 
+				["Tamam abi, hallederim.", func():
+					_give_first_lockpick()
+					set_stage(1)
+					_give_cemil_car()], 
 				["Sonra konuşuruz.", Callable()]])
 		1:
 			if Game.has_item("bicak"):
@@ -362,10 +472,15 @@ func talk_cemil() -> void :
 					["Çarşı bizim olacak.", func():
 						Game.add_item("sopa", 1, true)
 						Game.add_item("ilk_yardim", 1, true)
-						main.hud.show_notify("Kara Cemil'den: Sopa ve İlk Yardım Çantası (X: hızlı iyileş)")
+						var bslot: int = Game.hotbar.find("sopa") + 1
+						var knife_note: String = " Bıçağın da üstünde." if Game.has_item("bicak") else ""
+						main.hud.show_notify("Kara Cemil'den: Sopa (kutucuk %d) ve İlk Yardım Çantası.%s %s: silah değiştir · X: hızlı iyileş" % [bslot, knife_note, Settings.key_name("weapon_next")])
 						Game.flags["savas"] = true
 						set_stage(4)]])
 			else:
+				if lookout == null or not is_instance_valid(lookout) or lookout.is_neutralized():
+					lookout = main.territory.spawn_lookout()
+					refresh_hint()
 				hud.show_dialog("Kara Cemil", "Gözcü hâlâ parkta. Sessiz ol.", [])
 		4:
 			hud.show_dialog("Kara Cemil", "Çarşı'yı aldın mı? Almadan gelme.", [])
@@ -417,7 +532,9 @@ func talk_cemil() -> void :
 			else:
 				hud.show_dialog("Kara Cemil", "Defter nerede? Depo Yokuşbaşı'nın batısında, büyük yolun kenarında.", [])
 		11:
-			if flag("m11_done"):
+			if flag("m11_done") and not flag("m11_mermi"):
+				hud.show_dialog("Kara Cemil", "Dedenin tabancası belinde, aferin. Ama kapıya yarım şarjörle gidilmez. Hurdacıya uğra, Kör Bedri'den mermi al; o sandığı Hasan Abi'nin hatırına sana açar. Sonra gel.", [["Bedri'ye gidiyorum.", Callable()]])
+			elif flag("m11_done"):
 				hud.show_dialog("Kara Cemil", "Silahı belinde taşırken polisin önünden geçme; görürlerse hemen aranırsın. Silah son çare. Şimdi ekibini topla — en az üç kişi — ve kapıyı düşür. Nöbetçiler gidince bariyer kalkar, içeri dalarız.", [
 					["Kapı düşecek.", func(): set_stage(12)]])
 			else:
@@ -464,18 +581,92 @@ func talk_bedri() -> void :
 		return
 	var hud: HUD = main.hud
 	if not Game.guns_unlocked():
-		hud.show_dialog("Kör Bedri", ["Hurda mı getirdin? Yoksa yolunu mu kaybettin evlat?", "Ben hurdacıyım, başka bir şey bilmem. Cemil'e selam söyle.", "Gözlerim görmez ama ayak sesinden tanırım: sen daha çiçeği burnundasın. Git, işini yap."].pick_random(), [])
+		hud.show_dialog("Kör Bedri", ["Hurda mı getirdin? Yoksa yolunu mu kaybettin evlat?", "Ben hurdacıyım, başka bir şey bilmem. Cemil'e selam söyle.", "Gözlerim görmez ama ayak sesinden tanırım: sen daha çiçeği burnundasın. Git, işini yap.",
+			"Adımların Hasan'ınkine benziyor. Sol ayağına biraz fazla basıyorsun; o da öyle yapardı."].pick_random(), _bedri_extra([]))
 		return
 	# v0.23.2: Bedri artık silah satmaz (Hırt Hasan'a söz vermiş); yalnız mermi
 	var ch: Array = []
+	var gorev: = stage() == 11 and flag("m11_done") and not flag("m11_mermi")
 	for id in ["mermi_9", "mermi_38", "fisek_12"]:
 		var it: Dictionary = Game.ITEMS[id]
-		ch.append(["%s — %d ₺" % [it["ad"], it["fiyat"]], func(): Game.buy_item(id)])
+		ch.append(["%s — %d ₺" % [it["ad"], it["fiyat"]], _bedri_buy.bind(id, gorev)])
+	if gorev and Game.money < int(Game.ITEMS["mermi_9"]["fiyat"]):
+		# v0.27.8: görevde parası yetmeyene Bedri bir kutuyu veresiye verir
+		ch.insert(0, ["\"Param yetmiyor Bedri Amca...\" (veresiye 9 mm kutu)", _bedri_veresiye])
+	_bedri_extra(ch)
 	ch.append(["Kapat", Callable()])
-	IntroVoice.play(main, "bedri_1")
-	var text: = "Hasan'ın torunu... Silah satmam, evlat. Hasan'a söz verdim: 'Torunuma silah satma Bedri, o silahı ben veririm' dedi. Verdi de, biliyorum. Ama mermi lazımsa sandıkta var. Kuralı unutma: kadına, çocuğa, polise doğrultmayacaksın. Ben görmem ama duyarım."
+	# v0.27.9: Bedri'nin uzun repliği ve sesi yalnız ilk ziyarette
+	var text: String
+	if not Game.flags.get("bedri_tanisti", false):
+		Game.flags["bedri_tanisti"] = true
+		IntroVoice.play(main, "bedri_1")
+		text = "Hasan'ın torunu... Silah satmam, evlat. Hasan'a söz verdim: 'Torunuma silah satma Bedri, o silahı ben veririm' dedi. Verdi de, biliyorum. Ama mermi lazımsa sandıkta var. Kuralı unutma: kadına, çocuğa, polise doğrultmayacaksın. Ben görmem ama duyarım."
+	else:
+		text = ["Gel evlat. Sandık açık, ne lazımsa al.", "Yine mi sen? Mermi mi lazım?", "Hasan'ın torunu... Söyle, ne lazım?"].pick_random()
 	hud.show_dialog("Kör Bedri", text, ch)
 
+
+# ------------------------------------------------------------------ v0.30.0: Kör Bedri eski MİT'çi
+## Geçmişini anlatır (bir kez, sonra kısa hâli); geçmişini öğrendikten sonra telsizinden istihbarat verir.
+func _bedri_extra(ch: Array) -> Array:
+	if not flag("bedri_mit"):
+		ch.append(["\"Gözlerine ne oldu Bedri Amca?\"", _bedri_story.bind(0)])
+	else:
+		ch.append(["\"Kulağına ne çalındı Bedri Amca?\" (istihbarat)", _bedri_intel])
+		ch.append(["\"Teşkilatı anlat yine.\"", _bedri_story.bind(3)])
+	return ch
+
+func _bedri_story(step: int) -> void:
+	var hud: HUD = main.hud
+	match step:
+		0:
+			hud.show_dialog("Kör Bedri", "Kimseye söyleme evlat. Ben hurdacı doğmadım. Yetmişlerin sonunda Ankara'da, kapısında tabela olmayan bir binada çalışırdım. Teşkilat derler. MİT. Bu semte de onlar yolladı beni: çay ocağının üstündeki odadan bir kaçakçı şebekesini dinliyordum.", [["\"Sonra?\"", _bedri_story.bind(1)]])
+		1:
+			hud.show_dialog("Kör Bedri", "Bir gece biri bizi sattı. Kapıya tuzak kurmuşlar; kapıyı açan ben oldum. Patlamanın ışığını hâlâ görürüm, gördüğüm son şey o. Beni o odadan sırtında çıkaran adam deden Hırt Hasan'dı. Tanımazdı beni bile. 'Benim sokağımda adam ölmez' dedi, o kadar.", [["\"Dedem bunu hiç anlatmadı...\"", _bedri_story.bind(2)]])
+		2:
+			Game.flags["bedri_mit"] = true
+			hud.show_dialog("Kör Bedri", "Anlatmaz. Hasan'ın ağzı sıkıydı, benimki gibi. Teşkilat bana emekli maaşı, yeni bir isim, bir de bu hurdalığı verdi. Gözlerim gitti ama kulaklarım teşkilatta kaldı. Bu semtte bir telsiz cızırdasa ben duyarım. Ne konuşulduğunu merak edersen gel, sor.", [["\"Sırrın bende Bedri Amca.\"", Callable()]])
+			main.hud.show_notify("Kör Bedri eski bir MİT'çi. Artık ondan istihbarat alabilirsin.")
+		3:
+			hud.show_dialog("Kör Bedri", ["Teşkilatta ilk öğrettikleri şey susmaktı. İkincisi dinlemek. Üçüncüsünü öğrenemeden gözlerim gitti.", "Ankara'da kışlar uzundu evlat. Bütün gece kulaklıkla bir kaçakçının horlamasını dinlerdik. Kahramanlık filmlerdeki gibi değil.", "Şifre defterimi hâlâ ezbere bilirim. Ama kime söyleyeceğim? Teşkilattakiler emekli, kaçakçılar mezarda."].pick_random(), [])
+
+const BEDRI_RUMORS: = ["Komiser Sancak devriye çizelgesini değiştirmiş: gece ikiyle dört arası Bulvar'da ekip yok.",
+	"Yokuşbaşı'nda biri kaçak çay getiriyor; Bakkal Ziya'nın arka odası tıka basa.",
+	"Karakolda telsizler eski; frekansı ben bulurum, onlar beni bulamaz.",
+	"Necmi'nin adamları ankesörlü telefondan konuşuyor. Eski usul. Ama ben eski usulü bilirim."]
+
+## Bedri tek seferde tek bir haber verir (her cümle sabit; seslendirmesi DialogVoice'ta). Öncelik: polis > düşman çete > Cemil'in işi / dedikodu.
+func _bedri_intel() -> void:
+	var text: String
+	var gang: = hostile_gang()
+	if Game.wanted > 0:
+		text = "Telsiz cızırdıyor: polis seni arıyor. Kıyafetini sayıyorlar, araba plakasını da. Ara sokaklardan git, üstünü değiştir, bir süre ortalıkta görünme."
+	elif gang == "cakal":
+		text = "Çakallar tetikte. Telsizlerinde senin adın geçiyor; seni görürlerse soru sormadan saldırırlar. Fırın arkasıyla parkı gözcüler tutuyor, oradan dolaşma."
+	elif gang == "kartal":
+		text = "Kartallar doğuda nöbet değiştiriyor. Adamları seni tanıyor, görür görmez saldırırlar. Nöbet değişiminde, gece yarısı, kapıları on dakika boş kalıyor."
+	elif STAGE_SMS.has(stage()) and randf() < 0.5:
+		text = "Cemil'in aklındaki iş belli: \"%s\" Öyle diyor telefonda. Dikkatli ol." % str(STAGE_SMS[stage()][1])
+	else:
+		text = BEDRI_RUMORS.pick_random()
+	main.hud.show_dialog("Kör Bedri", text, [["\"Sağ ol Bedri Amca.\"", Callable()]])
+
+func _bedri_buy(id: String, gorev: bool) -> void:
+	if Game.buy_item(id) and gorev:
+		_bedri_mermi_done()
+
+func _bedri_veresiye() -> void:
+	Game.add_ammo("9mm", 30)
+	Game.flags["bedri_borc"] = 150
+	main.hud.show_notify("Kör Bedri'den veresiye: 30 adet 9 mm mermi (borç 150 ₺)")
+	_bedri_mermi_done()
+
+func _bedri_mermi_done() -> void:
+	# v0.27.8: görev 11 — Hüsamettin Amca'dan silah, Kör Bedri'den mermi
+	Game.flags["m11_mermi"] = true
+	main.hud.show_dialog("Kör Bedri", "Al bakalım. Hasan da ilk mermisini benden almıştı, kırk yıl önce. Az kullan, iyi kullan evlat. Şimdi git, Cemil seni bekler.", [["Sağ ol Bedri Amca.", Callable()]])
+	main.hud.show_notify("Mermi tamam. Cemil'e dön.")
+	refresh_hint()
 
 func talk_patient(id: String) -> void :
 	if ax().talk_patient(id):

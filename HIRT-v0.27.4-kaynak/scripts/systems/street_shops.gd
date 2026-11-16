@@ -7,7 +7,7 @@ class_name StreetShops
 var main: Node
 
 const OPEN_H: = 8.0
-const CLOSE_H: = 23.0
+const CLOSE_H: = 22.0   # v0.60.1: esnaf 08–22
 
 func setup(m: Node) -> void :
 	main = m
@@ -15,17 +15,80 @@ func setup(m: Node) -> void :
 	for s in list:
 		var title: String = s["title"]
 		s["kind"] = kind_of(title)
+		if s.get("walkin", false):
+			# v0.27.6: bağımsız dükkân — kapı açık, dışarıda etkileşim yok; içeri yürüyüp tezgâhta esnafla konuşulur
+			var lbl: = "Esnaf: %s" % _keeper_name(s) if str(s["kind"]) != "yikama" else "Oto yıkama: %s" % _keeper_name(s)
+			Interactable.create(main, (s["counter"] as Vector3) + Vector3(0, 1.0, 0), 1.4, lbl, "street_shop", s)
+			var pw: = IndoorPerson.new()
+			pw.setup("esnaf_%d" % list.find(s), _keeper_name(s), _keeper_look(str(s["kind"]), list.find(s)), {"main": {"pos": s["keeper"], "yaw": float(s.get("keeper_yaw", 0.0)), "pose": ""}}, _keeper_sched(str(s["kind"])))
+			pw.player = main.player
+			pw.mumbles = ["Hoş geldiniz, buyurun.", "Bakmak serbest abi.", "Bugün mallar taze.", "Kasaya buyurun."] if str(s["kind"]) != "yikama" else ["Arabayı içeri çek abi.", "Köpüklü yıkama, cila dahil.", "Jantlar da parlıyor."]
+			main.add_child(pw)
+			pw.update_schedule(Game.day_time, true)
+			_keepers.append(pw)
+			continue
 		# v0.27.1: dışarıda yalnızca kapı; alışveriş içeride, tezgâhtaki esnafla
 		Interactable.create(main, (s["pos"] as Vector3) + Vector3(0, 1.0, 0), 1.3, "%s — içeri gir" % pretty(title), "street_shop_door", s)
 		if s.has("inside"):
 			Interactable.create(main, (s["exit"] as Vector3) + Vector3(0, 1.0, 0), 1.0, "Dışarı çık", "street_shop_exit", s)
 			Interactable.create(main, (s["counter"] as Vector3) + Vector3(0, 1.0, 0), 1.2, "Tezgâh: %s" % _keeper_name(s), "street_shop", s)
 			var p: = IndoorPerson.new()
-			p.setup("esnaf_%d" % list.find(s), _keeper_name(s), _keeper_look(str(s["kind"]), list.find(s)), {"main": {"pos": s["keeper"], "yaw": 0.0, "pose": ""}}, [[0.0, "main"]])
+			p.setup("esnaf_%d" % list.find(s), _keeper_name(s), _keeper_look(str(s["kind"]), list.find(s)), {"main": {"pos": s["keeper"], "yaw": 0.0, "pose": ""}}, _keeper_sched(str(s["kind"])))
 			p.player = main.player
 			p.mumbles = ["Hoş geldiniz, buyurun.", "Bakmak serbest abi.", "Bugün mallar taze.", "Kasaya buyurun."]
 			main.add_child(p)
-			p.update_schedule(0.0, true)
+			p.update_schedule(Game.day_time, true)
+			_keepers.append(p)
+
+## v0.60.1: esnaf 08:00'de dükkânı açar, 22:00'de kapatıp eve gider (nöbetçi eczane hariç)
+var _keepers: Array = []
+static func _keeper_sched(kind: String) -> Array:
+	if kind == "eczane":
+		return [[0.0, "main"]]
+	var hh: = hours(kind)
+	return [[0.0, "away"], [float(hh[0]), "main"], [float(hh[1]), "away"]]
+
+## v0.28.1: kepenkler — kapanışta iner, açılışta kalkar (içeride oyuncu varken beklenir)
+var _shut_t: = 0.0
+var _ks_t: = 0.0
+func tick(delta: float) -> void:
+	_shut_t -= delta
+	_ks_t -= delta
+	if _ks_t <= 0.0:
+		_ks_t = 1.0
+		for kp in _keepers:
+			if is_instance_valid(kp):
+				(kp as IndoorPerson).update_schedule(Game.day_time)
+	var list: Array = main.world.get("street_shops") if main.world.get("street_shops") != null else []
+	var pp: Vector3 = main.player.global_position
+	for s in list:
+		if not s.has("shutter"):
+			continue
+		var body: Node3D = s["shutter"]
+		if not is_instance_valid(body):
+			continue
+		var want: = 0.0 if _open(str(s.get("kind", "genel"))) else 1.0
+		var inside: bool = (s["room"] as Rect2).has_point(Vector2(pp.x, pp.z))
+		if want > 0.5 and inside:
+			want = 0.0
+		var f: float = float(s.get("sf", want if not s.has("sf_init") else 0.0))
+		if not s.has("sf_init"):
+			s["sf_init"] = true
+			f = want   # ilk karede saate göre anında
+		if absf(f - want) < 0.001:
+			s["sf"] = want
+			continue
+		var near: bool = body.global_position.distance_to(pp) < 25.0
+		if near and not s.get("sf_snd", false):
+			s["sf_snd"] = true
+			Sfx.play("skid", -14.0, 0.42)
+		f = move_toward(f, want, delta / 3.2)
+		if absf(f - want) < 0.001:
+			s["sf_snd"] = false
+			if near and want > 0.5:
+				Sfx.play("impact", -12.0, 0.6)
+		s["sf"] = f
+		ShopInteriors.set_shutter(body, f)
 
 static func _keeper_name(s: Dictionary) -> String:
 	var t: = pretty(str(s["title"]))
@@ -46,7 +109,7 @@ static func _keeper_look(kind: String, i: int) -> Dictionary:
 func door(s: Dictionary) -> void :
 	var kind: String = s.get("kind", "genel")
 	if not _open(kind):
-		main.hud.show_notify("%s kapalı. Açılış 08:00, kapanış 23:00." % pretty(str(s["title"])))
+		main.hud.show_notify("%s kapalı. %s" % [pretty(str(s["title"])), hours_text(kind)])
 		return
 	if not s.has("inside"):
 		enter(s)
@@ -78,15 +141,28 @@ static func kind_of(t: String) -> String:
 	return "genel"
 
 func _open(kind: String) -> bool:
-	if kind in ["bufe", "eczane"]:
-		return true   # 24 saat / nöbetçi
-	return Game.day_time >= OPEN_H and Game.day_time < CLOSE_H
+	if kind == "eczane":
+		return true   # nöbetçi
+	var hh: Array = hours(kind)
+	var o: float = hh[0]
+	var c: float = hh[1]
+	if c > o:
+		return Game.day_time >= o and Game.day_time < c
+	return Game.day_time >= o or Game.day_time < c   # gece yarısını geçen
+
+## v0.28.1: büfe/tekel/bakkal 07:00–02:00, diğerleri 08:00–23:00
+static func hours(kind: String) -> Array:
+	return [OPEN_H, CLOSE_H]
+
+static func hours_text(kind: String) -> String:
+	var hh: Array = hours(kind)
+	return "Açılış %02d:00, kapanış %02d:00." % [int(hh[0]), int(hh[1])]
 
 func enter(s: Dictionary) -> void :
 	var kind: String = s.get("kind", "genel")
 	var name: = pretty(str(s["title"]))
 	if not _open(kind):
-		main.hud.show_notify("%s kapalı. Açılış 08:00, kapanış 23:00." % name)
+		main.hud.show_notify("%s kapalı. %s" % [name, hours_text(kind)])
 		return
 	match kind:
 		"berber":
@@ -102,100 +178,105 @@ func enter(s: Dictionary) -> void :
 				return
 	var text: = ""
 	var ch: Array = []
+	var back: = func(): enter(s)
+	# v0.59.0: bütün ürünler resimli — listeden seçince fotoğraflı ürün sayfası açılır
 	match kind:
 		"yemek":
 			text = "Buyur abi, ocak sıcak. Ne yersin?"
-			ch.append(_meal("Porsiyon ye — 60 ₺ (+50 can, +30 dayanıklılık)", 60, 50.0, 30.0, s))
-			ch.append(_meal("Yarım porsiyon — 35 ₺ (+25 can)", 35, 25.0, 10.0, s))
-			ch.append(_item("durum", s))
-			ch.append(_item("ayran", s))
-			ch.append(["Ustayla sohbet et (mahalle dedikodusu)", func(): _gossip(s)])
+			ch.append(_meal("Porsiyon ye", 60, 50.0, 30.0, s, "", "m_porsiyon", "Pilav üstü, közlenmiş biber ve domatesle. +50 can, +30 dayanıklılık"))
+			ch.append(_meal("Yarım porsiyon", 35, 25.0, 10.0, s, "", "m_yarim", "Az yiyene. +25 can, +10 dayanıklılık"))
+			for id in ["durum", "lahmacun", "ayran", "kola", "su"]:
+				ch.append(_item(id, s))
+			ch.append(["Ustayla sohbet et (mahalle dedikodusu)", func(): _gossip(s), ProductArt.icon("m_sohbet")])
 		"bufe":
 			text = "Gece gündüz açığız. Ne lazım?"
-			for id in ["simit", "ayran", "enerji", "cikolata", "bira"]:
+			for id in ["tost", "simit", "ayran", "su", "kola", "enerji", "cips", "cikolata", "dondurma", "bira"]:
 				ch.append(_item(id, s))
-			ch.append(["Kazı kazan — 15 ₺", func(): _scratch(s)])
-			ch.append(["Gazete — 5 ₺", func(): _gazete(s)])
+			ch.append(["Kazı kazan — 15 ₺", func(): _scratch(s), ProductArt.icon("m_kazi")])
+			ch.append(["Gazete — 5 ₺", func(): _gazete(s), ProductArt.icon("m_gazete")])
 		"eczane":
 			text = "Geçmiş olsun. Yaralandıysan sargı bezi ya da ilk yardım çantası vereyim."
-			for id in ["bandaj", "agri_kesici", "ilk_yardim"]:
+			for id in ["bandaj", "agri_kesici", "ilk_yardim", "vitamin", "kolonya"]:
 				ch.append(_item(id, s))
-			ch.append(_meal("Pansuman yaptır — 50 ₺ (+40 can)", 50, 40.0, 0.0, s, "Eczacı yaranı temizleyip sardı."))
-			ch.append(["Tansiyon ölçtür (ücretsiz)", func(): main.hud.show_dialog(pretty(str(s["title"])), "Tansiyon 12'ye 8, nabız %d. Can: %d/100, dayanıklılık: %d/100. %s" % [70 + randi() % 20, int(Game.health), int(Game.stamina), "Biraz dinlen evladım." if Game.health < 50 else "Turp gibisin maşallah."], [["Teşekkürler", func(): enter(s)]])])
-			ch.append(_meal("Vitamin iğnesi — 80 ₺ (+20 can, +60 dayanıklılık)", 80, 20.0, 60.0, s, "Kolun biraz sızladı ama dinçleştin."))
+			ch.append(_meal("Pansuman yaptır", 50, 40.0, 0.0, s, "Eczacı yaranı temizleyip sardı.", "m_pansuman", "Yaranı temizler, sarar. +40 can"))
+			ch.append(_meal("Vitamin iğnesi", 80, 20.0, 60.0, s, "Kolun biraz sızladı ama dinçleştin.", "m_vitamin", "+20 can, +60 dayanıklılık"))
+			ch.append(["Tansiyon ölçtür (ücretsiz)", func(): main.hud.show_product_dialog(pretty(str(s["title"])), "Tansiyon 12'ye 8, nabız %d. Can: %d/100, dayanıklılık: %d/100. %s" % [70 + randi() % 20, int(Game.health), int(Game.stamina), "Biraz dinlen evladım." if Game.health < 50 else "Turp gibisin maşallah."], ProductArt.photo("m_tansiyon"), [["Teşekkürler", func(): enter(s)]]), ProductArt.icon("m_tansiyon")])
 		"kafe":
 			text = "Hoş geldin. Çay mı, kahve mi?"
-			ch.append(_meal("Çay — 10 ₺ (+35 dayanıklılık)", 10, 0.0, 35.0, s, "Tavşan kanı çay, ince belli bardakta."))
-			ch.append(_meal("Türk kahvesi — 30 ₺ (+5 can, +70 dayanıklılık)", 30, 5.0, 70.0, s, "Bol köpüklü kahve; yanında lokum."))
-			ch.append(_meal("Tost ve ayran — 45 ₺ (+30 can, +30 dayanıklılık)", 45, 30.0, 30.0, s))
-			ch.append(["Tavla oyna — 20 ₺ bahis", func(): _tavla(s, 20)])
-			ch.append(["Tavla oyna — 100 ₺ bahis", func(): _tavla(s, 100)])
+			ch.append(_meal("Çay", 10, 0.0, 35.0, s, "Tavşan kanı çay, ince belli bardakta.", "m_cay", "+35 dayanıklılık"))
+			ch.append(_meal("Türk kahvesi", 30, 5.0, 70.0, s, "Bol köpüklü kahve; yanında lokum.", "m_kahve", "Yanında lokumla. +5 can, +70 dayanıklılık"))
+			ch.append(_meal("Tost ve ayran", 45, 30.0, 30.0, s, "", "m_tost_ayran", "Kaşarlı tost, köpüklü ayran. +30 can, +30 dayanıklılık"))
+			ch.append(_meal("Dilim pasta", 40, 15.0, 30.0, s, "Çikolatalı yaş pasta; çatalı bırakamadın.", "pasta", "+15 can, +30 dayanıklılık"))
+			for id in ["kurabiye", "kola"]:
+				ch.append(_item(id, s))
+			ch.append(["Tavla oyna — 20 ₺ bahis", func(): _tavla(s, 20), ProductArt.icon("m_tavla")])
+			ch.append(["Tavla oyna — 100 ₺ bahis", func(): _tavla(s, 100), ProductArt.icon("m_tavla")])
 		"pastane":
 			text = "Baklava yeni çıktı, dondurma da var."
-			ch.append(_meal("Baklava ye — 50 ₺ (+30 can, +20 dayanıklılık)", 50, 30.0, 20.0, s, "Fıstıklı baklava; şerbeti tam kıvamında."))
-			ch.append(_item("pogaca", s))
-			ch.append(_item("cikolata", s))
-			ch.append(_item("baklava_kutu", s))
-			ch.append(_item("pasta", s))
+			ch.append(_meal("Baklava ye", 50, 30.0, 20.0, s, "Fıstıklı baklava; şerbeti tam kıvamında.", "m_baklava", "Fıstıklı, üç dilim. +30 can, +20 dayanıklılık"))
+			for id in ["pogaca", "kurabiye", "dondurma", "cikolata", "baklava_kutu", "pasta"]:
+				ch.append(_item(id, s))
 		"manav":
 			text = "Meyveler taze, sabah halden geldi."
-			ch.append(_item("elma", s))
-			ch.append(_item("meyve_sepeti", s))
-			ch.append(_meal("Meyve tabağı ye — 25 ₺ (+15 can, +25 dayanıklılık)", 25, 15.0, 25.0, s))
+			for id in ["elma", "muz", "portakal", "meyve_sepeti"]:
+				ch.append(_item(id, s))
+			ch.append(_meal("Meyve tabağı ye", 25, 15.0, 25.0, s, "", "m_meyve_tabagi", "Dilim dilim mevsim meyvesi. +15 can, +25 dayanıklılık"))
 		"cicek":
-			text = "Birine götüreceksen buket yapayım."
-			for id in ["cicek", "buket", "saksi"]:
+			text = "Birine götüreceksen buket yapayım." + ("\nHırtiye için mi? Kırmızı gülü çok sever." if Game.flags.get("sevgili", false) else "")
+			for id in ["cicek", "buket", "saksi", "orkide"]:
 				ch.append(_item(id, s))
 		"kirtasiye":
-			text = "Defter, kalem, gazete, piyango... Hepsi var."
-			for id in ["not_defteri", "kalem_seti"]:
+			text = "Defter, kalem, gazete, piyango... Hepsi var. Çınaraltı İlkokulu'nun çocukları da buradan alır; çoğunun defteri kalemi eksik."
+			for id in ["okul_defteri", "kursun_kalem", "not_defteri", "kalem_seti", "ajanda"]:
 				ch.append(_item(id, s))
-			ch.append(["Gazete — 5 ₺", func(): _gazete(s)])
-			ch.append(["Piyango bileti — 20 ₺", func(): _piyango(s)])
+			if main.get("south") != null:
+				ch.append(["Hayır gönder (okula, hastaneye)", func(): main.south.hayir_menu(name, func(): enter(s)), ProductArt.icon("m_hayir")])
+			ch.append(["Gazete — 5 ₺", func(): _gazete(s), ProductArt.icon("m_gazete")])
+			ch.append(["Piyango bileti — 20 ₺", func(): _piyango(s), ProductArt.icon("m_piyango")])
 		"yikama":
 			text = "Köpüklü yıkama, iç temizlik, cila. Araban nerede?"
-			ch.append(["Arabanı yıkat — 60 ₺", func(): _wash(s)])
-			ch.append(["İç temizlik + parfüm — 90 ₺ (mahallede itibar)", func():
+			ch.append(["Arabanı yıkat — 60 ₺", func(): ProductArt.page(main.hud, pretty(str(s["title"])), "m_yikama", "Köpüklü yıkama + cila", 60, "Dış yıkama, jant temizliği ve cila.", func(): _wash(s), back), ProductArt.icon("m_yikama")])
+			ch.append(["İç temizlik + parfüm — 90 ₺ (mahallede itibar)", func(): ProductArt.page(main.hud, pretty(str(s["title"])), "m_ic_temizlik", "İç temizlik + parfüm", 90, "Koltuklar, paspaslar, torpido. Mahallede itibar +1.", func():
 				if not Game.owns_car:
 					main.hud.show_notify("Araban yok.")
 					return
 				if Game.spend(90, "Oto yıkama iç temizlik"):
 					Game.change_rep(1, 0)
-					main.hud.show_notify("Arabanın içi mis gibi kokuyor.")])
+					main.hud.show_notify("Arabanın içi mis gibi kokuyor."), back), ProductArt.icon("m_ic_temizlik")])
 		"spor":
 			text = "Burası küçük salon; ağır aletler Çarşıbaşı'ndaki Demir Spor Salonu'nda ve orası ücretsiz. Burada hızlı kardiyo yapabilirsin."
-			ch.append(_meal("Hızlı kardiyo — 15 ₺ (dayanıklılık dolar)", 15, 0.0, 100.0, s, "Yirmi dakika koşu bandı; nefesin açıldı."))
-			ch.append(["Boks dersi — 60 ₺ (Güç antrenmanı +1)", func(): _lesson(s, "guc", 60, "Hoca pençeyi tuttu, sen vurdun. Bir saat sonra kolların kurşun gibi.")])
-			ch.append(["Kondisyon dersi — 50 ₺ (Kondisyon antrenmanı +1)", func(): _lesson(s, "kondisyon", 50, "İp, şınav, mekik... Ders bitti, sen de bittin.")])
+			ch.append(_meal("Hızlı kardiyo", 15, 0.0, 100.0, s, "Yirmi dakika koşu bandı; nefesin açıldı.", "m_kardiyo", "Yirmi dakika koşu bandı. Dayanıklılık dolar."))
+			ch.append(["Boks dersi — 60 ₺ (Güç antrenmanı +1)", func(): _lesson(s, "guc", 60, "Hoca pençeyi tuttu, sen vurdun. Bir saat sonra kolların kurşun gibi."), ProductArt.icon("m_boks")])
+			ch.append(["Kondisyon dersi — 50 ₺ (Kondisyon antrenmanı +1)", func(): _lesson(s, "kondisyon", 50, "İp, şınav, mekik... Ders bitti, sen de bittin."), ProductArt.icon("m_kondisyon")])
+			for id in ["su", "enerji"]:
+				ch.append(_item(id, s))
 		"kuyumcu":
 			text = "Bilezik, kolye, yüzük... Hediyelik bir şey mi bakıyorsun?"
-			for id in ["kolye", "yuzuk", "parfum"]:
+			for id in ["kolye", "bilezik", "yuzuk", "kol_saati", "ceyrek", "parfum"]:
 				ch.append(_item(id, s))
-			ch.append(["Eşya sat (koleksiyon, mücevher, döviz)", func(): _sell_menu(s)])
+			ch.append(["Eşya sat (koleksiyon, mücevher, döviz)", func(): _sell_menu(s), ProductArt.icon("m_sat")])
 		_:
 			text = "Hoş geldin, buyur."
-			for id in ["simit", "ayran", "cikolata"]:
+			for id in ["simit", "ayran", "su", "kola", "cips", "cikolata"]:
 				ch.append(_item(id, s))
 	ch.append(["Kapat", Callable()])
 	main.hud.show_dialog(name, text, ch)
 
 func _item(id: String, s: Dictionary) -> Array:
-	var it: Dictionary = Game.ITEMS[id]
-	var price: = int(it["fiyat"])
-	return ["%s — %d ₺  (%s)" % [it["ad"], price, it.get("aciklama", "")], func():
-		if Game.buy_item(id):
-			main.hud.show_notify(str(it["ad"]) + " alındı.")
-		enter(s)]
+	return ProductArt.item_line(main.hud, pretty(str(s["title"])), id, func(): enter(s))
 
-func _meal(label: String, price: int, can: float, stam: float, s: Dictionary, msg: String = "") -> Array:
-	return [label, func():
+func _meal(label: String, price: int, can: float, stam: float, s: Dictionary, msg: String = "", art: String = "", desc: String = "") -> Array:
+	var eat: = func():
 		if not Game.spend(price, pretty(str(s["title"]))):
 			return
 		Game.health = minf(100.0, Game.health + can)
 		Game.stamina = minf(100.0, Game.stamina + stam)
 		Game.stamina_changed.emit(Game.stamina)
 		Game.day_time = minf(Game.day_time + 0.25, 23.95)
-		main.hud.show_notify(msg if msg != "" else "Afiyet olsun!")]
+		main.hud.show_notify(msg if msg != "" else "Afiyet olsun!")
+	if art == "":
+		return ["%s — %d ₺" % [label, price], eat]
+	return ProductArt.line(main.hud, pretty(str(s["title"])), art, label, price, desc, eat, func(): enter(s))
 
 const HEADLINES: = [
 	"Mahalle esnafı: \"Hırt Çay Ocağı'nın çayı yine en iyisi.\"",

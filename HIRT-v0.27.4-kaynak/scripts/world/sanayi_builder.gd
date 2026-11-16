@@ -275,7 +275,7 @@ static func _build_back_street(w: WorldBuilder, conc: Material, rust: Material, 
 	w.points["cikma_parca"] = Vector3(tx, 0, sz + 0.7)
 
 	var hx0: = -11.5
-	var hx1: = -5.0
+	var hx1: = -5.7   # v0.42.2: −5.0'te çit kaldırım hattına (x = −5,2) değiyordu, yayalar çite sürtüp takılıyordu
 	var hz0: = ZF
 	var hz1: = ZB
 	var fence: = Tex.color_mat(Color(0.6, 0.62, 0.64, 0.22), 0.4, 0.6)
@@ -300,7 +300,7 @@ static func _build_back_street(w: WorldBuilder, conc: Material, rust: Material, 
 	for zz in [hz0, hz1]:
 		w.box(Vector3(hx1 - hx0, 0.05, 0.05), Vector3((hx0 + hx1) * 0.5, 2.22, zz), steel, false)
 	w.box(Vector3(hx1 - hx0 + 0.4, 1.0, 0.1), Vector3((hx0 + hx1) * 0.5, 2.7, hz0), Tex.color_mat(Color(0.15, 0.15, 0.17), 0.7), false)
-	w.label("HURDACI RIZA · HER TÜRLÜ HURDA ALINIR", Vector3((hx0 + hx1) * 0.5, 2.72, hz0 - 0.08), 22, Color(1, 0.6, 0.15), PI, 5)
+	w.label("HURDACI BEDRİ · HER TÜRLÜ HURDA ALINIR", Vector3((hx0 + hx1) * 0.5, 2.72, hz0 - 0.08), 22, Color(1, 0.6, 0.15), PI, 5)
 	for k in 3:
 		var jz: = hz0 + 2.8 + k * 3.3
 		var jcol: = Tex.color_mat([Color(0.5, 0.25, 0.1), Color(0.35, 0.38, 0.32), Color(0.55, 0.5, 0.4)][k], 0.9, 0.2)
@@ -310,5 +310,5 @@ static func _build_back_street(w: WorldBuilder, conc: Material, rust: Material, 
 	for k in 6:
 		P.call("tire_stack", Vector3(hx0 + 0.8, 0, hz0 + 1.2 + k * 1.6), w.rng.randf() * TAU)
 	w.building_rects.append(Rect2(hx0, hz0, hx1 - hx0, hz1 - hz0))
-	w.shop_labels["Hurdacı Rıza"] = Vector3(-8.2, 0, hz0 - 1.0)
+	w.shop_labels["Hurdacı Bedri"] = Vector3(-8.2, 0, hz0 - 1.0)
 	w.points["hurdaci"] = Vector3((hx0 + hx1) * 0.5, 0, hz0 - 1.2)

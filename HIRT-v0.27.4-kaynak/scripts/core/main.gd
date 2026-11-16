@@ -11,6 +11,7 @@ var cam: CameraRig
 var cutscene: MissionCutscene
 var intro: StoryIntro
 var phone: PhoneUI
+var ezan_alarm: EzanAlarm
 var crew_talk: CrewTalk
 var computer: RoomComputer
 var sanayi: SanayiSystem
@@ -23,6 +24,9 @@ var demo_story: Node
 var events: WorldEvents
 var police: PoliceSystem
 var social: Social
+var neighborhood: Neighborhood
+var cami: CamiSystem
+var _fog_base: = 0.0035
 var territory: Territory
 var inventory_panel: InventoryPanel
 var south: SouthDistrict
@@ -40,6 +44,7 @@ var side: SideMissions
 var family: Family
 var fx: CombatFX
 var realestate: RealEstate
+var business: Business
 var rivals: Node
 var gym: Node
 var street_shops: StreetShops
@@ -48,6 +53,7 @@ var car_mods: CarMods
 var estate_guards: EstateGuards
 var arsa_builds: ArsaBuilds
 var kids: KidsPlay
+var school: SchoolLife
 var auction: AuctionHouse
 var concert: Node3D
 var hospital: Hospital
@@ -84,7 +90,7 @@ func _ready() -> void :
 	randomize()
 
 	if String(Game.get_meta("pending", "")) != "":
-		_boot_progress_base = 0.5
+		_boot_progress_base = 0.40   # v0.29.0: açılış %25 + lobi %15; kalan %60 Yeni Oyun / Devam Et'te
 
 
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -102,7 +108,10 @@ func _ready() -> void :
 	_setup_environment()
 	await _step(0.08, "Mahalle kuruluyor: binalar, yollar, dükkânlar")
 	world = WorldBuilder.new(self)
-	world.build()
+	if loading != null:
+		await world.build_async(func(f: float, txt: String): await _step(0.08 + 0.26 * f, txt))
+	else:
+		world.build()
 	await _step(0.34, "Yaya yolları")
 	pednav = PedNav.new()
 	pednav.build(world)
@@ -154,6 +163,9 @@ func _ready() -> void :
 	phone = PhoneUI.new()
 	phone.setup(self)
 	add_child(phone)
+	ezan_alarm = EzanAlarm.new()
+	ezan_alarm.setup(self)
+	add_child(ezan_alarm)
 	crew_talk = CrewTalk.new()
 	crew_talk.setup(self)
 	add_child(crew_talk)
@@ -166,6 +178,12 @@ func _ready() -> void :
 	social = Social.new()
 	social.main = self
 	add_child(social)
+	neighborhood = Neighborhood.new()
+	neighborhood.setup(self)
+	add_child(neighborhood)
+	cami = CamiSystem.new()
+	add_child(cami)
+	cami.setup(self)
 	await _step(0.46, "Arabalar")
 	_spawn_cars()
 	await _step(0.54, "Polis ve çeteler")
@@ -202,6 +220,7 @@ func _ready() -> void :
 	apply_npc_density()
 	_spawn_extra_people()
 	_spawn_cats()
+	_spawn_cay_friends()
 	await _step(0.8, "Son dokunuşlar")
 	_place_interactables()
 	rivals = load("res://scripts/systems/rival_estates.gd").new()
@@ -214,6 +233,7 @@ func _ready() -> void :
 	gym.setup(self)
 	street_shops = StreetShops.new()
 	street_shops.setup(self)
+	await _step(0.83, "Esnaf, galeri ve mülkler")
 	car_dealer = CarDealer.new()
 	car_dealer.name = "Galeri"
 	add_child(car_dealer)
@@ -234,11 +254,20 @@ func _ready() -> void :
 	kids.name = "Cocuklar"
 	add_child(kids)
 	kids.setup(self)
+	school = SchoolLife.new()   # v0.60.0: Çınaraltı İlkokulu
+	school.name = "Okul"
+	add_child(school)
+	school.setup(self)
+	await _step(0.87, "Halı saha ve parklar")
 	_optimize_world(self)
 	realestate = RealEstate.new()
 	realestate.name = "Emlak"
 	add_child(realestate)
 	realestate.setup(self)
+	business = Business.new()   # v0.40.0: oyuncunun işletmeleri
+	business.name = "Isletmeler"
+	add_child(business)
+	business.setup(self)
 	auction = AuctionHouse.new()
 	add_child(auction)
 	auction.setup(self)
@@ -248,6 +277,7 @@ func _ready() -> void :
 	_fade_far_lights()
 
 
+	await _step(0.9, "Araç modelleri")
 	var t_car: = Time.get_ticks_msec()
 	for mid in CarModels.MODELS.keys():
 		var tmp: = spawn_car(Vector3(0, -50, 0), 0.0, "civil", Color.WHITE, "", mid)
@@ -259,6 +289,7 @@ func _ready() -> void :
 	if OS.has_environment("HIRT_BOOT_PROBE"):
 		print("ARAÇ ÖN HAZIRLIK %d ms" % (Time.get_ticks_msec() - t_car))
 
+	await _step(0.93, "Uzaktaki karakterler")
 	var t_imp: = Time.get_ticks_msec()
 	for n in npcs:
 		if is_instance_valid(n) and n.model:
@@ -431,6 +462,17 @@ func _bg_warmup(covered: bool = false) -> void :
 			[Vector3(-12, 1.7, -2), Vector3(-20, 6.0, -12)], [Vector3(35, 1.7, -12), Vector3(42, 1.0, -26)], 
 			[Vector3(-34, 1.7, 4), Vector3(-34, 1.0, 14)], 
 		])
+		# v0.52.0: cami içi ve dışı — dokulu, ışık almayan ve çift yüzlü malzemelerin gölgelendiricileri önceden derlensin
+		# (ilk kez camiye girerken yaşanan takılmayı önler)
+		if world.points.has("cami_center"):
+			var cc: Vector3 = world.points["cami_center"]
+			var cr: Rect2 = world.points["cami_rect"]
+			views.append_array([
+				[Vector3(cc.x + 6.0, 4.0, cr.end.y + 14.0), cc + Vector3(0, 4.0, 0)],
+				[Vector3(cc.x, 1.7, cr.end.y - 1.0), Vector3(cc.x, 2.4, cr.position.y)],
+				[Vector3(cc.x - 4.0, 2.0, cc.z), Vector3(cc.x + 5.0, 1.5, cr.position.y + 2.0)],
+				[Vector3(cc.x, 1.6, cc.z + 2.0), Vector3(cc.x, 14.0, cc.z - 0.5)],
+			])
 		if not cars.is_empty() and is_instance_valid(cars[0]):
 			var cp: Vector3 = cars[0].global_position
 			views.append([cp + Vector3(3, 1.5, 3), cp])
@@ -577,6 +619,7 @@ func _apply_settings() -> void :
 	var vd: int = int(Settings.get_v("view_distance"))
 	cam.camera.far = [160.0, 260.0, 400.0][vd]
 	env.fog_density = [0.006, 0.0035, 0.002][vd]
+	_fog_base = env.fog_density
 	cam.camera.fov = float(Settings.get_v("fov"))
 	if _gfx_changed("dof", bool(Settings.get_v("dof"))) and Settings.get_v("dof"):
 		var ca: = CameraAttributesPractical.new()
@@ -596,7 +639,8 @@ func _apply_settings() -> void :
 			t.visible = Settings.get_v("show_names")
 
 func _update_day(delta: float) -> void :
-	Game.day_time += delta * 24.0 / Settings.day_length_sec()
+	var tf: float = cami.time_factor() if cami != null else 1.0
+	Game.day_time += delta * 24.0 / Settings.day_length_sec() * tf
 	if Game.day_time >= 24.0:
 		Game.day_time -= 24.0
 		Game.day += 1
@@ -605,19 +649,25 @@ func _update_day(delta: float) -> void :
 	sun.rotation = Vector3( - maxf(elev, 0.1) * 1.2 - 0.1, deg_to_rad(-35) + (t - 12.0) * 0.2, 0)
 	var daylight: = clampf(elev * 2.0 + 0.15, 0.0, 1.0)
 	var golden: = clampf(1.0 - absf(elev - 0.08) * 5.0, 0.0, 1.0)
-	sun.light_energy = lerpf(0.16, 1.25, daylight)
+	sun.light_energy = lerpf(0.32, 1.25, daylight)   # v0.27.8: gece ay ışığı daha güçlü (0.16 → 0.32)
 
 
 	if player != null:
-		var indoor: bool = _started and player.global_position.x > 200.0
+		var ppos: Vector3 = player.global_position
+		# v0.58.4: doğu bölgesi açık hava; yalnız gerçek iç mekânlar ve konser salonu "içeride" sayılır
+		var indoor: bool = _started and (WorldBuilder.is_far_interior(ppos) or (ppos.x > 185.0 and ppos.z < -85.0 and world.is_inside_interior(ppos)))
 		if sun.visible == indoor:
 			sun.visible = not indoor
+			# v0.48.0: iç mekânlarda (hastane, karakol vb.) sokak sisi yok — içerisi puslu/mavimsi görünüyordu
+			env.fog_height_density = 0.0 if indoor else 0.02
+			env.fog_density = _fog_base * (0.12 if indoor else 1.0)
 	sun.light_color = Color(0.55, 0.65, 1.0).lerp(Color(1.0, 0.62, 0.38), clampf(daylight * 3.0, 0, 1)).lerp(Color(1.0, 0.96, 0.9), clampf(elev * 3.0, 0, 1))
 
-	env.ambient_light_color = Color(0.17, 0.19, 0.3)
+	# v0.27.8: gece aydınlatması güçlendirildi — ortam ışığı ve sis rengi daha açık
+	env.ambient_light_color = Color(0.24, 0.27, 0.4)
 	env.ambient_light_sky_contribution = lerpf(0.2, 1.0, daylight)
-	env.ambient_light_energy = lerpf(1.25, 1.0, daylight)
-	env.fog_light_color = Color(0.05, 0.06, 0.1).lerp(Color(0.72, 0.78, 0.86), daylight).lerp(Color(0.95, 0.68, 0.45), golden * 0.5)
+	env.ambient_light_energy = lerpf(2.7, 1.0, daylight)
+	env.fog_light_color = Color(0.1, 0.11, 0.17).lerp(Color(0.72, 0.78, 0.86), daylight).lerp(Color(0.95, 0.68, 0.45), golden * 0.5)
 
 	_sky_t -= delta
 	var sky_key: = Vector2(snappedf(daylight, 0.02), snappedf(golden, 0.04))
@@ -637,16 +687,28 @@ func _update_day(delta: float) -> void :
 		sky_mat.set_shader_parameter("star_amount", clampf(1.0 - daylight * 2.5, 0.0, 1.0))
 		sky_mat.set_shader_parameter("cloud_offset", _cloud_off)
 	var night: = Game.is_night()
-	world.bulb_mat.emission_energy_multiplier = 4.0 if night else 0.2
+	world.bulb_mat.emission_energy_multiplier = 7.0 if night else 0.2   # v0.27.8: daha parlak lambalar
 	world.set_night_windows(clampf(1.0 - daylight * 1.6, 0.0, 1.0) * 0.55)
 	if night != _lights_on:
 		_lights_on = night
 		for l in world.night_lights:
-			l.light_energy = 7.0 if night else 0.0
+			l.light_energy = 13.0 if night else 0.0   # v0.27.8: sokak lambaları güçlendi (7.0 → 13.0)
+			if night and not l.has_meta("r13"):
+				l.set_meta("r13", true)
+				if l is OmniLight3D:
+					(l as OmniLight3D).omni_range *= 1.35
+				elif l is SpotLight3D:
+					(l as SpotLight3D).spot_range *= 1.35
+					(l as SpotLight3D).spot_angle = minf((l as SpotLight3D).spot_angle * 1.15, 80.0)
 			l.visible = night
 	for c in cars:
 		if is_instance_valid(c):
 			c.set_headlights(night and c.mode != Car.Mode.PARKED)
+			if c._night and not c._beams.is_empty():
+				var want_sh: bool = c.mode == Car.Mode.PLAYER
+				if (c._beams[0] as SpotLight3D).shadow_enabled != want_sh:
+					for b in c._beams:
+						(b as SpotLight3D).shadow_enabled = want_sh
 
 
 func _enter_main_menu() -> void :
@@ -823,6 +885,8 @@ func _begin_play() -> void :
 	_started = true
 	if realestate:
 		realestate.refresh()
+	if business:
+		business.refresh()
 	_set_sim(true)
 	_last_day = Game.day
 	menus.hide_all()
@@ -972,6 +1036,9 @@ func _unhandled_input(event: InputEvent) -> void :
 	if event.is_action_pressed("pause"):
 		_open_pause()
 	elif event.is_action_pressed("interact"):
+		if gym != null and gym.session_active():
+			gym.press()
+			return
 		_on_interact()
 	elif event.is_action_pressed("vehicle"):
 		_on_vehicle()
@@ -987,33 +1054,43 @@ func _unhandled_input(event: InputEvent) -> void :
 		dismiss_crew()
 	elif event.is_action_pressed("inventory"):
 		inventory_panel.toggle()
-	elif event.is_action_pressed("slot1"):
-		Game.equip("")
-	elif event.is_action_pressed("slot2"):
-		if Game.has_item("bicak"):
-			Game.equip("bicak")
-		else:
-			hud.show_notify("Bıçağın yok.")
-	elif event.is_action_pressed("slot3"):
-		if Game.has_item("sopa"):
-			Game.equip("sopa")
-		else:
-			hud.show_notify("Sopan yok.")
-	elif event.is_action_pressed("slot4"):
-
-		var owned: Array = Game.GUNS.filter( func(g): return Game.has_item(g))
-		if owned.is_empty():
-			hud.show_notify("Ateşli silahın yok." if Game.guns_unlocked() else "Henüz silahın yok. Silah işi hikâyenin ilerisinde açılır.")
-		else:
-			var i: = owned.find(Game.equipped)
-			Game.equip(owned[(i + 1) % owned.size()])
-			hud.show_notify(Game.ITEMS[Game.equipped]["ad"])
+	elif _hot_key(event) >= 0:
+		# v0.31.0: 1-5 → kutucuk seç (aynı tuşa yine basınca eller boşalır)
+		var hk: = _hot_key(event)
+		Game.hot_select(hk)
+		Sfx.play("click", -10.0, 1.2)
+		var hid: String = Game.hotbar[hk] if Game.hot_sel == hk else ""
+		if hid != "":
+			hud.show_notify(str(Game.ITEMS[hid]["ad"]) + (" — sol tık: kullan" if Game.held == hid else ""))
+		elif Game.hot_sel == hk:
+			hud.show_notify("Kutucuk %d boş. Envanterden (I) bir eşya ata." % (hk + 1))
+	elif event.is_action_pressed("weapon_next") and player.get("vehicle") == null:
+		# v0.34.0: T → sıradaki silah (yumruk → kutucuklardaki silahlar → yumruk)
+		var order: Array = [-1]
+		for i in Game.hotbar.size():
+			var wid: String = Game.hotbar[i]
+			if wid != "" and Game.has_item(wid) and str(Game.ITEMS[wid]["tur"]) in ["silah", "ates"]:
+				order.append(i)
+		var cur: int = order.find(Game.hot_sel) if Game.equipped != "" else 0
+		var nx: int = order[(maxi(cur, 0) + 1) % order.size()]
+		Game.hot_sel = nx
+		Game._hot_apply()
+		Sfx.play("click", -10.0, 1.1)
+		hud.show_notify("Elde: " + (str(Game.ITEMS[Game.equipped]["ad"]) if Game.equipped != "" else "Yumruk"))
+	elif event.is_action_pressed("horn") and player.get("vehicle") == null:
+		_use_medkit()   # v0.27.8: yayayken H — sağlık çantası / sargı bezi (arabadayken H yine korna)
 	elif event.is_action_pressed("use_heal"):
 		var hid: = Game.best_heal()
 		if hid == "":
 			hud.show_notify("Çantanda yiyecek ya da ilaç yok." if Game.heal_count() == 0 else "Canın ve dayanıklılığın dolu.")
 		else:
-			Game.use_item(hid)
+			player.start_eat(hid)
+
+func _hot_key(event: InputEvent) -> int:
+	for i in 5:
+		if InputMap.has_action("slot%d" % (i + 1)) and event.is_action_pressed("slot%d" % (i + 1)):
+			return i
+	return -1
 
 func _screenshot() -> void :
 	var dir: = "user://ekran_goruntuleri"
@@ -1111,6 +1188,25 @@ func npc_by_id(id: String) -> NPC:
 		if is_instance_valid(n) and n.npc_id == id:
 			return n
 	return null
+
+## v0.50.0: Hırt Çay Ocağı'nın önündeki kaldırımda Gofrik Latte ve köpeği Rüzgar
+var latte: GofrikLatte
+var ruzgar: RuzgarDog
+func _spawn_cay_friends() -> void:
+	if not world.shops.has("cay"):
+		return
+	var r: Rect2 = world.shops["cay"]["rect"]
+	var door: Vector3 = world.shops["cay"]["door_out"]
+	var area: = Rect2(r.position.x + 1.0, door.z - 0.5, r.size.x - 2.0, 1.2)
+	latte = GofrikLatte.new()
+	add_child(latte)
+	latte.global_position = door + Vector3(-3.0, 0, 0)
+	latte.setup(self, area)
+	ruzgar = RuzgarDog.new()
+	add_child(ruzgar)
+	ruzgar.global_position = door + Vector3(2.5, 0, 0)
+	ruzgar.setup(self, door, Rect2(r.position.x - 2.0, door.z - 0.9, r.size.x + 4.0, 1.8))
+	latte.dog = ruzgar
 
 func _spawn_cats() -> void :
 	var spots: = [Vector3(30, 0, -20), Vector3(35, 0, 25), Vector3(14, 0, 8.4), Vector3(-36, 0, 12), Vector3(-55, 0, -30), Vector3(50, 0, -35)]
@@ -1313,11 +1409,128 @@ func _race_signup() -> void :
 			_race_checkpoint = 0
 			_race_time = 0.0
 			_race_drift = 0.0
-			hud.show_notify("Arabaya bin ve başlangıç çizgisinden geç.")], 
+			missions.refresh_hint.call_deferred()
+			# v0.47.0: pistte araba yoksa yarış yapılamıyordu — start çizgisinin gerisine bir pist arabası konur
+			var have: bool = player.vehicle != null
+			for c in cars:
+				if is_instance_valid(c) and c.global_position.distance_to(world.points["drift_alan"]) < 35.0 and c.kind in ["player_owned", "mission", "race"]:
+					have = true
+			if not have:
+				if _race_car != null and is_instance_valid(_race_car):
+					remove_car(_race_car)
+				_race_car = spawn_car(Vector3(320.0, 0.4, 24.0), 0.0, "mission", Color(0.95, 0.75, 0.05), "Pist arabası", "rapida")
+				hud.show_notify(tr("Start çizgisinin gerisindeki sarı pist arabasına bin, sarı oku takip et."))
+			else:
+				hud.show_notify(tr("Arabaya bin ve sarı oku takip et: başlangıç çizgisinden geç."))], 
 		["Vazgeç", Callable()]])
 
+## v0.27.9: yarış yön oku — oyuncunun üstünde sıradaki kapıyı gösteren 3B ok + kapıda ışık sütunu + haritada hedef
+var _race_arrow: Node3D
+var _race_beacon: MeshInstance3D
+var _race_car: Car = null
+var _race_away: = 0.0
+var _race_ia: Interactable = null
+var _race_result_t: = 0.0
+var _race_result: = ""
+func _race_guide() -> void:
+	if not _race_armed:
+		if _race_arrow and _race_arrow.visible:
+			_race_arrow.visible = false
+			_race_beacon.visible = false
+			hud.minimap.target = missions.target
+		return
+	if _race_arrow == null:
+		_race_arrow = Node3D.new()
+		var mat: = StandardMaterial3D.new()
+		mat.albedo_color = Color(1.0, 0.82, 0.1)
+		mat.emission_enabled = true
+		mat.emission = Color(1.0, 0.7, 0.05)
+		mat.emission_energy_multiplier = 1.6
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.no_depth_test = true
+		mat.render_priority = 10
+		var shaft: = MeshInstance3D.new()
+		var bm: = BoxMesh.new()
+		bm.size = Vector3(0.45, 0.14, 1.6)
+		shaft.mesh = bm
+		shaft.material_override = mat
+		shaft.position = Vector3(0, 0, 0.55)
+		_race_arrow.add_child(shaft)
+		var head: = MeshInstance3D.new()
+		var pm: = PrismMesh.new()
+		pm.size = Vector3(1.3, 1.1, 0.14)
+		head.mesh = pm
+		head.material_override = mat
+		head.rotation = Vector3(- PI * 0.5, 0, 0)
+		head.position = Vector3(0, 0, -0.75)
+		_race_arrow.add_child(head)
+		_race_arrow.top_level = true
+		add_child(_race_arrow)
+		_race_beacon = MeshInstance3D.new()
+		var cm: = CylinderMesh.new()
+		cm.top_radius = 3.2
+		cm.bottom_radius = 3.2
+		cm.height = 40.0
+		cm.cap_top = false
+		cm.cap_bottom = false
+		_race_beacon.mesh = cm
+		var bmat: = StandardMaterial3D.new()
+		bmat.albedo_color = Color(1.0, 0.8, 0.1, 0.22)
+		bmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		bmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		bmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_race_beacon.material_override = bmat
+		_race_beacon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_race_beacon)
+	var gate: Vector3 = RACE_GATES[mini(_race_checkpoint, RACE_GATES.size() - 1)]
+	var body: Node3D = player.vehicle if player.vehicle != null else player
+	var from: = body.global_position + Vector3(0, 3.2 if player.vehicle != null else 2.6, 0)
+	var dir: = Vector3(gate.x - from.x, 0, gate.z - from.z)
+	_race_arrow.visible = dir.length() > 2.0
+	_race_beacon.visible = true
+	_race_beacon.global_position = gate + Vector3(0, 20, 0)
+	if dir.length() > 0.1:
+		_race_arrow.global_position = from + Vector3(0, sin(Time.get_ticks_msec() * 0.004) * 0.12, 0)
+		_race_arrow.look_at(_race_arrow.global_position + dir.normalized(), Vector3.UP)
+	hud.minimap.target = gate
+
 func _race_update(delta: float) -> void :
-	if not _race_armed or player.vehicle == null:
+	_race_guide()
+	# v0.55.0: yarış sırasında ve Selim kavgasında (aşama 28) start masası E tuşunu kapmasın
+	if _race_ia != null and is_instance_valid(_race_ia):
+		var can: bool = not _race_armed and missions.stage() != 28
+		if _race_ia.enabled != can:
+			_race_ia.enabled = can
+	if not _race_armed:
+		if _race_result_t > 0.0:
+			_race_result_t -= delta
+			hud.set_race_info(_race_result if _race_result_t > 0.0 else "")
+		else:
+			hud.set_race_info("")
+		return
+	# v0.47.0: canlı tur bilgisi; pistten çok uzaklaşınca ya da uzun süre araçsız kalınca yarış iptal olur
+	var best: float = float(Game.flags.get("pist_rekor", 0.0))
+	var info: = tr("DOĞU PİSTİ · Kapı %d/4") % mini(_race_checkpoint, 4) if _race_checkpoint > 0 else tr("DOĞU PİSTİ · Start çizgisinden geç")
+	if _race_checkpoint > 0:
+		info += tr("  ·  %.1f sn  ·  Drift %d") % [_race_time, int(_race_drift)]
+	if best > 0.0:
+		info += tr("  ·  Rekorun %.1f sn") % best
+	if missions.stage() == 27 and Game.flags.get("a27_talked", false) and not Game.flags.get("a27_won", false):
+		info += tr("  ·  Selim: 80 sn")
+	hud.set_race_info(info)
+	var ppos: Vector3 = player.vehicle.global_position if player.vehicle != null else player.global_position
+	if ppos.distance_to(Vector3(350, 0, -50)) > 260.0 or (player.vehicle == null and _race_checkpoint > 0):
+		_race_away += delta
+		if _race_away > (2.0 if player.vehicle == null and _race_checkpoint > 0 else 6.0):
+			_race_armed = false
+			_race_away = 0.0
+			hud.set_race_info("")
+			hud.show_notify(tr("Yarış iptal oldu."))
+			missions.refresh_hint()
+			return
+	else:
+		_race_away = 0.0
+	if player.vehicle == null:
 		return
 	var car: Car = player.vehicle
 	if _race_checkpoint > 0:
@@ -1328,13 +1541,25 @@ func _race_update(delta: float) -> void :
 	if car.global_position.distance_to(gate) > 11.0 or absf(car.speed) < 4.0:
 		return
 	_race_checkpoint += 1
+	if _race_checkpoint < RACE_GATES.size():
+		missions.refresh_hint()
 	if _race_checkpoint == 1:
 		hud.show_notify("Tur başladı! Düzlükten güney firketesine bas.")
 	elif _race_checkpoint >= RACE_GATES.size():
 		_race_armed = false
 		var reward: = 150 + mini(300, int(_race_drift * 0.4))
 		Game.add_money(reward, "Doğu pisti ödülü")
-		hud.show_dialog("Doğu Pisti", "Tur tamamlandı: %.1f saniye\nDrift puanı: %d\nÖdül: %d ₺" % [_race_time, int(_race_drift), reward], [])
+		var prev: float = float(Game.flags.get("pist_rekor", 0.0))
+		var rec: = prev <= 0.0 or _race_time < prev
+		if rec:
+			Game.flags["pist_rekor"] = _race_time
+		# v0.55.0: sonuç artık oyunu durduran pencere değil (araç hızla giderken oyun donup kontrol kayboluyordu);
+		# üstteki yarış satırında 8 sn gösterilir ve bildirim düşer
+		_race_result = tr("Tur tamamlandı: %.1f saniye\nDrift puanı: %d\nÖdül: %d ₺") % [_race_time, int(_race_drift), reward] + ("\n" + tr("Yeni pist rekorun!") if rec else "")
+		_race_result = _race_result.replace("\n", "  ·  ")
+		_race_result_t = 8.0
+		hud.set_race_info(_race_result)
+		Sfx.ui_click()
 		missions.ax().on_race_done(_race_time)
 	else:
 		hud.show_notify("Kapı %d/4 geçti. Sıradaki viraja git." % _race_checkpoint)
@@ -1382,18 +1607,23 @@ func _cemil_hub() -> void :
 		["Kapat", Callable()]])
 
 func _shop_bakkal() -> void :
+	if _esnaf_refuses("hasan", "Bakkal Hasan"):
+		return
 	var ch: Array = []
-	for id in ["simit", "ayran", "bandaj", "cicek", "cikolata"]:
-		var it: Dictionary = Game.ITEMS[id]
-		ch.append(["%s — %d ₺  (%s)" % [it["ad"], it["fiyat"], it["aciklama"]], func(): Game.buy_item(id)])
+	var pm: float = neighborhood.price_mult("hasan")
+	# v0.59.0: resimli raf — ürüne tıklayınca fotoğraflı ürün sayfası
+	for id in ["ekmek", "simit", "ayran", "su", "kola", "cips", "cikolata", "bandaj", "cicek"]:
+		ch.append(ProductArt.item_line(hud, "Bakkal Hasan", id, func(): _shop_bakkal(), pm))
 	_add_harac(ch, "hasan")
 	ch.append(["Kapat", Callable()])
 	var text: = "Hoş geldin evladım. Ne lazım?"
 	if Game.zones.get("Çarşı", "") == "biz":
 		text = "Hoş geldin... Haracı Cemil'in çocuklarına verdik, merak etme. Ne lazım?"
-	hud.show_dialog("Bakkal Hasan", text, ch)
+	hud.show_dialog("Bakkal Hasan", tr(text) + _esnaf_note("hasan"), ch)
 
 func _shop_berber() -> void :
+	if _esnaf_refuses("riza", "Berber Rıza"):
+		return
 	var ch: Array = []
 	ch.append(["Saç modeli değiştir", func(): _berber_hair()])
 	ch.append(["Tıraş / sakal", func(): _berber_shave()])
@@ -1404,7 +1634,7 @@ func _shop_berber() -> void :
 			hud.show_notify("Rıza kafana bir masaj yaptı, limon kolonyası serpti. Dinçleştin.")])
 	_add_harac(ch, "riza")
 	ch.append(["Kapat", Callable()])
-	hud.show_dialog("Berber", "Otur bakalım delikanlı. Saç mı, sakal mı?", ch)
+	hud.show_dialog("Berber", tr("Otur bakalım delikanlı. Saç mı, sakal mı?") + _esnaf_note("riza"), ch)
 
 const SAC_MODELLERI: = [["fade", "Fade (yanlar sıfır, üstü kıvırcık)", 60], ["buzz", "Asker tıraşı (üç numara)", 40], ["short", "Klasik kısa", 50],
 	["undercut", "Undercut (yana taranmış)", 80], ["pompadour", "Pompadour (önü kabarık)", 90], ["slick", "Geriye taranmış (jöleli)", 70],
@@ -1425,6 +1655,8 @@ func _berber_hair() -> void :
 		var price: int = m[2]
 		ch.append(["%s — %d ₺%s" % [m[1], price, "  (şu an)" if id == cur else ""], func():
 			if id == cur:
+				hud.show_notify("Bu model zaten sende.")   # v0.58.0: menü kapanıp kalmasın
+				_berber_hair.call_deferred()
 				return
 			if Game.spend(price, "Berber: saç"):
 				Game.flags["sac_modeli"] = id
@@ -1448,6 +1680,8 @@ func _berber_shave() -> void :
 		var txt: String = o[3]
 		ch.append(["%s — %d ₺%s" % [o[1], price, "  (şu an)" if id == cur else ""], func():
 			if id == cur:
+				hud.show_notify("Sakalın zaten böyle.")
+				_berber_shave.call_deferred()
 				return
 			if Game.spend(price, "Berber: tıraş"):
 				Game.flags["sakal"] = id
@@ -1492,6 +1726,7 @@ func _shop_cay() -> void :
 			Game.flags["ocak_hasilat_gun"] = Game.day
 			Game.add_money(amt, "Hırt Çay Ocağı hasılatı")
 			hud.show_notify("Necati kasayı uzattı: %d ₺. \"Hasan Abi'nin ocağı hiç boş kalmaz.\"" % amt)])
+	neighborhood.add_choices(ch, "necati")
 	ch.append(["Kapat", Callable()])
 	hud.show_dialog("Çaycı Necati", ["Hasan Abi'nin ocağında yirmi yıl çay demledim, şimdi senin için demliyorum.", 
 		"Çakallar dün akşam parkta toplanmışlar, haberin olsun.", "Necmi'nin adamları Yokuşbaşı'ndaki kıraathanede takılıyor.", 
@@ -1499,23 +1734,31 @@ func _shop_cay() -> void :
 		"Cemil Abi dedenin masasına kimseyi oturtmuyor, bilesin."].pick_random(), ch)
 
 func _shop_firin() -> void :
+	if _esnaf_refuses("bayram", "Fırıncı Bayram"):
+		return
 	var ch: Array = []
-	ch.append(["Taze simit — 10 ₺ (can +10)", func():
-		if Game.spend(10):
+	var p10: int = neighborhood.price("bayram", 10)
+	var p25: int = neighborhood.price("bayram", 25)
+	ch.append(ProductArt.line(hud, "Fırıncı Bayram", "simit", "Taze simit (burada ye)", p10, "Fırından yeni çıkmış, susamlı. +10 can", func():
+		if Game.spend(p10):
 			Game.health = minf(100.0, Game.health + 10.0)
-			hud.show_notify("Fırından yeni çıkmış, susamlı.")])
-	ch.append(["Poğaça + ayran — 25 ₺ (can +25, dayanıklılık)", func():
-		if Game.spend(25):
+			hud.show_notify("Fırından yeni çıkmış, susamlı."), func(): _shop_firin()))
+	ch.append(ProductArt.line(hud, "Fırıncı Bayram", "pogaca", "Poğaça + ayran (burada ye)", p25, "Peynirli poğaça, yanında ayran. +25 can, +50 dayanıklılık", func():
+		if Game.spend(p25):
 			Game.health = minf(100.0, Game.health + 25.0)
 			Game.regen_stamina(50)
-			hud.show_notify("Karnın doydu.")])
+			hud.show_notify("Karnın doydu."), func(): _shop_firin()))
+	# v0.59.0: paket ürünler
+	var fm: float = float(p10) / 10.0
+	for id in ["ekmek", "simit", "pogaca", "kurabiye"]:
+		ch.append(ProductArt.item_line(hud, "Fırıncı Bayram", id, func(): _shop_firin(), fm))
 	_add_harac(ch, "bayram")
 	ch.append(["Kapat", Callable()])
 	var text: String = ["Sabah beşte kalkarım, ilk ekmek altıda çıkar.", "Rahmetli deden her sabah buradan iki simit alırdı, biri kedilere.", 
 		"Çakallar ekmek parası bile vermeden alıp gidiyordu..."].pick_random()
 	if Game.zones.get("Çarşı", "") == "biz":
 		text = "Haracı Cemil'in çocuklarına verdik. Ama kimse ekmeğimi bedava almıyor artık, sağ ol."
-	hud.show_dialog("Fırıncı Bayram", text, ch)
+	hud.show_dialog("Fırıncı Bayram", tr(text) + _esnaf_note("bayram"), ch)
 
 
 var extra_people: Dictionary = {}
@@ -1529,9 +1772,11 @@ func _spawn_extra_people() -> void :
 		"yberber": ["Berber Şükrü", P["yberber"] + Vector3(0.4, 0, 0.2), - PI * 0.5, 
 			{"gender": "m", "age": "orta", "style": "shirt", "top": Color(0.92, 0.92, 0.9), "bottom": Color(0.1, 0.1, 0.12), "hair": "short", 
 			"hair_col": Color(0.08, 0.06, 0.05), "stubble": false, "beard": false, "build": 0.95, "nose": 1.3}], 
+		# v0.30.0: eski MİT'çi — eskimiş bej trençkot, koyu gözlük, yüzünde patlama izi, baston
 		"bedri": ["Kör Bedri", P["bedri"], PI, 
-			{"gender": "m", "age": "yasli", "style": "coat", "top": Color(0.22, 0.24, 0.2), "bottom": Color(0.18, 0.17, 0.16), "hair": "bald", 
-			"beard": true, "hair_col": Color(0.55, 0.55, 0.52), "build": 1.05, "nose": 1.4, "accent": Color(0.1, 0.1, 0.1)}], 
+			{"gender": "m", "age": "yasli", "style": "coat", "top": Color(0.5, 0.44, 0.32), "bottom": Color(0.18, 0.17, 0.16), "hair": "bald", 
+			"beard": true, "hair_col": Color(0.55, 0.55, 0.52), "build": 1.05, "nose": 1.4, "accent": Color(0.1, 0.1, 0.1),
+			"glasses": "sun", "scar": true, "cane": true, "shoes": "dress"}], 
 		"kumarcı_1": ["İskambilci Veli", P["kahve_arka_oda"] + Vector3(-2.4, 0, -1.4), PI, 
 			{"gender": "m", "age": "orta", "style": "coat", "top": Color(0.19, 0.22, 0.26), "hair": "short", "stubble": true, "build": 1.05}], 
 		"kumarcı_2": ["Bahisçi Tuncay", P["kahve_arka_oda"] + Vector3(2.4, 0, -1.4), PI, 
@@ -1579,6 +1824,11 @@ func _spawn_extra_people() -> void :
 		"konser_sef": ["Organizasyon Şefi Selin", P["konser_sef"], PI * 0.5, 
 			{"gender": "f", "age": "orta", "style": "coat", "top": Color(0.28, 0.15, 0.24), "bottom": Color(0.1, 0.1, 0.12), "hair": "long", "build": 0.96}], 
 	}
+	# v0.58.1: Modifiyeci Tuncay atölyede, liftin yanında durur; yanına gidip E'ye basınca modifiye menüsü açılır
+	if P.has("modifiye_usta"):
+		defs["tuncay_usta"] = ["Modifiyeci Tuncay", P["modifiye_usta"], - PI * 0.5, 
+			{"gender": "m", "age": "orta", "style": "shirt", "top": Color(0.12, 0.22, 0.42), "bottom": Color(0.12, 0.2, 0.36), "hair": "fade", 
+			"hair_col": Color(0.08, 0.06, 0.05), "beard": true, "build": 1.08, "apron": false, "shoes": "sneaker", "shoe_col": Color(0.1, 0.1, 0.1)}]
 	# v0.24: Bulvar Çayhanesi'nin babaları (kumar masalarında oturur)
 	var WD = load("res://scripts/world/west_district.gd")
 	for bi in WD.BABALAR.size():
@@ -1600,7 +1850,10 @@ func _spawn_extra_people() -> void :
 		ip.player = player
 		ip.set_meta("owner", self)
 		add_child(ip)
-		ip.interact = Interactable.create(ip, Vector3(0, 1.0, 0), 2.2, "Konuş: " + str(d[0]), "indoor", ip)
+		if id == "tuncay_usta":
+			ip.interact = Interactable.create(ip, Vector3(0, 1.0, 0), 2.4, "Modifiyeci Tuncay ile konuş", "modifiye")
+		else:
+			ip.interact = Interactable.create(ip, Vector3(0, 1.0, 0), 2.2, "Konuş: " + str(d[0]), "indoor", ip)
 		ip.update_schedule(0.0, true)
 		ip.said.connect( func(who, t):
 			if _started and who.global_position.distance_to(player.global_position) < 10.0:
@@ -1609,7 +1862,9 @@ func _spawn_extra_people() -> void :
 	extra_people["ybakkal"].mumbles = ["Kaçak çay geldi, kaçak!", "Necmi abi borcunu yine ödemedi...", "Ekmek bitti, ekmek!"]
 	if extra_people.has("yberber"):
 		extra_people["yberber"].mumbles = ["Sıradaki!", "Ense tıraşı yapalım mı?", "Kolonya, kolonya..."]
-	extra_people["bedri"].mumbles = ["Hıh...", "Hurda alırım, hurda...", "Gözüm görmez ama kulağım iyi duyar."]
+	if extra_people.has("tuncay_usta"):
+		extra_people["tuncay_usta"].mumbles = ["Getir arabayı, liftin önüne çek.", "Jant mı, kaplama mı? Her şey var.", "Turbo takalım, uçsun!"]
+	extra_people["bedri"].mumbles = ["Hıh...", "Hurda alırım, hurda...", "Gözüm görmez ama kulağım iyi duyar.", "Telsiz yalan söylemez...", "Ankara o kış çok soğuktu...", "Ayak sesi... tanıdık."]
 	for id in ["kumarcı_1", "kumarcı_2"]:
 		extra_people[id].mumbles = ["Kartları karıştır...", "Dışarıya tek kelime yok.", "Bir el daha?", "Fişleri say."]
 	for id in ["konser_guvenlik_1", "konser_guvenlik_2", "konser_guvenlik_3", "konser_guvenlik_4", "konser_guvenlik_5", "konser_guvenlik_6", "konser_guvenlik_7", "konser_guvenlik_8", "konser_guvenlik_9", "konser_guvenlik_10"]:
@@ -1716,6 +1971,18 @@ func district_shop(kind: String) -> void :
 func _add_harac(ch: Array, id: String) -> void :
 	if side.harac_pending(id):
 		ch.insert(0, ["Cemil'in payını al (haraç)", func(): side.collect_harac(id)])
+	if neighborhood != null:
+		neighborhood.add_choices(ch, id)
+
+## v0.45.0: bize bakışı "düşmanca" ve öfkeli esnaf hizmet vermez
+func _esnaf_refuses(id: String, title: String) -> bool:
+	if neighborhood == null or not neighborhood.refuses(id):
+		return false
+	hud.show_dialog(title, ["Sana satacak malım yok. Git başka yerden al.", "Dükkânıma adım atma, yaptıklarını unutmadım.", "Kapı orada. Sana hizmet yok."].pick_random(), [])
+	return true
+
+func _esnaf_note(id: String) -> String:
+	return ("\n\n" + neighborhood.attitude_note(id)) if neighborhood != null else ""
 
 func _muhbir() -> void :
 	hud.show_dialog("Muhbir Selim", "Bilgi bedava değil ama... 60 lira ver, Çakalların nerede durduğunu söyleyeyim. Bir gün boyunca haritanda görürsün.", [
@@ -1739,9 +2006,9 @@ func whistle() -> void :
 	player.model.set_pose("whistle", 0.8)
 	Sfx.play("whistle", -2.0)
 	var crew: = crew_members()
-	var slots: = 4 - crew.size()
+	var slots: = 3 - crew.size()   # v0.28.0: ekip en fazla 3 kişi
 	if slots <= 0:
-		hud.show_notify("Ekibin dolu (4 kişi).")
+		hud.show_notify("Ekibin dolu (3 kişi).")
 		return
 	var cands: Array = []
 	var park: Rect2 = world.park_rect.grow(5.0)
@@ -1788,12 +2055,12 @@ func whistle() -> void :
 	if joined == 0 and refused == 0:
 		hud.show_notify("Yakında ıslığını duyan genç yok.")
 	elif joined > 0:
-		hud.show_notify("%d kişi ekibe katıldı. Ekip: %d/4" % [joined, crew_size()])
+		hud.show_notify("%d kişi ekibe katıldı. Ekip: %d/3" % [joined, crew_size()])
 	_update_crew_ids()
 
 
 func on_crew_joined(n: NPC) -> void :
-	hud.show_notify("%s ekibe katıldı. Ekip: %d/4" % [n.npc_name, crew_size()])
+	hud.show_notify("%s ekibe katıldı. Ekip: %d/3" % [n.npc_name, crew_size()])
 	_update_crew_ids()
 
 func dismiss_crew() -> void :
@@ -1810,14 +2077,71 @@ func _update_crew_ids() -> void :
 	Game.crew_ids = crew_members().map( func(n): return n.npc_id)
 	missions.on_crew_changed(Game.crew_ids.size())
 
+## v0.28.0: sağ kol — bir ekip üyesi; emanet silah taşıyabilir (sınırsız mermi), canı daha yüksek
+func set_sag_kol(n: NPC) -> void:
+	for m in crew_members():
+		if m.sag_kol and m != n:
+			take_sag_kol_gun(m)
+			m.sag_kol = false
+	n.sag_kol = true
+	n.health = maxf(n.health, 100.0)
+	Game.flags["sag_kol"] = n.npc_id
+	hud.show_notify("%s artık sağ kolun. Ona silahını emanet edebilirsin." % n.npc_name)
+
+func give_sag_kol_gun(n: NPC, gid: String) -> void:
+	if not Game.has_item(gid):
+		return
+	Game.remove_item(gid)   # kuşanılıysa remove_item kuşanmayı da bırakır
+	n.crew_gun = gid
+	n.crew_ammo = -1
+	n.model.set_weapon(gid)
+	Game.flags["sag_kol_gun"] = gid
+	hud.show_notify("%s emanet edildi: %s (sağ kol)" % [Game.ITEMS[gid]["ad"], n.npc_name])
+
+func take_sag_kol_gun(n: NPC) -> void:
+	var g: = str(Game.flags.get("sag_kol_gun", ""))
+	if g == "":
+		return
+	Game.add_item(g, 1, true)
+	Game.flags.erase("sag_kol_gun")
+	n.crew_gun = ""
+	n.model.set_weapon(n.weapon)
+
 func _restore_crew() -> void :
 	var i: = 0
 	for id in Game.crew_ids:
 		var n: = npc_by_id(id)
 		if n != null and n.is_alive():
 			n.join_crew(i)
+			if str(Game.flags.get("sag_kol", "")) == id:
+				n.sag_kol = true
+				var sg: = str(Game.flags.get("sag_kol_gun", ""))
+				if sg != "":
+					n.crew_gun = sg
+					n.crew_ammo = -1
+					n.model.set_weapon(sg)
 			n.global_position = player.global_position + Vector3(randf_range(-2, 2), 0.1, randf_range(-2, 2))
 			i += 1
+
+## v0.35.0: oyuncu özel bir iç mekândaysa (kendi evi, satın aldığı evler, Hırtiye'nin evi, emniyet)
+## ekip içeri girmez; dışarıda bekleyeceği kapı noktasını döndürür. Değilse Vector3.INF.
+func private_door() -> Vector3:
+	if player == null or world == null:
+		return Vector3.INF
+	var p: Vector3 = player.global_position
+	if p.distance_to(InteriorBuilder.HOME_O) < 16.0 and world.points.has("home_spawn"):
+		return world.points["home_spawn"]
+	if world.points.has("hirtiye_in_spawn") and p.distance_to(world.points["hirtiye_in_spawn"]) < 14.0:
+		return world.points["hirtiye_door"]
+	if station != null and station.inside():
+		return world.points["pd_door_out"] + Vector3(0, 0, -1.8)
+	if realestate != null:
+		for i in realestate.doors.size():
+			var key: = "house_%d_in" % i
+			if world.points.has(key) and p.distance_to(world.points[key]) < 14.0:
+				var d: Dictionary = realestate.doors[i]
+				return (d["out"] as Vector3) + (d["dir"] as Vector3) * 1.6
+	return Vector3.INF
 
 func find_enemy_for(crew: NPC) -> Node3D:
 	return territory.find_enemy_for(crew)
@@ -1834,6 +2158,10 @@ func on_npc_died(n: NPC, killer: Node3D) -> void :
 	if n.is_crew:
 		hud.show_notify("%s öldü." % n.npc_name)
 		n.is_crew = false
+		if n.sag_kol:
+			Game.flags.erase("sag_kol")
+			Game.flags.erase("sag_kol_gun")
+			n.sag_kol = false
 		_update_crew_ids()
 	if not by_us:
 		return
@@ -1881,6 +2209,19 @@ func _spawn_cars() -> void :
 		var mid2: String = ["taksi", "anka", "tofik", "taksi", "anka"][i]
 		var c: = spawn_car(p, [PI * 0.5, - PI * 0.5, 0.0, PI * 0.5, PI][i], "civil", _model_color(mid2, r), "", mid2)
 		c.mode = Car.Mode.TRAFFIC
+	# v0.27.9: çalınabilecek park hâlinde üç araba — doğduğun evin yanında, Hırt Ocağı'nın yanında, hastanenin önünde
+	var hp: Vector3 = world.points["home_parking"]
+	var hosp: Array = world.points.get("hosp_parking", [Vector3(0, 0.3, 5.6), PI * 0.5])
+	# v0.47.0: evin yanındaki Anka ile Ocak'ın yanındaki Kartal aynı yere (2 m arayla) düşüp üst üste biniyordu —
+	# ikisi de aynı kaldırımdaydı; tek araba kaldı ve oyuncunun kendi arabasıyla arasına boşluk bırakıldı
+	# v0.48.0: hastanenin acil girişinde tepe lambası yanan ambulans
+	if world.points.has("hosp_amb"):
+		var ha: Array = world.points["hosp_amb"]
+		var amb: Car = spawn_car(ha[0], float(ha[1]), "ambulance", Color(0.97, 0.97, 0.96), "Ambulans", "ambulans")
+		amb.beacon = true
+	for spot in [[hp + Vector3(7.0, 0, 0), - PI * 0.5, "kartal"], [(hosp[0] as Vector3) + Vector3(-6.0, 0, 0), float(hosp[1]), "pirpir"]]:
+		var pc: = spawn_car(spot[0], spot[1], "civil", _model_color(str(spot[2]), r), "", str(spot[2]))
+		pc.set_meta("calinabilir", true)
 
 func _model_color(mid: String, r: RandomNumberGenerator) -> Color:
 	if mid == "taksi":
@@ -1888,11 +2229,40 @@ func _model_color(mid: String, r: RandomNumberGenerator) -> Color:
 	var cols: Array = CarModels.def(mid)["colors"]
 	return cols[r.randi() % cols.size()]
 
+## v0.58.0: arabalar evin yanındaki Sanayi Köşesi otoparkında (1. yer: kullandığın araba, 2. yer: önceki araban)
+func park_spot(i: int) -> Array:
+	var bays: Array = world.points.get("sanayi_park", [])
+	if i < bays.size():
+		return [bays[i], float(world.points.get("sanayi_park_yaw", PI * 0.5))]
+	return [world.points["home_parking"], PI * 0.5]
+
+var _car2: Car = null
 func _spawn_own_car() -> void :
 	if _own_car != null and is_instance_valid(_own_car):
+		_spawn_car2()
 		return
-	_own_car = spawn_car(world.points["home_parking"], PI * 0.5, "player_owned", Game.car_color, "", Game.car_model)
+	var ps: Array = park_spot(0)
+	_own_car = spawn_car(ps[0], ps[1], "player_owned", Game.car_color, "", Game.car_model)
 	SanayiSystem.apply_upgrades(_own_car)
+	_spawn_car2()
+
+func _spawn_car2() -> void:
+	var c2: Dictionary = Game.flags.get("car2", {})
+	if c2.is_empty() or (_car2 != null and is_instance_valid(_car2)):
+		return
+	var ps: Array = park_spot(1)
+	_car2 = spawn_car(ps[0], ps[1], "owned_extra", Color.html(str(c2.get("renk", "#202020"))), "", str(c2.get("model", "tofik")))
+
+## Yeni araba alınınca eski araba 2. park yerine çekilir (ikisi de senin)
+func keep_old_car() -> void:
+	if not Game.owns_car:
+		return
+	var old: = {"model": Game.car_model, "renk": Game.car_color.to_html(false)}
+	if _car2 != null and is_instance_valid(_car2):
+		remove_car(_car2)
+		_car2 = null
+	Game.flags["car2"] = old
+	_spawn_car2()
 
 
 func respawn_own_car() -> void :
@@ -1916,14 +2286,16 @@ func _place_interactables() -> void :
 	Interactable.create(self, P["home_wardrobe"] + Vector3(0, 1, 0), 1.5, "Gardırop", "home_wardrobe")
 	Interactable.create(self, P["home_pc"] + Vector3(0, 1, 0.3), 1.3, "Bilgisayara otur", "home_pc")
 	if P.has("ofis_pc"):
-		Interactable.create(self, P["ofis_pc"] + Vector3(0.45, 1, 0), 1.2, "Ofis · bilgisayarı aç", "ofis_pc")
+		# v0.28.1: yalnızca masanın arkasına (koltuğun yanına) gelince oturulur
+		var opc: = Interactable.create(self, P["ofis_pc"] + Vector3(0.05, 1, 0), 0.75, "Ofis · bilgisayarın başına otur", "ofis_pc")
+		opc.max_dist = 1.0
 	Interactable.create(self, P["depo"] + Vector3(0, 1, 0), 1.6, "Depo kapısı — defteri ara", "depo")
 	if P.has("kahve_arka_oda"):
 		Interactable.create(self, P["kahve_arka_oda"] + Vector3(0, 1, 0), 2.5, "Arka odadaki masaya otur", "kumar_odasi")
 	if P.has("kahve_gizli_kapi"):
 		Interactable.create(self, P["kahve_gizli_kapi"] + Vector3(0, 1, 0), 1.6, "Gizli ahşap kapı", "kahve_gizli_kapi")
 	if P.has("drift_alan"):
-		Interactable.create(self, P["drift_alan"] + Vector3(0, 1, 0), 2.5, "Yarış ve drift turuna katıl", "race_signup")
+		_race_ia = Interactable.create(self, P["drift_alan"] + Vector3(0, 1, 0), 2.5, "Yarış ve drift turuna katıl", "race_signup")
 	if P.has("konser_giris"):
 		Interactable.create(self, P["konser_giris"] + Vector3(0, 1, 0), 2.5, "Konser programını öğren", "concert_schedule")
 		Interactable.create(self, P["konser_kontrol"] + Vector3(0, 1, 0), 2.5, "Bilet ve güvenlik kontrolü", "concert_entry")
@@ -1968,6 +2340,16 @@ func _on_interact() -> void :
 	if ia == null:
 		return
 	match ia.action_id:
+		"nb_ayir":
+			neighborhood.separate()
+		"okul_ogrenci":
+			school.talk_student(int(ia.data))
+		"okul_ogretmen":
+			school.talk_teacher(int(ia.data))
+		"cami_imam":
+			cami.talk()
+		"cami_namaz":
+			cami.join()
 		"auction_join":
 			auction.join()
 		"npc":
@@ -1976,6 +2358,11 @@ func _on_interact() -> void :
 				hud.show_dialog(n.npc_name, DialogueDB.line("polis_sorgu", n), [])
 			else:
 				social.open_menu(n)
+		"latte":
+			ia.data.talk()
+		"ruzgar":
+			ia.data.pet()
+			hud.show_notify(["Rüzgar kuyruğunu salladı, üstüne atladı... Elin çamur oldu. Iyy!", "Rüzgar elini yaladı. Ağzı çiş kokuyor!", "Rüzgar seni sevdi, peşine takıldı."].pick_random())
 		"cat":
 			ia.data.pet()
 			Game.regen_stamina(5.0)
@@ -2013,6 +2400,10 @@ func _on_interact() -> void :
 			rivals.kumar()
 		"gym":
 			gym.use(str(ia.data))
+		"isletme_kapi":
+			business.front_interact(str(ia.data))
+		"isletme_tezgah":
+			business.counter_menu(str(ia.data))
 		"street_shop":
 			street_shops.enter(ia.data)
 		"street_shop_door":
@@ -2022,6 +2413,8 @@ func _on_interact() -> void :
 		"galeri":
 			car_dealer.talk()
 		"modifiye":
+			if extra_people.has("tuncay_usta"):
+				extra_people["tuncay_usta"].face_player(4.0)
 			car_mods.talk()
 		"estate_guard":
 			estate_guards.talk(ia.data)
@@ -2059,10 +2452,12 @@ func _on_interact() -> void :
 			station.enter()
 		"pd_exit":
 			station.exit_station()
-		"pd_kamera", "pd_gozlem", "pd_cephanelik", "pd_delil", "pd_k9":
+		"pd_kamera", "pd_gozlem", "pd_cephanelik", "pd_delil", "pd_k9", "pd_sira", "pd_pano":
 			station.ops(ia.action_id)
 		"pd_desk":
 			station.desk()
+		"pd_hq":
+			station.hq.action(str(ia.data))
 		"home_enter":
 			Sfx.play("door", -6.0)
 			player.teleport(world.points["home_interior"], - PI * 0.5)
@@ -2084,18 +2479,43 @@ func _on_interact() -> void :
 func _abs_hour() -> float:
 	return float(Game.day) * 24.0 + Game.day_time
 
+# v0.27.6: Uyku artık geceleri — 21:00 ile 06:00 arası yatılır, sabah 07:30'da uyanılır (eski kural: 12 saatte bir).
+const UYKU_BAS: = 21.0
+const UYKU_BIT: = 6.0
+const UYANIS: = 7.5
+
 func sleep_wait_hours() -> float:
-	if not Game.flags.has("son_uyku"):
+	var h: float = Game.day_time
+	if h >= UYKU_BAS or h < UYKU_BIT:
 		return 0.0
-	return maxf(0.0, 12.0 - (_abs_hour() - float(Game.flags["son_uyku"])))
+	return UYKU_BAS - h
 
 func do_sleep() -> void :
-	var t: = Game.day_time + 8.0
-	if t >= 24.0:
+	# v0.56.0: Ezan Vakti Pro alarmı açıksa sabah namazında uyandırır
+	var plan: Array = ezan_alarm.wake_plan(Game.day_time, UYANIS) if ezan_alarm != null else [UYANIS, ""]
+	if Game.day_time >= UYKU_BAS:
 		Game.day += 1
-		t -= 24.0
-	Game.day_time = t
+	Game.day_time = float(plan[0])
 	Game.flags["son_uyku"] = _abs_hour()
+	if str(plan[1]) != "":
+		ezan_alarm.wake_alarm.call_deferred(str(plan[1]))
+
+## v0.56.0: gündüz şekerleme — sıradaki açık ezan alarmına kadar uyu (alarm uyandırır)
+func nap_choice(save_pos: Vector3) -> Array:
+	if ezan_alarm == null:
+		return []
+	var na: Array = ezan_alarm.next_alarm()
+	if na.is_empty() or Game.day_time + float(na[2]) >= UYKU_BAS or float(na[2]) < 0.2:
+		return []
+	return [tr("Şekerleme yap: %s alarmına kadar (%s)") % [tr(CamiSystem.AD[na[0]]), EzanAlarm.hm(float(na[1]))], func():
+		Game.day_time = float(na[1])
+		Game.stamina = 100.0
+		Game.health = minf(100.0, Game.health + 40.0)
+		Game.stamina_changed.emit(100.0)
+		_place_population()
+		Game.save_game(save_pos)
+		Game.autosave(save_pos)
+		ezan_alarm.wake_alarm.call_deferred(str(na[0]))]
 
 func _save_only(pos: Vector3) -> void :
 	Game.save_game(pos)
@@ -2108,10 +2528,15 @@ func _sleep() -> void :
 		return
 	var wait: = sleep_wait_hours()
 	if wait > 0.0:
-		hud.show_dialog("Yatak", "Daha uykun gelmedi. %d saat %02d dakika sonra uyuyabilirsin (12 saatte bir)." % [int(wait), int(fmod(wait, 1.0) * 60.0)], [
-			["Sadece kaydet", func(): _save_only(world.points["home_interior"])], ["Vazgeç", Callable()]])
+		var ch: Array = []
+		var nap: Array = nap_choice(world.points["home_interior"])
+		if not nap.is_empty():
+			ch.append(nap)
+		ch.append_array([["Sadece kaydet", func(): _save_only(world.points["home_interior"])], ["Vazgeç", Callable()]])
+		hud.show_dialog("Yatak", "Daha uykun gelmedi. Geceleri yatabilirsin (21:00–06:00) — %d saat %02d dakika sonra." % [int(wait), int(fmod(wait, 1.0) * 60.0)], ch)
 		return
-	hud.show_dialog("Yatak", "8 saat uyuyup oyunu kaydetmek ister misin? (12 saatte bir uyuyabilirsin.)", [
+	var na0: Array = ezan_alarm.wake_plan(Game.day_time, UYANIS)
+	hud.show_dialog("Yatak", ("Sabaha kadar (07:30) uyuyup oyunu kaydetmek ister misin?" if str(na0[1]) == "" else tr("Uyuyup oyunu kaydetmek ister misin? Ezan Vakti Pro seni %s namazına kaldıracak (%s).") % [tr(CamiSystem.AD[na0[1]]), EzanAlarm.hm(float(na0[0]))]), [
 		["Uyu ve kaydet", func():
 			do_sleep()
 			family.on_wake()
@@ -2132,18 +2557,21 @@ func _wardrobe() -> void :
 	hud.show_dialog("Gardırop", "Ne giymek istersin?", ch)
 
 func _shop_clothes() -> void :
+	if _esnaf_refuses("nur", "Tezgâhtar Nur"):
+		return
 	var ch: Array = []
 	for id in Game.OUTFITS:
 		var o: Dictionary = Game.OUTFITS[id]
-		if o.get("brand", "") == "GNG":
-			continue
+		if o.get("brand", "") != "":
+			continue   # GNG kaldırıldı, DARK yalnız KaranlıkAğ'da
 		var owned: bool = Game.owned_outfits.has(id)
 		var lbl: String = o["ad"] + ("  — sende var, giy" if owned else "  — %d ₺" % o["fiyat"])
 		ch.append([lbl, func():
 			if Game.buy_outfit(id):
 				hud.show_notify(o["ad"] + " giyildi.")])
+	neighborhood.add_choices(ch, "nur")
 	ch.append(["Kapat", Callable()])
-	hud.show_dialog("Tezgâhtar Nur", "Hoş geldiniz! Yeni sezon geldi. Kılık değiştirmek polisin seni tanımasını da zorlaştırır, söylemiş olayım.", ch)
+	hud.show_dialog("Tezgâhtar Nur", tr("Hoş geldiniz! Yeni sezon geldi. Kılık değiştirmek polisin seni tanımasını da zorlaştırır, söylemiş olayım.") + _esnaf_note("nur"), ch)
 
 func _shop_gng(category: String = "", page: int = 0) -> void :
 	var ch: Array = []
@@ -2189,14 +2617,15 @@ func _gng_product(id: String, category: String, page: int) -> void :
 
 func _shop_garage() -> void :
 	var ch: Array = []
-	ch.append(["Galeri: araba satın al (Şahin Motors, açık artırma salonunun arkasında daha geniş seçenek var)", func(): _car_gallery()])
+	ch.append(["Galeri: araba satın al (doğu yolu girişindeki Şahin Motors'ta daha geniş seçenek var)", func(): _car_gallery()])
 	if Game.owns_car:
 		ch.append(["Arabanı boyat (150 ₺)", func(): _car_colors()])
 	ch.append(["Aracını boyat (300 ₺) — aranmayı sıfırlar", func(): _paint()])
 	if side.teslimat_available():
 		ch.insert(0, ["Yan iş: Teslimat (araba götür, 250 ₺)", func(): side.start_teslimat()])
+	neighborhood.add_choices(ch, "kemal")
 	ch.append(["Kapat", Callable()])
-	hud.show_dialog("Usta Kemal", "Ne lazım? Motor, boya, lastik... Galeride de birkaç güzel parça var. Polis görmeden gelirsen boyayı da hallederiz.", ch)
+	hud.show_dialog("Usta Kemal", tr("Ne lazım? Motor, boya, lastik... Galeride de birkaç güzel parça var. Polis görmeden gelirsen boyayı da hallederiz.") + _esnaf_note("kemal"), ch)
 
 
 func _car_gallery(page: int = 0) -> void :
@@ -2276,6 +2705,14 @@ func _on_vehicle() -> void :
 	if best == null:
 		hud.show_notify("Yakında binilecek bir araç yok.")
 		return
+	if best.kind in ["civil", "police"]:
+		# v0.27.9: araç çalmak için maymuncuk lazım (KaranlıkAğ'dan alınır); her araçta bir maymuncuk kırılır
+		if not Game.has_item("maymuncuk"):
+			hud.show_notify("Araç kilitli. Çalmak için maymuncuk lazım — telefondaki KaranlıkAğ'dan alabilirsin." if Game.flags.get("darkweb", false) else "Araç kilitli. Kilidi açacak bir maymuncuğun yok.")
+			return
+		Game.remove_item("maymuncuk")
+		Sfx.play("click", -4.0, 0.6)
+		hud.show_notify("Maymuncukla kilidi açtın. (Kalan maymuncuk: %d)" % int(Game.inventory.get("maymuncuk", 0)))
 	if best.kind == "police":
 		# v0.27.1: polis arabası çalınabilir — aranma +2, araç polis sisteminden çıkar
 		if police != null:
@@ -2339,6 +2776,8 @@ func _process(delta: float) -> void :
 		_update_lod(delta)
 		return
 	_race_update(delta)
+	street_shops.tick(delta)
+	_corpse_cleanup(delta)
 	demo_story.tick(delta)
 	hud.update_gun(player)
 	_update_dynres(delta)
@@ -2356,6 +2795,7 @@ func _process(delta: float) -> void :
 		phone.on_new_day()
 		crew_talk.on_new_day()
 		realestate.on_new_day()
+		business.on_new_day()
 		rivals.on_new_day()
 		car_dealer.on_new_day()
 		if str(Game.flags.get("sakal", "stubble")) == "clean" and Game.day - int(Game.flags.get("sakal_gun", Game.day)) >= 2:
@@ -2382,6 +2822,7 @@ func _process(delta: float) -> void :
 		_hud_t = 0.25
 		hud.set_time(Game.time_string())
 		hud.minimap.police = police.cars + police.officers
+		_camera_access_tick()
 		hud.nav_lbl.text = hud.minimap.guidance
 		_update_waypoint_beam()
 		hud.suspicion = 0.0
@@ -2482,7 +2923,11 @@ func _update_dynres(delta: float) -> void :
 			_dr_calm = 0
 	else:
 		_dr_calm = 0
-	ns = clampf(ns, minf(0.6, base), base)
+	# v0.58.3: namazda yüzler bulanıklaşmasın — çözünürlük tabanı yüksek tutulur
+	var lo: = minf(0.6, base)
+	if cami != null and cami.player_in:
+		lo = minf(0.85, base)
+	ns = clampf(ns, lo, base)
 	if absf(ns - _dr_scale) > 0.001:
 		_dr_scale = ns
 		_dr_cool = 4.0
@@ -2550,6 +2995,11 @@ func _update_lod(delta: float) -> void :
 	if _lod_t > 0.0:
 		return
 	_lod_t = 0.5
+	# v0.29.0: NPC olmayan karakterler (esnaf, çocuklar, seyirciler, iç mekân kişileri) uzaktaysa gölge düşürmez
+	var sh_r: float = near * 0.75
+	for hm in HumanModel.all_models:
+		if is_instance_valid(hm) and not (hm.get_parent() is NPC) and hm != player.model:
+			hm.set_shadows(hm.global_position.distance_to(ref) < sh_r)
 	for c in cars:
 		if is_instance_valid(c):
 			c.set_far(c.global_position.distance_to(ref) > near * 1.5)
@@ -2599,7 +3049,11 @@ func _anchor_story_npcs() -> void :
 	for n in npcs:
 		if not is_instance_valid(n) or not (n is NPC) or n.story_action == "" or n.work == Vector3.INF:
 			continue
-		if n.state in [NPC.S.DIALOG, NPC.S.FIGHT, NPC.S.DOWN, NPC.S.DEAD, NPC.S.HOME, NPC.S.CONFRONT]:
+		if n.is_crew:   # v0.35.0: ekipteki hikâye karakteri iş yerine geri ışınlanmasın
+			continue
+		if n.has_meta("nb_busy"):   # v0.45.0: mahalle olayındaki esnaf
+			continue
+		if n.state in [NPC.S.DIALOG, NPC.S.FIGHT, NPC.S.DOWN, NPC.S.DEAD, NPC.S.HOME, NPC.S.CONFRONT, NPC.S.FOLLOW]:
 			continue
 		if n.current_place() != "work":
 			continue
@@ -2624,6 +3078,9 @@ func _optimize_world(root: Node) -> void:
 			stack.append(c)
 		if nd is OmniLight3D or nd is SpotLight3D:
 			var l: Light3D = nd
+			if not (nd.get_parent() is Car) and not l.has_meta("x13"):
+				l.light_energy *= 1.3   # v0.27.6: çevre ışıkları +%30
+				l.set_meta("x13", true)
 			if not l.distance_fade_enabled:
 				l.distance_fade_enabled = true
 				l.distance_fade_begin = 45.0
@@ -2636,3 +3093,75 @@ func _optimize_world(root: Node) -> void:
 				lb.visibility_range_end = 90.0
 				n_t += 1
 	print("[opt] ışık=%d yazı=%d" % [n_l, n_t])
+
+
+# v0.27.7: öldürülen adamlar sırayla kalkar — her 10 saniyede bir ceset (en eskisi, en az 10 sn yerde kalmış olan)
+# yere gömülür gibi kaybolur. Ekip adamları ve hikâye karakterleri hariç.
+var _corpse_t: = 10.0
+func _corpse_cleanup(delta: float) -> void:
+	_corpse_t -= delta
+	if _corpse_t > 0.0:
+		return
+	_corpse_t = 10.0
+	var oldest: NPC = null
+	var pool: Array = npcs.duplicate()
+	for g in territory.members:
+		if not pool.has(g):
+			pool.append(g)
+	for n in pool:
+		if not is_instance_valid(n) or not (n is NPC):
+			continue
+		var c: NPC = n
+		if c.state != NPC.S.DEAD or c._dead_t < 8.0 or c.is_crew or c.story_action != "" or c.has_meta("sinking"):
+			continue
+		if oldest == null or c._dead_t > oldest._dead_t:
+			oldest = c
+	if oldest == null:
+		return
+	oldest.set_meta("sinking", true)
+	var tw: = oldest.create_tween()
+	tw.tween_property(oldest, "global_position:y", oldest.global_position.y - 0.7, 1.2)
+	tw.tween_callback(func(): remove_npc(oldest))
+
+
+# v0.27.8: H tuşu — çantadaki sağlık çantası ya da sargı bezini kullan.
+# Az yaralıysan önce sargı bezi (+45 can), ağır yaralıysan (can < 50) ya da sargı yoksa ilk yardım çantası (tam can).
+func _use_medkit() -> void:
+	if Game.health >= 99.5:
+		hud.show_notify("Canın dolu.")
+		return
+	var has_b: = Game.has_item("bandaj")
+	var has_k: = Game.has_item("ilk_yardim")
+	if not has_b and not has_k:
+		hud.show_notify("Çantanda sağlık çantası ya da sargı bezi yok. Eczaneden alabilirsin.")
+		return
+	var id: = "bandaj"
+	if has_k and (not has_b or Game.health < 50.0):
+		id = "ilk_yardim"
+	player.start_eat(id)
+	Sfx.play("click", -6.0, 0.7)
+
+
+# v0.27.9: KaranlıkAğ — güvenlik kamerası erişimi: haritada çete adamları görünür, devriye yaklaşınca uyarı
+func camera_access_active() -> bool:
+	return float(Game.flags.get("kamera_bitis", -1.0)) > _abs_hour()
+
+var _cam_warn_t: = 0.0
+func _camera_access_tick() -> void:
+	if not camera_access_active():
+		if not hud.minimap.gangs.is_empty():
+			hud.minimap.gangs = []
+		return
+	var gl: Array = []
+	for g in territory.members:
+		if is_instance_valid(g) and not g.is_neutralized() and g.global_position.distance_to(player.global_position) < 140.0:
+			gl.append(g)
+	hud.minimap.gangs = gl
+	_cam_warn_t -= 0.25
+	if _cam_warn_t > 0.0:
+		return
+	for pc in police.cars:
+		if is_instance_valid(pc) and pc.global_position.distance_to(player.global_position) < 55.0:
+			hud.show_notify("Kamera: devriye %d m yakınında." % int(pc.global_position.distance_to(player.global_position)))
+			_cam_warn_t = 12.0
+			break

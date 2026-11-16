@@ -20,9 +20,10 @@ const TIPS: = [
 	"İpucu: Q ile ıslık çal; tanıdık gençler nereden olursa gelir.", 
 	"İpucu: Odandaki bilgisayara oturup Online Market'ten iyileştirici alabilirsin.", 
 	"İpucu: Ekip arkadaşına \"burada bekle\" diyebilirsin.", 
-	"İpucu: Bölge savaşında 2 takviye dalgası gelir, her birinde 5 kişi. Sahada tek adam kalınca sıradaki dalga yola çıkar.", 
+	"İpucu: Bölge savaşı yalnızca görevde başlar ve 2 dalgadır: 1. dalga bölgedeki tüm adamlar, 2. dalga 5 kişilik takviye.", 
 	"İpucu: Sanayi ustalarından günde bir ek iş alabilirsin (25 ₺): lastik, yağ, kaporta, boya, motor.", 
-	"İpucu: Taksi uygulamasıyla haritadaki işarete hızlıca gidersin.", 
+	"İpucu: Taksi uygulamasıyla haritadaki işarete hızlıca gidersin.",
+	"İpucu: KİRALIK / SATILIK dükkânları satın alıp süpermarket, yedek parça, e-ticaret gibi işletmeler kurabilirsin; ofisteki \"İşletmelerim\"den yönet.", 
 ]
 
 func _ready() -> void :

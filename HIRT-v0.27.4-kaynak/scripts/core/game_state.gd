@@ -24,12 +24,73 @@ var crew_ids: Array = []
 signal inventory_changed
 signal zones_changed
 
+# v0.31.0: ana ekrandaki 5 kutucuk (hızlı envanter). hotbar: eşya kimlikleri, hot_sel: seçili kutucuk (-1 = eller boş),
+# held: elde tutulan yiyecek/ilaç (silah değil).
+var hotbar: Array = ["", "", "", "", ""]
+var hot_sel: int = -1
+var held: String = ""
+const HOT_TYPES: = ["silah", "ates", "tuketim"]
+
+func hot_ok(id: String) -> bool:
+	return ITEMS.has(id) and ITEMS[id]["tur"] in HOT_TYPES
+
+func hot_assign(slot: int, id: String) -> void:
+	if slot < 0 or slot >= hotbar.size() or (id != "" and not hot_ok(id)):
+		return
+	var cur_id: String = hotbar[hot_sel] if hot_sel >= 0 else ""
+	for i in hotbar.size():
+		if hotbar[i] == id:
+			hotbar[i] = ""
+	hotbar[slot] = id
+	hot_sel = hotbar.find(cur_id) if cur_id != "" else -1
+	_hot_apply()
+
+## yeni alınan eşya boş bir kutucuğa kendiliğinden yerleşir
+func hot_auto(id: String) -> void:
+	if not hot_ok(id) or hotbar.has(id):
+		return
+	var i: = hotbar.find("")
+	if i >= 0:
+		hotbar[i] = id
+	elif str(ITEMS[id]["tur"]) in ["silah", "ates"]:
+		# v0.34.0: kutucuklar doluysa silah, seçili olmayan bir yiyeceğin yerine geçer (yiyecek çantada kalır)
+		for k in hotbar.size():
+			if k != hot_sel and hotbar[k] != "" and ITEMS.has(hotbar[k]) and str(ITEMS[hotbar[k]]["tur"]) == "tuketim":
+				hotbar[k] = id
+				return
+
+func hot_select(slot: int) -> void:
+	if slot < 0 or slot >= hotbar.size() or slot == hot_sel:
+		hot_sel = -1
+	else:
+		hot_sel = slot
+	_hot_apply()
+
+func _hot_apply() -> void:
+	var id: String = hotbar[hot_sel] if hot_sel >= 0 else ""
+	if id != "" and not has_item(id):
+		hotbar[hot_sel] = ""
+		id = ""
+	equipped = id if (id != "" and ITEMS[id]["tur"] in ["silah", "ates"]) else ""
+	held = id if (id != "" and ITEMS[id]["tur"] == "tuketim") else ""
+	inventory_changed.emit()
+
+## eski kayıtlar: kutucukları çantadaki silah ve yiyeceklerle doldur
+func hot_migrate() -> void:
+	hotbar = ["", "", "", "", ""]
+	for pass_tur in [["silah", "ates"], ["tuketim"]]:
+		for id in inventory:
+			if ITEMS.has(id) and ITEMS[id]["tur"] in pass_tur and int(inventory[id]) > 0:
+				hot_auto(id)
+	hot_sel = hotbar.find(equipped) if equipped != "" else -1
+	held = ""
+
 
 const ITEMS: = {
 	"bicak": {"ad": "Çakı Bıçak", "tur": "silah", "fiyat": 150, "hasar": 38.0, "menzil": 1.45, "bekleme": 0.42, "olumcul": true, 
 		"aciklama": "Kısa, sessiz. Fark edilmeden arkadan yaklaşınca tek hamlede indirir."}, 
-	"sopa": {"ad": "Beyzbol Sopası", "tur": "silah", "fiyat": 100, "hasar": 27.0, "menzil": 1.9, "bekleme": 0.68, "olumcul": true, 
-		"aciklama": "Uzun menzil, savurur. Ağır vuruşta yere serer."}, 
+	"sopa": {"ad": "Beyzbol Sopası", "tur": "silah", "fiyat": 100, "hasar": 40.0, "menzil": 1.95, "bekleme": 0.6, "olumcul": true, 
+		"aciklama": "Uzun menzil, ağır darbe. Savur, ters savur, tepeden indir; basılı tutarak tam güç vur — rakibi sersemletir."}, 
 	"musta": {"ad": "Muşta", "tur": "pasif", "fiyat": 80, "aciklama": "Yumrukların %60 daha sert vurur (ölümcül değil)."}, 
 	"gecis_karti": {"ad": "Yokuşbaşı Geçiş Kartı", "tur": "gorev", "fiyat": 0, "aciklama": "Kapıdaki nöbetçiler içeri alır — silahını kuşanmamış ve ekipsizsen."}, 
 	"defter": {"ad": "Necmi'nin Defteri", "tur": "gorev", "fiyat": 0, "aciklama": "Kimin kime borçlu olduğu, Çakalların nerede durduğu... Hepsi burada."}, 
@@ -50,10 +111,10 @@ const ITEMS: = {
 		"dagilim": 0.6, "menzil": 85.0, "dolum": 2.3, "ses": "revolver", "otomatik": false, "sacma": 1, "geri": 0.085, "tepme": "recoil_big", 
 		"aciklama": "6 fişek, çok sert vurur. Yavaş doldurulur, sert teper."}, 
 	"pompali": {"ad": "Kartal Pompalı", "tur": "ates", "fiyat": 3200, "hasar": 15.0, "sarjor": 6, "kalibre": "12", "atis": 0.9, 
-		"dagilim": 4.8, "menzil": 32.0, "dolum": 2.7, "ses": "shotgun", "otomatik": false, "sacma": 8, "geri": 0.13, "tepme": "recoil_big", 
+		"dagilim": 4.8, "menzil": 32.0, "dolum": 2.7, "ses": "shotgun", "otomatik": false, "sacma": 8, "geri": 0.13, "tepme": "recoil_shotgun", 
 		"aciklama": "8 saçma. Yakında yıkıcı, uzakta etkisiz."}, 
 	"tarama": {"ad": "Akrep Makineli", "tur": "ates", "fiyat": 5200, "hasar": 20.0, "sarjor": 30, "kalibre": "9mm", "atis": 0.085, 
-		"dagilim": 2.4, "menzil": 55.0, "dolum": 2.0, "ses": "smg", "otomatik": true, "sacma": 1, "geri": 0.024, "tepme": "recoil", 
+		"dagilim": 2.4, "menzil": 55.0, "dolum": 2.0, "ses": "smg", "otomatik": true, "sacma": 1, "geri": 0.024, "tepme": "recoil_smg", 
 		"aciklama": "Seri atış, 30'luk şarjör. Mermiyi çabuk bitirir, dağılır."}, 
 	"mermi_9": {"ad": "9 mm Mermi (30'luk kutu)", "tur": "mermi", "kalibre": "9mm", "adet": 30, "fiyat": 150, "aciklama": "Tabanca ve makineli için."}, 
 	"mermi_38": {"ad": ".38 Fişek (18'lik kutu)", "tur": "mermi", "kalibre": "38", "adet": 18, "fiyat": 180, "aciklama": "Altıpatlar için."}, 
@@ -65,15 +126,20 @@ const ITEMS: = {
 	"durum": {"ad": "Döner Dürüm", "tur": "tuketim", "fiyat": 45, "can": 40.0, "dayaniklilik": 50.0, "aciklama": "+40 can, +50 dayanıklılık. Halil usta acılı sarar."}, 
 	"enerji": {"ad": "Enerji İçeceği", "tur": "tuketim", "fiyat": 20, "can": 0.0, "dayaniklilik": 100.0, "aciklama": "Dayanıklılığı anında doldurur."}, 
 	"agri_kesici": {"ad": "Ağrı Kesici", "tur": "tuketim", "fiyat": 35, "can": 30.0, "dayaniklilik": 10.0, "aciklama": "+30 can"}, 
+	"maymuncuk": {"ad": "Maymuncuk", "tur": "pasif", "fiyat": 150, "aciklama": "Kilitli bir aracı açar. Her araçta bir tane kırılır (KaranlıkAğ)."}, 
 	"ilk_yardim": {"ad": "İlk Yardım Çantası", "tur": "tuketim", "fiyat": 120, "can": 100.0, "dayaniklilik": 30.0, "aciklama": "Canı tamamen doldurur."}, 
-	"et": {"ad": "Kuzu Eti (1 kg)", "tur": "aile", "fiyat": 120, "aciklama": "Annene götür: akşama kuzu tandır. Aile +6."}, 
+	"et": {"ad": "Kuzu Eti (1 kg)", "tur": "aile", "fiyat": 120, "aciklama": "Babana götür: akşama mangal yakar, çok sevinir. Aile +6."}, 
 	"kolye": {"ad": "Altın Kolye", "tur": "hediye", "fiyat": 900, "aciklama": "22 ayar, ince zincir. Hırtiye'ye hediye: sevgi +15."}, 
 	"yuzuk": {"ad": "Tektaş Yüzük", "tur": "hediye", "fiyat": 2500, "aciklama": "Kuyumcu Zafer'in en iyisi. Sevgiliysen Hırtiye'ye evlilik teklifi et."}, 
 	"canta": {"ad": "Sırt Çantası", "tur": "pasif", "fiyat": 350, "aciklama": "Çanta yuvası 16'dan 24'e çıkar."}, 
 	"buket": {"ad": "Mevsim Çiçeği Buketi", "tur": "hediye", "fiyat": 85, "aciklama": "Çiçekçiden renkli buket. Hediye edilebilir."}, 
 	"saksi": {"ad": "Seramik Saksıda Çiçek", "tur": "koleksiyon", "fiyat": 130, "aciklama": "Çiçekçiden alınmış canlı saksı çiçeği."}, 
-	"vazo": {"ad": "Cam Vazo", "tur": "koleksiyon", "fiyat": 180, "aciklama": "Züccaciyeden el yapımı cam vazo."}, 
-	"fincan": {"ad": "Porselen Fincan Takımı", "tur": "koleksiyon", "fiyat": 220, "aciklama": "Altı parçalık porselen takım."}, 
+	"vazo": {"ad": "Cam Vazo", "tur": "aile", "fiyat": 180, "aciklama": "Züccaciyeden el yapımı cam vazo. Annene hediye et: Aile +4."}, 
+	"fincan": {"ad": "Porselen Fincan Takımı", "tur": "aile", "fiyat": 220, "aciklama": "Altı parçalık porselen takım. Annene hediye et: Aile +5."}, 
+	"cay_takimi": {"ad": "Çay Takımı", "tur": "aile", "fiyat": 260, "aciklama": "Tepsi, çaydanlık ve ince belli bardaklar. Annene hediye et: Aile +6."}, 
+	"sekerlik": {"ad": "Kristal Şekerlik", "tur": "aile", "fiyat": 140, "aciklama": "Misafir sofrası için kristal şekerlik. Annene hediye et: Aile +3."}, 
+	"okul_defteri": {"ad": "Okul Defteri", "tur": "hediye", "fiyat": 15, "aciklama": "Çizgili okul defteri. Çınaraltı İlkokulu öğrencilerine hediye et."}, 
+	"kursun_kalem": {"ad": "Kurşun Kalem", "tur": "hediye", "fiyat": 8, "aciklama": "Silgili kurşun kalem. Öğrencilere hediye et."}, 
 	"not_defteri": {"ad": "Cep Defteri", "tur": "koleksiyon", "fiyat": 35, "aciklama": "Kırtasiyeden küçük çizgili defter."}, 
 	"kalem_seti": {"ad": "Kalem Seti", "tur": "koleksiyon", "fiyat": 60, "aciklama": "Kutulu yazı kalemi seti."}, 
 	"kulaklik": {"ad": "Kablosuz Kulaklık", "tur": "koleksiyon", "fiyat": 240, "aciklama": "Telefoncudan alınmış kulaklık."}, 
@@ -101,6 +167,23 @@ const ITEMS: = {
 	"auction_pusula": {"ad": "Gemici Pusulası", "tur": "koleksiyon", "fiyat": 460, "aciklama": "Pirinç kasalı, ahşap kutulu kaptan pusulası."}, 
 	"auction_tespih": {"ad": "Kehribar Tespih", "tur": "koleksiyon", "fiyat": 620, "aciklama": "Damla kehribar, otuz üç tane; elde ısınır."}, 
 	"auction_mucevher": {"ad": "Mücevher Kutusu", "tur": "koleksiyon", "fiyat": 2100, "aciklama": "Deri kutuda zümrüt ve yakut taşlı gerdanlık."}, 
+	# v0.59.0: mahalle dükkânlarına yeni ürünler
+	"su": {"ad": "Su (0,5 L)", "tur": "tuketim", "fiyat": 5, "can": 0.0, "dayaniklilik": 40.0, "aciklama": "+40 dayanıklılık. Buz gibi."}, 
+	"kola": {"ad": "Kola", "tur": "tuketim", "fiyat": 15, "can": 2.0, "dayaniklilik": 50.0, "aciklama": "+50 dayanıklılık. Şekerli, gazlı."}, 
+	"cips": {"ad": "Cips", "tur": "tuketim", "fiyat": 18, "can": 8.0, "dayaniklilik": 15.0, "aciklama": "+8 can, +15 dayanıklılık. Yanında kola iyi gider."}, 
+	"dondurma": {"ad": "Külah Dondurma", "tur": "tuketim", "fiyat": 25, "can": 6.0, "dayaniklilik": 40.0, "aciklama": "+6 can, +40 dayanıklılık. Çikolatalı ve çilekli."}, 
+	"kurabiye": {"ad": "Kurabiye Kutusu", "tur": "tuketim", "fiyat": 20, "can": 10.0, "dayaniklilik": 20.0, "aciklama": "+10 can, +20 dayanıklılık. Damla çikolatalı."}, 
+	"vitamin": {"ad": "C Vitamini", "tur": "tuketim", "fiyat": 30, "can": 10.0, "dayaniklilik": 60.0, "aciklama": "+10 can, +60 dayanıklılık. Eczaneden efervesan tablet."}, 
+	"lahmacun": {"ad": "Lahmacun", "tur": "tuketim", "fiyat": 30, "can": 25.0, "dayaniklilik": 30.0, "aciklama": "+25 can, +30 dayanıklılık. Limonlu, maydanozlu."}, 
+	"tost": {"ad": "Kaşarlı Tost", "tur": "tuketim", "fiyat": 40, "can": 25.0, "dayaniklilik": 25.0, "aciklama": "+25 can, +25 dayanıklılık. Bol kaşarlı."}, 
+	"muz": {"ad": "Muz", "tur": "tuketim", "fiyat": 6, "can": 8.0, "dayaniklilik": 15.0, "aciklama": "+8 can, +15 dayanıklılık."}, 
+	"portakal": {"ad": "Portakal", "tur": "tuketim", "fiyat": 5, "can": 6.0, "dayaniklilik": 15.0, "aciklama": "+6 can, +15 dayanıklılık. Finike'den."}, 
+	"kolonya": {"ad": "Limon Kolonyası", "tur": "hediye", "fiyat": 25, "aciklama": "80 derece limon kolonyası. Hediye edilebilir."}, 
+	"orkide": {"ad": "Saksıda Orkide", "tur": "koleksiyon", "fiyat": 220, "aciklama": "Beyaz saksıda mor orkide. Evine koy ya da hediye et."}, 
+	"ajanda": {"ad": "Deri Ajanda", "tur": "koleksiyon", "fiyat": 90, "aciklama": "Kahverengi deri kaplı 2026 ajandası."}, 
+	"bilezik": {"ad": "Altın Bilezik", "tur": "hediye", "fiyat": 1800, "aciklama": "22 ayar burgu bilezik. Hırtiye'ye hediye: sevgi +18."}, 
+	"kol_saati": {"ad": "Kol Saati", "tur": "hediye", "fiyat": 650, "aciklama": "Çelik kasalı, deri kordonlu klasik saat."}, 
+	"ceyrek": {"ad": "Çeyrek Altın", "tur": "doviz", "fiyat": 400, "aciklama": "Yastık altı birikim. Kuyumcuya geri satılabilir."}, 
 	"auction_fener": {"ad": "Antika Gemi Feneri", "tur": "koleksiyon", "fiyat": 380, "aciklama": "Pirinç ve cam; eski bir şilepten sökülmüş."}, 
 }
 
@@ -185,6 +268,7 @@ func add_item(id: String, n: int = 1, force: bool = false) -> bool:
 		notify.emit("Çantan dolu! (%d/%d yuva) Envanterden bir şey at ya da Bulvar Market'ten sırt çantası al." % [slots_used(), slots_max()])
 		return false
 	inventory[id] = int(inventory.get(id, 0)) + n
+	hot_auto(id)
 	inventory_changed.emit()
 	return true
 
@@ -194,13 +278,20 @@ func remove_item(id: String, n: int = 1) -> void :
 		inventory.erase(id)
 		if equipped == id:
 			equipped = ""
+		if held == id:
+			held = ""
+		var hi: = hotbar.find(id)
+		if hi >= 0:
+			hotbar[hi] = ""
+			if hot_sel == hi:
+				hot_sel = -1
 	inventory_changed.emit()
 
-func buy_item(id: String) -> bool:
+func buy_item(id: String, mult: float = 1.0) -> bool:
 	if ITEMS[id]["tur"] != "mermi" and not can_add(id):
 		notify.emit("Çantan dolu! (%d/%d yuva)" % [slots_used(), slots_max()])
 		return false
-	if not spend(int(ITEMS[id]["fiyat"])):
+	if not spend(maxi(1, int(round(float(ITEMS[id]["fiyat"]) * mult)))):
 		return false
 	if ITEMS[id]["tur"] == "mermi":
 		add_ammo(ITEMS[id]["kalibre"], int(ITEMS[id]["adet"]))
@@ -261,6 +352,10 @@ func heal_count() -> int:
 func equip(id: String) -> void :
 	if id == "" or (has_item(id) and ITEMS[id]["tur"] in ["silah", "ates"]):
 		equipped = id
+		held = ""
+		if id != "":
+			hot_auto(id)
+		hot_sel = hotbar.find(id) if id != "" else -1
 		inventory_changed.emit()
 
 func weapon_stats() -> Dictionary:
@@ -314,6 +409,7 @@ var day: int = 1
 var last_tea_day: int = 0
 
 const OUTFITS: = {
+	"hirsiz": {"ad": "Hırsız Maskesi & Siyah Kıyafet", "fiyat": 600, "ust": Color(0.03, 0.03, 0.035), "alt": Color(0.035, 0.035, 0.04), "style": "puffer", "shoe": Color(0.05, 0.05, 0.05), "brand": "DARK", "maske": true}, 
 	"esofman": {"ad": "Siyah Parlak Mont", "fiyat": 0, "ust": Color(0.04, 0.04, 0.05), "alt": Color(0.1, 0.12, 0.2), "style": "puffer", "shoe": Color(0.95, 0.95, 0.95)}, 
 	"lacivert": {"ad": "Lacivert Parlak Mont", "fiyat": 150, "ust": Color(0.06, 0.1, 0.3), "alt": Color(0.07, 0.07, 0.08), "style": "puffer", "shoe": Color(0.95, 0.95, 0.95)}, 
 	"kot": {"ad": "Kırmızı Parlak Mont", "fiyat": 200, "ust": Color(0.6, 0.04, 0.05), "alt": Color(0.06, 0.06, 0.07), "style": "puffer", "shoe": Color(0.1, 0.1, 0.1)}, 
@@ -461,6 +557,7 @@ func save_game(player_pos: Vector3, slot: int = -1) -> void :
 		"saved_text": Time.get_datetime_string_from_system(false, true), 
 		"title": rep_title(), "health": health, "wanted": wanted, "version": 4, 
 		"inventory": inventory, "equipped": equipped, "zones": zones, "crew": crew_ids, "ammo": ammo, "mag": mag, 
+		"hotbar": hotbar, "hot_sel": hot_sel, 
 	}
 	if state_provider.is_valid():
 		data["world"] = state_provider.call()
@@ -554,6 +651,9 @@ func load_game(slot: int = -1) -> Variant:
 	car_model = str(data.get("car_model", "tofik"))
 	car_color = Color.html(str(data.get("car_color", "8c1f73")))
 	flags = data.get("flags", {})
+	# v0.27.9: KaranlıkAğ, Yokuşbaşı kapısı düştükten sonra telefona iner
+	if int(flags.get("m_stage", 0)) > 12 or bool(flags.get("gate_open", false)):
+		flags["darkweb"] = true
 	day_time = float(data.get("day_time", 8.0))
 	day = int(data.get("day", 1))
 	last_tea_day = int(data.get("last_tea_day", 0))
@@ -565,6 +665,16 @@ func load_game(slot: int = -1) -> Variant:
 	equipped = str(data.get("equipped", ""))
 	ammo = data.get("ammo", {})
 	mag = data.get("mag", {})
+	held = ""
+	if data.has("hotbar") and (data["hotbar"] as Array).size() == 5:
+		hotbar = []
+		for hv in data["hotbar"]:
+			hotbar.append(str(hv) if has_item(str(hv)) and hot_ok(str(hv)) else "")
+		hot_sel = clampi(int(data.get("hot_sel", -1)), -1, 4)
+		if hot_sel >= 0 and (hotbar[hot_sel] == "" or hotbar[hot_sel] != equipped):
+			hot_sel = hotbar.find(equipped) if equipped != "" else -1
+	else:
+		hot_migrate()
 	zones = data.get("zones", START_ZONES.duplicate())
 	for zk in START_ZONES:
 		if not zones.has(zk):
@@ -584,10 +694,16 @@ func reset_new_game() -> void :
 	loaded_world = {}
 	inventory = {}
 	equipped = ""
+	hotbar = ["", "", "", "", ""]
+	hot_sel = -1
+	held = ""
 	ammo = {}
 	mag = {}
 	zones = START_ZONES.duplicate()
 	crew_ids = []
 	owned_outfits = ["esofman"];outfit = "esofman";owns_car = false;car_model = "tofik";car_color = Color(0.55, 0.12, 0.45)
 	flags = {};day_time = 8.0;day = 1;last_tea_day = 0
+	# v0.33.0: oyuna 3 maymuncukla başlanır (ilk görevdeki tek maymuncuk bunun yerine geçer)
+	inventory["maymuncuk"] = 3
+	flags["ilk_maymuncuk"] = true
 	hair_color = Color(0.12, 0.08, 0.05)

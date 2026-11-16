@@ -164,6 +164,7 @@ func _buy(id: String, col: Color, how: String, trade: bool) -> void :
 		var rest: = maxi(0, price - int(price * CREDIT_DOWN) - maxi(0, tv - int(price * CREDIT_DOWN)))
 		var total: = int(ceil(float(rest) * (1.0 + CREDIT_RATE)))
 		Game.flags["kredi"] = {"kalan": total, "gunluk": int(ceil(float(total) / CREDIT_DAYS)), "gecikme": 0, "arac": id}
+	main.keep_old_car()   # v0.58.0: eski araba otoparkın 2. yerine
 	Game.owns_car = true
 	Game.car_model = id
 	Game.car_color = col
@@ -176,11 +177,12 @@ func _buy(id: String, col: Color, how: String, trade: bool) -> void :
 	_spawn_here()
 	Game.change_rep(1, 4)
 	Sfx.play("cash", -6.0)
-	_hud().show_dialog("Hayırlı olsun!", "%s artık senin. Anahtar elinde; araba galerinin önünde.%s" % [CarModels.MODELS[id]["ad"], "\nTaksit her sabah otomatik düşer." if how == "kredi" else ""], [])
+	_hud().show_dialog("Hayırlı olsun!", "%s artık senin. Anahtar elinde; araba evinin yanındaki Sanayi Köşesi otoparkında (1. yer). Eski araban 2. yerde duruyor.%s" % [CarModels.MODELS[id]["ad"], "\nTaksit her sabah otomatik düşer." if how == "kredi" else ""], [])
 
 func _spawn_here() -> void :
 	var P: Dictionary = main.world.points
-	main._own_car = main.spawn_car(P.get("galeri_test", P["home_parking"]), - PI * 0.5, "player_owned", Game.car_color, "", Game.car_model)
+	var ps: Array = main.park_spot(0)   # v0.58.0: alınan araba evin yanındaki otoparka teslim edilir
+	main._own_car = main.spawn_car(ps[0], ps[1], "player_owned", Game.car_color, "", Game.car_model)
 
 func _sell_confirm() -> void :
 	var tv: = trade_value()

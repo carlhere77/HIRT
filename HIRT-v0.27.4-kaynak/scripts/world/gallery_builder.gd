@@ -141,7 +141,7 @@ static func _showroom(w, glass, frame, facade, dark, red, steel, tile, wood, lea
 		w.cylinder(0.3, 0.6, pp + Vector3(0, 0.36, 0), Tex.color_mat(Color(0.9, 0.9, 0.88), 0.4))
 		w.sphere(0.55, pp + Vector3(0, 1.15, 0), Tex.color_mat(Color(0.15, 0.4, 0.15), 0.9))
 	# cam ofis (müdür)
-	w.box(Vector3(0.08, 2.8, 5.0), Vector3(SR_X1 - 7.0, 1.4, SR_Z1 - 2.6), Tex.color_mat(Color(0.7, 0.85, 0.9, 0.3), 0.05, 0.3), false)
+	w.box(Vector3(0.08, 2.8, 5.0), Vector3(SR_X1 - 7.0, 1.4, SR_Z1 - 2.6), Tex.color_mat(Color(0.7, 0.85, 0.9, 0.3), 0.05, 0.3))   # v0.42.2: camın içinden geçiliyordu
 	w.label("MÜDÜR", Vector3(SR_X1 - 7.06, 2.4, SR_Z1 - 2.6), 26, Color(0.1, 0.1, 0.12), -PI * 0.5, 2)
 	# tavan ışıkları
 	for k in 4:
@@ -235,3 +235,193 @@ static func car_display(w, id: String, pos: Vector3, col: Color, yaw: float) -> 
 	cs.position = Vector3(0, 0.75, 0)
 	sb.add_child(cs)
 	display.add_child(sb)
+
+## v0.58.0: Şahin Motors ve Tuncay Modifiye artık açık artırma salonunun arkasında değil; doğu ana yolunda,
+## salon yolunun ağzında yan yana iki dükkân (yola bakar, z 10.5–22.5).
+const CMP_Z0 := 10.5
+const CMP_Z1 := 22.5
+const SAHIN_X0 := 166.4
+const SAHIN_X1 := 181.4
+const TUN_X0 := 182.6
+const TUN_X1 := 197.0
+
+static func build_compact(w) -> void:
+	var white := Tex.color_mat(Color(0.93, 0.93, 0.9), 0.6)
+	var glass := Tex.color_mat(Color(0.3, 0.45, 0.55, 0.32), 0.05, 0.6)
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var frame := Tex.color_mat(Color(0.12, 0.13, 0.15), 0.35, 0.6)
+	var facade := Tex.color_mat(Color(0.9, 0.9, 0.91), 0.5)
+	var dark := Tex.color_mat(Color(0.1, 0.11, 0.13), 0.5)
+	var red := Tex.color_mat(Color(0.75, 0.08, 0.08), 0.5)
+	var steel := Tex.color_mat(Color(0.65, 0.67, 0.7), 0.25, 0.85)
+	var tile: StandardMaterial3D = Tex.pbr("tiles", Vector3(1.2, 1.2, 1.2), Tex.tiles(Color(0.92, 0.92, 0.94), Color(0.8, 0.8, 0.83)), 0.25).duplicate()
+	tile.roughness = 0.15
+	var epoxy := Tex.color_mat(Color(0.3, 0.32, 0.36), 0.25)
+	var wood := Tex.color_mat(Color(0.42, 0.27, 0.15), 0.5)
+	var leather := Tex.color_mat(Color(0.1, 0.09, 0.08), 0.6)
+	var lamp := Tex.emissive_mat(Color(1.0, 0.97, 0.9), 2.0)
+	_sahin_compact(w, white, glass, frame, facade, dark, red, steel, tile, wood, leather, lamp)
+	_tuncay_compact(w, frame, dark, red, steel, epoxy, wood, leather, lamp)
+
+static func _sahin_compact(w, white, glass, frame, facade, dark, red, steel, tile, wood, leather, lamp) -> void:
+	var x0 := SAHIN_X0
+	var x1 := SAHIN_X1
+	var z0 := CMP_Z0
+	var z1 := CMP_Z1
+	var h := 5.4
+	var cx := (x0 + x1) * 0.5
+	var cz := (z0 + z1) * 0.5
+	w.box(Vector3(x1 - x0, 0.06, z1 - z0), Vector3(cx, 0.06, cz), tile, false)
+	w.box(Vector3(x1 - x0, h, 0.3), Vector3(cx, h * 0.5, z1), facade)
+	for x in [x0, x1]:
+		w.box(Vector3(0.3, h, z1 - z0), Vector3(x, h * 0.5, cz), facade)
+	# cam cephe, ortada 3 m kapı
+	for seg in [[x0, cx - 1.5], [cx + 1.5, x1]]:
+		var sw: float = seg[1] - seg[0]
+		var sx: float = (seg[0] + seg[1]) * 0.5
+		w.box(Vector3(sw, h - 1.2, 0.06), Vector3(sx, (h - 1.2) * 0.5 + 0.1, z0), glass)
+		for k in 3:
+			w.box(Vector3(0.1, h - 1.1, 0.12), Vector3(seg[0] + k * sw / 2.0, (h - 1.1) * 0.5, z0), frame, false)
+	w.box(Vector3(x1 - x0, 1.1, 0.35), Vector3(cx, h - 0.55, z0), dark, false)
+	w.box(Vector3(3.2, 0.12, 0.3), Vector3(cx, 3.1, z0), frame, false)
+	# çatı, saçak ve tabela
+	w.box(Vector3(x1 - x0 + 0.8, 0.35, z1 - z0 + 1.6), Vector3(cx, h + 0.17, cz - 0.6), dark)
+	w.box(Vector3(x1 - x0 - 1.0, 1.0, 0.25), Vector3(cx, h - 0.55, z0 - 0.3), red, false)
+	w.label("ŞAHİN MOTORS", Vector3(cx, h - 0.45, z0 - 0.45), 80, Color(1, 1, 1), PI, 8)
+	w.label("OTO GALERİ · SATIŞ · TAKAS · KREDİ", Vector3(cx, h - 0.92, z0 - 0.45), 26, Color(1, 0.85, 0.3), PI, 3)
+	# yan ve arka duvarlarda kırmızı şerit, "YENİ GELENLER" panosu
+	for sx in [x0 + 0.13, x1 - 0.13]:
+		w.box(Vector3(0.04, 0.22, z1 - z0 - 1.0), Vector3(sx, 2.35, cz + 0.3), red, false)
+		w.box(Vector3(0.04, 0.05, z1 - z0 - 1.0), Vector3(sx, 2.08, cz + 0.3), Tex.emissive_mat(Color(1.0, 0.85, 0.6), 0.6), false)
+	w.box(Vector3(4.2, 1.3, 0.05), Vector3(x0 + 3.2, 2.2, z1 - 0.16), Tex.color_mat(Color(0.1, 0.1, 0.12)), false)
+	w.label("YENİ GELENLER", Vector3(x0 + 3.2, 2.62, z1 - 0.2), 34, Color(1, 0.85, 0.3), PI, 3)
+	w.label("Kuzgun · Volta E · Doruk · Ceylan", Vector3(x0 + 3.2, 2.15, z1 - 0.2), 22, Color(1, 1, 1), PI, 2)
+	w.label("Takas ve kredi imkânı", Vector3(x0 + 3.2, 1.78, z1 - 0.2), 20, Color(0.75, 0.8, 0.9), PI, 2)
+	# içeride iki sergi aracı ışıklı platformlarda
+	for i in 2:
+		var px: float = x0 + 3.9 + i * 7.2
+		var pz := cz + 0.4
+		w.cylinder(2.7, 0.14, Vector3(px, 0.16, pz), Tex.color_mat(Color(0.15, 0.16, 0.18), 0.3, 0.4))
+		w.cylinder(2.75, 0.03, Vector3(px, 0.24, pz), Tex.emissive_mat(Color(0.9, 0.95, 1.0), 0.8))
+		var c: Array = [["kuzgun", Color(0.95, 0.45, 0.05)], ["doruk", Color(0.05, 0.05, 0.06)]][i]
+		car_display(w, c[0], Vector3(px, 0.25, pz), c[1], PI * 0.5 + (0.55 if i == 0 else -0.55))
+		var d: Dictionary = CarModels.def(c[0])
+		w.box(Vector3(0.9, 1.15, 0.06), Vector3(px + (2.3 if i == 0 else -2.3), 0.58, z0 + 1.2), dark, false)
+		w.label(str(d["ad"]), Vector3(px + (2.3 if i == 0 else -2.3), 0.95, z0 + 1.16), 22, Color(1, 1, 1), PI, 2)
+		w.label("%d ₺" % int(d["fiyat"]), Vector3(px + (2.3 if i == 0 else -2.3), 0.6, z0 + 1.16), 26, Color(1, 0.85, 0.3), PI, 2)
+	# arka duvar: satış masası, kahve köşesi, marka duvarı
+	w.box(Vector3(3.6, 1.05, 0.9), Vector3(cx, 0.55, z1 - 1.6), wood)
+	w.box(Vector3(3.8, 0.06, 1.1), Vector3(cx, 1.1, z1 - 1.6), Tex.color_mat(Color(0.95, 0.95, 0.95), 0.2), false)
+	w.box(Vector3(0.5, 0.33, 0.03), Vector3(cx - 0.8, 1.32, z1 - 1.75), Tex.color_mat(Color(0.02, 0.02, 0.03), 0.2), false)
+	w.box(Vector3(6.0, 1.0, 0.08), Vector3(cx, 2.9, z1 - 0.2), red, false)
+	w.label("ŞAHİN MOTORS", Vector3(cx, 2.95, z1 - 0.25), 50, Color(1, 1, 1), PI, 4)
+	for k in 2:
+		w.box(Vector3(0.55, 0.1, 0.55), Vector3(cx - 0.8 + k * 1.6, 0.48, z1 - 2.6), leather, false)
+		w.box(Vector3(0.55, 0.6, 0.08), Vector3(cx - 0.8 + k * 1.6, 0.78, z1 - 2.88), leather, false)
+	w.box(Vector3(0.5, 1.4, 0.5), Vector3(x1 - 0.8, 0.7, z1 - 0.8), dark, false)
+	w.box(Vector3(0.4, 0.25, 0.05), Vector3(x1 - 0.8, 1.15, z1 - 1.06), Tex.emissive_mat(Color(0.3, 0.8, 1.0), 1.0), false)
+	for pp in [Vector3(x0 + 0.8, 0, z1 - 0.8), Vector3(x1 - 0.8, 0, z0 + 0.8)]:
+		w.cylinder(0.3, 0.6, pp + Vector3(0, 0.36, 0), Tex.color_mat(Color(0.9, 0.9, 0.88), 0.4))
+		w.sphere(0.55, pp + Vector3(0, 1.15, 0), Tex.color_mat(Color(0.15, 0.4, 0.15), 0.9))
+	for k in 3:
+		w.box(Vector3(3.0, 0.08, 0.5), Vector3(x0 + 2.8 + k * 4.7, h - 0.05, cz), lamp, false)
+	var ol := OmniLight3D.new()
+	ol.position = Vector3(cx, h - 0.8, cz)
+	ol.omni_range = 14.0
+	ol.light_energy = 1.3
+	ol.shadow_enabled = false
+	w.geo_root.add_child(ol)
+	w.building_rects.append(Rect2(x0, z0, x1 - x0, z1 - z0))
+	w.points["galeri"] = Vector3(cx, 0, z0 + 2.2)
+	w.points["galeri_satis"] = Vector3(cx + 0.4, 0, z1 - 2.4)
+	w.points["galeri_test"] = Vector3(cx, 0.2, 3.5)
+	w.shop_labels["Şahin Motors Galeri"] = Vector3(cx, 0, z0)
+
+static func _tuncay_compact(w, frame, dark, red, steel, epoxy, wood, leather, lamp) -> void:
+	var x0 := TUN_X0
+	var x1 := TUN_X1
+	var z0 := CMP_Z0
+	var z1 := CMP_Z1
+	var h := 5.4
+	var cx := (x0 + x1) * 0.5
+	var cz := (z0 + z1) * 0.5
+	var neon_b := Tex.emissive_mat(Color(0.1, 0.7, 1.0), 2.4)
+	var neon_p := Tex.emissive_mat(Color(1.0, 0.15, 0.7), 2.4)
+	w.box(Vector3(x1 - x0, 0.05, z1 - z0), Vector3(cx, 0.05, cz), epoxy, false)
+	# zeminde sarı park çizgisi ve "araçla gir" oku
+	var yl := Tex.color_mat(Color(0.95, 0.78, 0.1), 0.6)
+	for sx in [-1.5, 1.5]:
+		w.box(Vector3(0.12, 0.012, 7.0), Vector3(cx + sx, 0.085, cz + 0.3), yl, false)
+	w.box(Vector3(8.0, 0.06, 2.5), Vector3(cx, 0.03, 8.4), w.m_asphalt, false)   # kaldırımdan giriş rampası
+	# duvarlar (koyu antrasit), açık kepenk
+	w.box(Vector3(x1 - x0, h, 0.3), Vector3(cx, h * 0.5, z1), dark)
+	for x in [x0, x1]:
+		w.box(Vector3(0.3, h, z1 - z0), Vector3(x, h * 0.5, cz), dark)
+	w.box(Vector3(x1 - x0, 1.3, 0.3), Vector3(cx, h - 0.65, z0), dark)
+	w.box(Vector3(x1 - x0 - 0.8, 0.45, 0.55), Vector3(cx, h - 1.5, z0 + 0.3), steel, false)
+	w.box(Vector3(x1 - x0 + 0.6, 0.35, z1 - z0 + 0.6), Vector3(cx, h + 0.17, cz), dark)
+	# neon tabela
+	w.box(Vector3(x1 - x0 - 0.8, 1.2, 0.2), Vector3(cx, h - 0.6, z0 - 0.25), Tex.color_mat(Color(0.04, 0.04, 0.05), 0.4), false)
+	w.label("TUNCAY MODİFİYE", Vector3(cx, h - 0.45, z0 - 0.37), 70, Color(0.3, 0.85, 1.0), PI, 8)
+	w.label("KAPLAMA · JANT · TURBO · İÇ TASARIM", Vector3(cx, h - 0.98, z0 - 0.37), 24, Color(1.0, 0.45, 0.85), PI, 3)
+	w.box(Vector3(x1 - x0 - 1.4, 0.06, 0.06), Vector3(cx, h - 1.25, z0 - 0.37), neon_p, false)
+	# iki kollu lift — boş, kollar yerde: oyuncu kendi arabasını iki direğin arasına yanaştırır
+	var lz := cz + 1.3
+	for sx in [-1.0, 1.0]:
+		w.box(Vector3(0.4, 3.0, 0.4), Vector3(cx + sx * 2.2, 1.5, lz), Tex.color_mat(Color(0.85, 0.15, 0.1), 0.5))
+		w.box(Vector3(0.6, 0.05, 0.25), Vector3(cx + sx * 1.85, 0.03, lz), steel, false)
+	w.box(Vector3(3.6, 0.012, 5.0), Vector3(cx, 0.02, lz), Tex.color_mat(Color(0.95, 0.75, 0.1), 0.6), false)
+	w.box(Vector3(3.4, 0.014, 4.8), Vector3(cx, 0.022, lz), Tex.color_mat(Color(0.16, 0.17, 0.19), 0.5), false)
+	# sol duvar: renkli aletlerle dolu delikli pano, kırmızı alet dolabı, mengeneli tezgâh
+	w.box(Vector3(0.05, 2.0, 5.5), Vector3(x0 + 0.2, 2.1, cz), Tex.color_mat(Color(0.2, 0.22, 0.25), 0.6), false)
+	var tools := [Color(0.85, 0.15, 0.1), Color(0.95, 0.75, 0.1), Color(0.1, 0.4, 0.85), Color(0.8, 0.8, 0.82), Color(0.15, 0.6, 0.25)]
+	for k in 24:
+		w.box(Vector3(0.05, 0.22 + (k % 4) * 0.08, 0.06 + (k % 3) * 0.02), Vector3(x0 + 0.25, 1.4 + (k / 8) * 0.55, cz - 2.4 + (k % 8) * 0.68), Tex.color_mat(tools[k % tools.size()], 0.4, 0.3), false)
+	w.box(Vector3(0.75, 1.1, 1.6), Vector3(x0 + 0.55, 0.55, cz - 3.6), Tex.color_mat(Color(0.8, 0.08, 0.08), 0.35))
+	for k in 5:
+		w.box(Vector3(0.02, 0.04, 1.4), Vector3(x0 + 0.94, 0.25 + k * 0.2, cz - 3.6), steel, false)
+	w.box(Vector3(0.9, 0.9, 3.0), Vector3(x0 + 0.6, 0.45, cz + 2.6), wood)
+	w.box(Vector3(0.2, 0.18, 0.3), Vector3(x0 + 0.7, 1.0, cz + 2.0), Tex.color_mat(Color(0.2, 0.3, 0.6), 0.4, 0.4), false)
+	# sağ duvar: jant duvarı (4 farklı renk), lastik kuleleri, folyo ruloları
+	var rims := [Color(0.82, 0.83, 0.86), Color(0.12, 0.12, 0.13), Color(0.78, 0.6, 0.18), Color(0.7, 0.1, 0.1)]
+	for k in 4:
+		var rp := Vector3(x1 - 0.25, 1.5 + (k / 2) * 1.0, cz - 3.0 + (k % 2) * 1.2)
+		var ty := CylinderMesh.new()
+		ty.top_radius = 0.42
+		ty.bottom_radius = 0.42
+		ty.height = 0.22
+		w.cylinder(0.42, 0.22, rp, Tex.color_mat(Color(0.05, 0.05, 0.05), 0.85), false)
+		w.box(Vector3(0.24, 0.55, 0.55), rp + Vector3(-0.02, 0, 0), Tex.color_mat(rims[k], 0.2, 0.9), false)
+	for k in 2:
+		for j in 4:
+			w.cylinder(0.36, 0.25, Vector3(x1 - 0.7 - k * 0.8, 0.13 + j * 0.26, z1 - 0.8), Tex.color_mat(Color(0.05, 0.05, 0.05), 0.8))
+	var wrapc := [Color(0.1, 0.1, 0.11), Color(0.85, 0.1, 0.1), Color(0.15, 0.4, 0.9), Color(0.6, 0.62, 0.66), Color(0.95, 0.5, 0.05), Color(0.4, 0.8, 0.2)]
+	w.box(Vector3(0.6, 0.08, 2.6), Vector3(x1 - 0.5, 0.9, cz + 1.4), steel, false)
+	for k in 6:
+		w.cylinder(0.08, 1.4, Vector3(x1 - 0.5, 1.05, cz + 0.3 + k * 0.42), Tex.color_mat(wrapc[k], 0.3, 0.2), false)
+	w.label("FOLYO KAPLAMA", Vector3(x1 - 0.2, 2.0, cz + 1.4), 22, Color(1, 1, 1), -PI * 0.5, 3)
+	# arka duvar: müşteri koltuğu, sehpa, kahve makinesi, posterler, kompresör
+	w.box(Vector3(2.4, 0.45, 0.85), Vector3(cx - 3.0, 0.3, z1 - 0.7), leather)
+	w.box(Vector3(2.4, 0.6, 0.18), Vector3(cx - 3.0, 0.75, z1 - 0.3), leather, false)
+	w.box(Vector3(0.9, 0.04, 0.5), Vector3(cx - 3.0, 0.42, z1 - 1.6), Tex.color_mat(Color(0.2, 0.2, 0.22, 0.6), 0.05, 0.4), false)
+	for k in 3:
+		var pc: Color = [Color(0.9, 0.2, 0.5), Color(0.1, 0.6, 0.95), Color(0.95, 0.7, 0.1)][k]
+		w.box(Vector3(1.1, 1.5, 0.03), Vector3(cx - 2.0 + k * 1.6, 2.6, z1 - 0.18), Tex.color_mat(pc, 0.6), false)
+		w.box(Vector3(0.9, 0.5, 0.02), Vector3(cx - 2.0 + k * 1.6, 2.4, z1 - 0.2), Tex.color_mat(Color(0.1, 0.1, 0.12), 0.5), false)
+	w.cylinder(0.3, 0.9, Vector3(cx + 3.2, 0.45, z1 - 0.7), Tex.color_mat(Color(0.85, 0.15, 0.1), 0.4, 0.3))
+	w.box(Vector3(0.5, 1.4, 0.5), Vector3(cx + 4.2, 0.7, z1 - 0.6), dark, false)
+	# neon şeritler ve ışık
+	for x in [x0 + 0.25, x1 - 0.25]:
+		w.box(Vector3(0.05, 0.05, z1 - z0 - 1.0), Vector3(x, h - 0.6, cz), neon_b, false)
+	for k in 2:
+		w.box(Vector3(5.0, 0.08, 0.4), Vector3(cx, h - 0.1, cz - 2.5 + k * 5.0), lamp, false)
+	var ol := OmniLight3D.new()
+	ol.position = Vector3(cx, h - 1.0, cz)
+	ol.omni_range = 13.0
+	ol.light_energy = 1.3
+	ol.light_color = Color(0.85, 0.92, 1.0)
+	ol.shadow_enabled = false
+	w.geo_root.add_child(ol)
+	w.points["modifiye"] = Vector3(cx, 0, z0 + 2.0)
+	w.points["modifiye_usta"] = Vector3(cx + 3.6, 0, cz + 1.0)
+	w.shop_labels["Tuncay Modifiye"] = Vector3(cx, 0, z0)

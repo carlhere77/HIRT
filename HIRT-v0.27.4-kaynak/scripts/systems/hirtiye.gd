@@ -62,7 +62,7 @@ func setup(m: Node) -> void :
 	mother.update_schedule(0.0, true)
 	mother.said.connect(_on_said)
 	Interactable.create(main, P["hirtiye_door"] + F(Vector3(0, 0, 0.6)) + Vector3(0, 1, 0), 1.3, "Hırtiye'nin kapısı", "hirtiye_enter")
-	Interactable.create(main, P["hirtiye_in_exit"] + Vector3(0, 1, 0), 1.3, "Dışarı çık", "hirtiye_exit")
+	Interactable.create(main, P["hirtiye_in_exit"] + Vector3(0, 1, 0), 1.3, "Kapıdan çık", "hirtiye_exit")
 	ensure_flags()
 	refresh(true)
 
@@ -78,7 +78,35 @@ func love() -> int:
 	return int(Game.flags.get("hirt_sevgi", 38))
 
 func change_love(d: int) -> void :
+	var before: = love()
 	Game.flags["hirt_sevgi"] = clampi(love() + d, 0, 100)
+	# v0.28.1: ilişki değişimini anında göster
+	if main != null and main.get("hud") != null and love() != before:
+		main.hud.show_notify("%s Hırtiye %+d  —  %s" % ["♥" if d > 0 else "♡", love() - before, love_bar()])
+
+## v0.28.1: ilişki barı (10 kalp kutusu + seviye adı)
+func love_bar() -> String:
+	var l: = love()
+	var n: = int(round(l / 10.0))
+	return "[%s%s] %d/100 · %s" % ["♥".repeat(n), "♡".repeat(10 - n), l, _stage_name()]
+
+func _stage_name() -> String:
+	var l: = love()
+	if Game.flags.get("nisanli", false):
+		return "Nişanlı"
+	if is_partner():
+		return "Sevgili"
+	if Game.flags.get("hirt_friend", false):
+		return "Arkadaş"
+	if l >= 70:
+		return "Âşık"
+	if l >= 50:
+		return "Hoşlanıyor"
+	if l >= 30:
+		return "Yakın"
+	if l >= 15:
+		return "Kırgın"
+	return "Küs"
 
 func is_partner() -> bool:
 	return bool(Game.flags.get("sevgili", false))
@@ -166,17 +194,19 @@ func talk(pid: String) -> void :
 		return
 	her.face_player(6.0)
 	var first: bool = int(Game.flags.get("hirt_talk_day", -1)) != Game.day
-	var text: = _opening()
+	var text: = _opening() + "\n\n" + love_bar()
 	var ch: Array = []
-	ch.append(["Sohbet et", func():
+	ch.append(["Sohbet et (konu seç)", func():
 		if first:
 			change_love(2)
 		Game.flags["hirt_talk_day"] = Game.day
+		_topics()])
+	ch.append(["Laflamak", func():
 		main.hud.show_dialog(NAME, _chat_line(), [["...", func(): talk("hirtiye")]])])
 	if int(Game.flags.get("hirt_compl_day", -1)) != Game.day:
 		ch.append(["İltifat et", func(): _compliment()])
 	var gifts: Array = []
-	for id in ["cicek", "cikolata", "kolye"]:
+	for id in ["cicek", "cikolata", "kolye", "buket", "parfum", "bilezik", "kolonya", "orkide", "kol_saati", "saksi"]:
 		if Game.has_item(id):
 			gifts.append(id)
 	if Game.has_item("yuzuk") and Game.flags.get("sevgili", false) and not Game.flags.get("nisanli", false):
@@ -244,6 +274,61 @@ func _chat_line() -> String:
 		lines.append("Belindeki şey... Silah mı o? Hırt, ne olur dikkat et. Ben seni kaybetmek istemiyorum.")
 	return lines.pick_random()
 
+# ------------------------------------------------------------------ v0.28.1: konu konu kapsamlı sohbet
+## her konu günde bir kez; cevabın onun gönlünü kazandırır ya da kırar
+const TOPICS: = {
+	"hayal": ["Hayallerini sor", "Kreşimi açınca duvarlarını kendim boyayacağım. Bir köşeye de kitaplık... Sence saçma mı? Mahallede kimse bu işi ciddiye almıyor.", [
+		["\"Saçma değil. Açtığın gün ilk tabelayı ben asarım.\"", 5, "Gerçekten mi? *gözleri parlıyor* O zaman tabela senden, boya benden. Anlaştık!"],
+		["\"Kreşten para çıkmaz ki, terzide kal.\"", -4, "Hep böylesiniz... Para para para. Ben çocuklar için istiyorum, para için değil."],
+		["\"Adını Minik Adımlar koyacaktın, değil mi? Unutmadım.\"", 6, "Hatırlıyorsun! Kimse hatırlamaz benim lafımı... Sen hatırlıyorsun."]]],
+	"anne": ["Annesini sor", "Annem bel fıtığından şikâyetçi ama yine de her sabah beşte kalkıp ekmek yapıyor. Ben yardım edeyim diyorum, \"sen dersine bak\" diyor.", [
+		["\"Nermin teyzeyi bir doktora götürelim, ben ayarlarım.\"", 5, "Sen mi? ...Hırt, sen bazen beni şaşırtıyorsun. Annem duysa ağlar. Sağ ol."],
+		["\"Anneler hep böyle, alışır.\"", -2, "Alışmak mı? Her gün inleyerek kalkıyor... Neyse, boş ver."],
+		["\"Ekmeğini bir gün ben de yemek isterim.\"", 3, "*gülüyor* Kahvaltıya gel o zaman. Ama önce annemin gözüne girmen lazım, o kolay değil!"]]],
+	"mahalle": ["Mahalleyi konuş", "Eskiden akşamları kapı önünde otururduk, çocuklar top oynardı. Şimdi Çakallar yüzünden annem beni dokuzdan sonra dışarı çıkarmıyor.", [
+		["\"Söz veriyorum, o günler geri gelecek. Sokaklar yine sizin olacak.\"", 4, "Bunu dedenin sesiyle söyledin... Hırt Hasan da hep böyle derdi. İnanmak istiyorum."],
+		["\"Ben Çakalları hallederim, sen merak etme.\"", 1, "\"Hallederim\"... Bu kelimeden korkuyorum Hırt. Halledeyim derken sana bir şey olursa?"],
+		["\"Herkes kendi derdine baksın, bana ne.\"", -5, "Sana ne mi? Burası senin de mahallen! Deden duysa..."]]],
+	"savas": ["Dertleş: çete savaşı", "Dün gece silah sesleri geldi. Annem pencereden çekti beni. Hırt... sen o işlerin içinde misin? Bana doğruyu söyle.", [
+		["\"Doğruyu söyleyeyim: evet. Ama dedemin ocağı için.\"", 3, "*uzun süre susuyor* ...En azından yalan söylemedin. Kendine dikkat et, olur mu? Her gece mesaj at."],
+		["\"Hayır, ben sadece çay ocağını işletiyorum.\"", -3, "Hırt, belindeki şeyi görmeyecek kadar saf değilim. Yalan söyleme bana."],
+		["\"Bu konuyu konuşmayalım.\"", 0, "Peki... Ama bir gün konuşacağız. Kaçamazsın."]]],
+	"anilar": ["Çocukluk anılarını aç", "Hatırlıyor musun, on yaşındayken parktaki dut ağacına çıkmıştın, inemedin. Ben de itfaiyeyi aramıştım! Bütün mahalle seyretti.", [
+		["\"Hatırlamaz olur muyum, beni kurtaran kahramansın.\"", 4, "*kahkaha atıyor* Kahraman! Sonra iki hafta benimle konuşmamıştın ama, utancından."],
+		["\"O ben değildim, yanlış hatırlıyorsun.\"", -1, "Tabii tabii... Fotoğrafı bile var, annemde duruyor. Göstereyim mi?"],
+		["\"Dut yine olgunlaşınca beraber çıkalım mı?\"", 5, "Ağaca mı? Bu yaşta? ...Olur. Ama bu sefer itfaiyeyi sen ararsın!"]]],
+	"gelecek": ["Geleceği konuş", "Bazen düşünüyorum... On yıl sonra nerede olacağız? Sen yine bu çay ocağında mısın, ben kreşte mi?", [
+		["\"Ben nerede olursam ol, yanımda sen olacaksın.\"", 6, "*yanakları kızarıyor* Böyle şeyleri birden söyleme! ...Ama söyle. Arada bir söyle."],
+		["\"Bilmiyorum, belki hapiste.\"", -4, "Şaka bile olsa söyleme bunu. Bir daha duymayayım."],
+		["\"Deniz kenarında bir ev, bahçesinde güller.\"", 4, "Güller mi? Benim güllerim gibi mi? ...Hırt, sen beni dinliyormuşsun."]]],
+}
+
+func _topics() -> void:
+	var ch: Array = []
+	for id in TOPICS:
+		var t: Array = TOPICS[id]
+		if int(Game.flags.get("hirt_topic_" + id, -1)) == Game.day:
+			continue
+		if id == "savas" and int(Game.flags.get("m_stage", 0)) < 3:
+			continue
+		ch.append([str(t[0]), func(): _topic(id)])
+	if ch.is_empty():
+		main.hud.show_dialog(NAME, "Bugün her şeyi konuştuk galiba... Yarın yine gel, sana anlatacak yeni şeylerim olur. " + love_bar(), [["Tamam.", func(): talk("hirtiye")]])
+		return
+	ch.append(["Geri", func(): talk("hirtiye")])
+	main.hud.show_dialog(NAME, "Neyi konuşalım? " + love_bar(), ch)
+
+func _topic(id: String) -> void:
+	var t: Array = TOPICS[id]
+	Game.flags["hirt_topic_" + id] = Game.day
+	var ch: Array = []
+	for r in t[2]:
+		var reply: Array = r
+		ch.append([str(reply[0]), func():
+			change_love(int(reply[1]))
+			main.hud.show_dialog(NAME, str(reply[2]) + "\n\n" + love_bar(), [["Başka bir şey konuşalım", func(): _topics()], ["Kapat", Callable()]])])
+	main.hud.show_dialog(NAME, str(t[1]), ch)
+
 func _compliment() -> void :
 	main.hud.show_dialog(NAME, "(Ne diyeceksin?)", [
 		["\"Bugün çok güzel görünüyorsun.\"", func(): _compl_result(3, "*gülümsüyor* Sadece bugün mü? ...Şaka şaka. Teşekkür ederim.")], 
@@ -259,8 +344,16 @@ func _compl_result(d: int, t: String) -> void :
 func _gift(id: String) -> void :
 	Game.remove_item(id)
 	Game.flags["hirt_gift_day"] = Game.day
-	change_love({"cicek": 7, "cikolata": 5, "kolye": 15}.get(id, 5))
+	change_love({"cicek": 7, "cikolata": 5, "kolye": 15, "buket": 9, "parfum": 12, "bilezik": 18, "kolonya": 3, "orkide": 10, "kol_saati": 8, "saksi": 4}.get(id, 5))
 	var t: = "Gül mü?! Kırmızı gül... *koklar* Bunu kurutup defterimin arasına koyacağım." if id == "cicek" else "Fındıklı çikolata! En sevdiğim! Nereden bildin? ...Yarısını sana ayırıyorum ama, al."
+	match id:
+		"buket": t = "Bu kadar çiçek benim için mi? Çiçekçi olduğumu unuttun galiba... Ama başkasından çiçek almak çok güzelmiş. *kokluyor*"
+		"parfum": t = "Parfüm! *bileğine sıkar* Mmm... Bunu sürünce aklına ben geleceğim, ona göre."
+		"bilezik": t = "Bilezik mi?! Hırt, annem görse 'kız istemeye mi geliyor bu' der. *koluna takar* ...Çok yakıştı ama, değil mi?"
+		"kolonya": t = "Limon kolonyası! Bayram gibi oldu. *ellerine döker* Ama bu sefer sen de koklayacaksın, gel."
+		"orkide": t = "Orkide... Bunu yaşatmak zordur, bilirsin. Ama ben bakarım, merak etme. Her baktığımda seni hatırlarım."
+		"saksi": t = "Saksıda menekşe! Kesme çiçek üç günde solar ama bu yaşar. Pencerenin önüne koyacağım, her sabah sularken seni düşüneceğim."
+		"kol_saati": t = "Saat mi? Ne yani, randevulara geç kalıyorum demek istiyorsun? ...Şaka şaka, çok güzel. Hep takacağım."
 	if id == "kolye":
 		t = "Bu... altın mı?! Hırt, sen deli misin? ...Tak bakalım boynuma. *aynaya bakar* Ölene kadar çıkarmayacağım. Ama annem sorarsa pazardan aldım, tamam mı?"
 	main.hud.show_dialog(NAME, t, [])
@@ -330,24 +423,57 @@ func visit_home(invited: bool = false) -> void :
 		else:
 			main.hud.show_dialog("Kapı", "Zile bastın. İçeriden Nermin Teyze'nin sesi: \"Kim o? ...Kızım evde değil evladım.\"", [])
 		return
+	if _door_busy:
+		return
+	_door_busy = true
 	Game.flags["hirt_visit"] = true
 	if Game.equipped != "":
 		Game.equip("")
+	# v0.30.0: dış kapı açılır, içeri girilir, içerideki kapı arkadan kapanır
 	Sfx.play("door", -6.0)
+	var dout = main.world.get_meta("hirtiye_door_out", null)
+	var tw: = PlacesBuilder.swing_door(main, dout, true, 0.3)
+	if tw:
+		await tw.finished
 	refresh(true)
 	main.player.teleport(main.world.points["hirtiye_in_spawn"], PI)
+	_door_after(dout, main.world.get_meta("hirtiye_door_in", null))
 	main.cam.snap_behind(0.0)
 	change_love(5)
 	Game.day_time = fmod(Game.day_time + 0.5, 24.0)
 	main.hud.show_dialog(NAME, "Gel, ayakkabılarını çıkar. Anne, Hırt geldi! ...Otur şuraya, çay getiriyorum. Lokum da var, gül lokumu.", [])
 
+var _door_busy: = false
+
+## Geçilen kapı anında kapanır; varılan taraftaki kapı açık görünür ve arkadan yavaşça kapanır.
+func _door_after(passed, arrived) -> void:
+	if passed != null and is_instance_valid(passed):
+		passed.rotation.y = float(passed.get_meta("closed_yaw", 0.0))
+	if arrived != null and is_instance_valid(arrived):
+		arrived.rotation.y = float(arrived.get_meta("closed_yaw", 0.0)) - 1.55 * float(arrived.get_meta("open_sign", 1.0))
+		await main.get_tree().create_timer(0.35, true).timeout
+		var tw: = PlacesBuilder.swing_door(main, arrived, false, 0.45)
+		if tw:
+			Sfx.play("door", -12.0, 0.9)
+			await tw.finished
+	_door_busy = false
+
 func leave_home() -> void :
 	if DemoGate.enabled():
 		return
+	if _door_busy:
+		return
+	_door_busy = true
+	# v0.30.0: kapı açılır, kapıdan çıkılır; dışarıda kapı arkadan kapanır
 	Sfx.play("door", -6.0)
+	var din = main.world.get_meta("hirtiye_door_in", null)
+	var tw: = PlacesBuilder.swing_door(main, din, true, 0.3)
+	if tw:
+		await tw.finished
 	Game.flags["hirt_visit"] = false
 	refresh(true)
 	main.player.teleport(main.world.points["hirtiye_door"] + F(Vector3(0, 0, -0.4)) + Vector3(0, 0.2, 0), _oyaw(PI))
+	_door_after(din, main.world.get_meta("hirtiye_door_out", null))
 	main.cam.snap_behind(_oyaw(PI))
 	if is_partner():
 		main.hud.show_notify("Hırtiye kapıda el sallıyor.")

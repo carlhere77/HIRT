@@ -83,7 +83,15 @@ func _person(pid: String, nm: String, look: Dictionary, spots: Dictionary, sched
 
 func person_pos(pid: String) -> Vector3:
 	if people.has(pid):
-		return people[pid].global_position
+		var ip: Node3D = people[pid]
+		# v0.45.1: dükkân kapalıyken (kişi görünmezken) konumu (0,0,0) kalıyordu → harita yanlış yeri gösteriyordu
+		if ip.visible and ip.global_position.length() > 1.0:
+			return ip.global_position
+		if main.world.shops.has(pid):
+			return main.world.shops[pid]["door_out"]
+		var sp: Dictionary = ip.get("spots").get("main", {}) if ip.get("spots") != null else {}
+		if sp.has("pos"):
+			return sp["pos"]
 	if main.world.shops.has(pid):
 		return main.world.shops[pid]["door_out"]
 	return main.world.points.get("pazar", Vector3(-35, 0, -125))
@@ -138,16 +146,23 @@ func _price(base: int, kind: String) -> int:
 	return int(round(p))
 
 func _buy_line(id: String, kind: String, extra: String = "") -> Array:
+	# v0.59.0: resimli liste + fotoğraflı ürün sayfası
 	var it: Dictionary = Game.ITEMS[id]
 	var price: = _price(int(it["fiyat"]), kind)
-	return ["%s — %d ₺%s" % [it["ad"], price, extra], func():
+	var who: String = SouthBuilder.KEEPERS.get(kind, "Esnaf")
+	return ProductArt.line(main.hud, who, id, str(it["ad"]) + extra, price, str(it.get("aciklama", "")), func():
 		if not Game.can_add(id):
 			main.hud.show_notify("Çantan dolu! (%d/%d yuva)" % [Game.slots_used(), Game.slots_max()])
 			return
 		if Game.spend(price):
 			Game.add_item(id)
 			main.hud.show_notify(str(it["ad"]) + " alındı.")
-		shop_menu(kind)]
+		shop_menu(kind), func(): shop_menu(kind))
+
+## v0.59.0: hizmet satırına resim
+func _ic(line: Array, art: String) -> Array:
+	line.append(ProductArt.icon(art))
+	return line
 
 func _harac(ch: Array, kind: String, who: String) -> void :
 	var zone: = Game.zone_at(main.world.shops[kind]["door_out"]) if main.world.shops.has(kind) else ""
@@ -178,6 +193,38 @@ func _grant_casino_access() -> void :
 	main._set_casino_door(true)
 	main.hud.show_dialog("Kahveci Rasim", "Tamam, seni tanıyorum. Arkadaki ahşap kapı artık açık. İçeride adımı anma.", [])
 
+## v0.60.0: kırtasiyeden hayır — mal adrese gönderilir, okulda/hastanede karşılığı görülür
+const HAYIR: = [
+	["sinif", "Çınaraltı İlkokulu: sınıfa defter-kalem kolisi", 250, 4, "m_hayir", "Koliyi yarın sabah okula bıraktırırım. Sınıftaki on iki çocuğun her birine defter, kalem, silgi. Öğretmen Hanım'a da not yazarım: \"Mahallenin delikanlısından.\""], 
+	["okul", "Çınaraltı İlkokulu: bütün okula kırtasiye yardımı", 900, 12, "m_hayir", "Allah razı olsun! Bütün okula yetecek kadar defter, kalem, boya, çanta... Kamyonetle götürtürüm. Müdür Bey seni duyunca çok sevinecek."], 
+	["hastane", "Hastanedeki çocuklara boyama kitabı ve boya", 180, 3, "m_boya", "Çocuk servisine boyama kitabı ve pastel boya gönderelim. Hastane yatağında gün geçmez; bunlar ilaç gibi gelir."], 
+]
+func hayir_menu(who: String, back: Callable) -> void:
+	var ch: Array = []
+	for h in HAYIR:
+		var hid: String = h[0]
+		var price: int = h[2]
+		var rep: int = h[3]
+		var line: String = h[5]
+		var done_today: bool = int(Game.flags.get("hayir_" + hid + "_gun", -10)) == Game.day
+		ch.append(["%s — %s" % [TranslationServer.translate(str(h[1])), TranslationServer.translate("bugün gönderildi") if done_today else "%d ₺" % price], func():
+			if int(Game.flags.get("hayir_" + hid + "_gun", -10)) == Game.day:
+				main.hud.show_notify("Bugün oraya zaten gönderdin; yarın yine gönderebilirsin.")
+				return
+			if not Game.spend(price, "Hayır: " + TranslationServer.translate(str(h[1]))):
+				return
+			Game.flags["hayir_" + hid + "_gun"] = Game.day
+			Game.flags["hayir_toplam"] = int(Game.flags.get("hayir_toplam", 0)) + price
+			if hid != "hastane":
+				# koli ertesi sabah okula ulaşır; sınıf kolisi 3 gün, okul yardımı 7 gün yeter
+				Game.flags["okul_bagis_gun"] = Game.day
+				Game.flags["okul_bagis_bitis"] = maxi(int(Game.flags.get("okul_bagis_bitis", -1)), Game.day + (3 if hid == "sinif" else 7))
+				Game.flags["okul_bagis"] = int(Game.flags.get("okul_bagis", 0)) + (1 if hid == "sinif" else 3)
+			Game.change_rep(rep, 0)
+			main.hud.show_dialog(who, line, [["Geri", back]]), ProductArt.icon(str(h[4]))])
+	ch.append(["Geri", back])
+	main.hud.show_dialog(who, "Nereye göndermek istersin? Parasını sen ver, malı ben hazırlayıp yerine ulaştırırım. Gönderenin adını da yazarım, merak etme.", ch)
+
 func shop_menu(kind: String) -> void :
 	if DemoGate.locked_shop(kind):
 		main.hud.show_notify(DemoGate.message(str(SouthBuilder.SHOPS[kind][0])))
@@ -195,61 +242,65 @@ func shop_menu(kind: String) -> void :
 	var kartal_held: bool = Game.zones.get("Çarşıbaşı", "") == "kartal"
 	match kind:
 		"kasap":
-			text = "Hoş geldin delikanlı. Kuzu eti tazedir, sabah kesildi. Annene götür, dua alırsın."
+			text = "Hoş geldin delikanlı. Kuzu eti tazedir, sabah kesildi. Babana götür, akşama mangal yakar; dua alırsın."
 			ch.append(_buy_line("et", kind))
-			ch.append(["Köfte porsiyonu ye — 55 ₺ (+45 can)", func():
+			ch.append(_ic(["Köfte porsiyonu ye — 55 ₺ (+45 can)", func():
 				if Game.spend(55):
 					Game.health = minf(100.0, Game.health + 45.0)
-					hud.show_dialog(who, "Izgaradan yeni indi, közlenmiş biberiyle. Afiyet olsun!\n\n(+45 can)", [])])
+					hud.show_dialog(who, "Izgaradan yeni indi, közlenmiş biberiyle. Afiyet olsun!\n\n(+45 can)", [])], "m_kofte"))
 		"firin":
 			text = "Ekmekler sıcak! Simit de var, poğaça da. Kartalların adamları da buradan alır ama parasını vermez..."
-			for id in ["ekmek", "simit", "pogaca"]:
+			for id in ["ekmek", "simit", "pogaca", "kurabiye"]:
 				ch.append(_buy_line(id, kind))
 		"eczane":
 			text = "Buyurun. Yine mi yara bere? Bu semtte en çok sargı bezi satıyorum, inanın."
-			for id in ["bandaj", "agri_kesici", "ilk_yardim"]:
+			for id in ["bandaj", "agri_kesici", "ilk_yardim", "vitamin", "kolonya"]:
 				ch.append(_buy_line(id, kind))
-			ch.append(["Pansuman yaptır — 50 ₺ (can dolar)", func():
+			ch.append(_ic(["Pansuman yaptır — 50 ₺ (can dolar)", func():
 				if Game.health >= 100.0:
 					hud.show_notify("Yaran yok, sağlığın yerinde.")
 				elif Game.spend(50):
 					Game.health = 100.0
-					hud.show_dialog(who, "Kıpırdama... Tamam. Dikiş gerekmez, ama bir hafta yumruk yok, anlaştık mı?\n\n(Can doldu)", [])])
+					hud.show_dialog(who, "Kıpırdama... Tamam. Dikiş gerekmez, ama bir hafta yumruk yok, anlaştık mı?\n\n(Can doldu)", [])], "m_pansuman"))
 		"kuyumcu":
 			text = "Hoş geldiniz. Altın hep altındır, delikanlı." + ("  (Sana %20 indirim.)" if Game.flags.get("zafer_indirim", false) else "")
-			ch.append(_buy_line("kolye", kind))
-			ch.append(_buy_line("yuzuk", kind))
+			if Game.flags.get("sevgili", false):
+				text += "\nHırtiye Hanım'a mı bakıyorsun? Bilezik kız tarafını çok sevindirir, söylemedi deme."
+			for id in ["kolye", "bilezik", "yuzuk", "kol_saati", "ceyrek", "parfum"]:
+				ch.append(_buy_line(id, kind))
 		"kahve":
 			text = "Otur bakalım. Çay, tavla, dedikodu... Hepsi bizde."
-			ch.append(["Arka taraftaki özel oda hakkında konuş", _casino_access_menu])
-			ch.append(["Çay iç — 5 ₺ (dayanıklılık dolar)", func():
+			ch.append(_ic(["Arka taraftaki özel oda hakkında konuş", _casino_access_menu], "m_ozel_oda"))
+			ch.append(_ic(["Çay iç — 5 ₺ (dayanıklılık dolar)", func():
 				if Game.spend(5):
 					Game.stamina = 100.0
 					Game.stamina_changed.emit(100.0)
-					hud.show_notify("İnce belli bardakta tavşan kanı çay...")])
-			ch.append(["Tavla oyna — 50 ₺ bahis", func(): _tavla(who)])
-			ch.append(["Kulak misafiri ol (Kartal dedikodusu) — 15 ₺", func():
+					hud.show_notify("İnce belli bardakta tavşan kanı çay...")], "m_cay"))
+			ch.append(_ic(["Tavla oyna — 50 ₺ bahis", func(): _tavla(who)], "m_tavla"))
+			ch.append(_ic(["Kulak misafiri ol (Kartal dedikodusu) — 15 ₺", func():
 				if Game.spend(15):
 					hud.show_dialog(who, ["Bıçkın Yaşar her akşam şuradaki masada oturur, sırtını duvara verir.", 
 						"Kartal Rıfat sitenin yönetim binasından çıkmaz; adamları B kapısından girer.", 
 						"Kuyumcu Zafer'e göz koymuşlar. Gece soyacaklarmış, Zafer polise gidemiyor.", 
 						"Pazarcılar haraçtan bıktı. Biri çıksa da Kartallara dur dese...", 
-						"Rıfat'ın pompalısı var. Saçması yakında insanı ikiye böler, uzakta işe yaramaz."].pick_random(), [])])
+						"Rıfat'ın pompalısı var. Saçması yakında insanı ikiye böler, uzakta işe yaramaz."].pick_random(), [])], "m_sohbet"))
 		"market":
 			text = "Hoş geldiniz! Kasaya geçebilirsiniz."
-			for id in ["simit", "ayran", "enerji", "cikolata", "canta"]:
+			for id in ["simit", "ayran", "su", "kola", "enerji", "cips", "dondurma", "cikolata", "canta"]:
 				if id == "canta" and Game.has_item("canta"):
 					continue
 				ch.append(_buy_line(id, kind))
 		"kebap":
 			text = "Abi hoş geldin! Acılı dürüm mü, porsiyon mu?"
 			ch.append(_buy_line("durum", kind, "  (paket)"))
-			ch.append(["Oturup porsiyon ye — 80 ₺ (can ve dayanıklılık dolar)", func():
+			ch.append(_buy_line("lahmacun", kind))
+			ch.append(_buy_line("ayran", kind))
+			ch.append(_ic(["Oturup porsiyon ye — 80 ₺ (can ve dayanıklılık dolar)", func():
 				if Game.spend(80):
 					Game.health = 100.0
 					Game.stamina = 100.0
 					Game.stamina_changed.emit(100.0)
-					hud.show_dialog(who, "Pilav üstü döner, yanında közlenmiş domates. Ayran benden!\n\n(Can ve dayanıklılık doldu)", [])])
+					hud.show_dialog(who, "Pilav üstü döner, yanında közlenmiş domates. Ayran benden!\n\n(Can ve dayanıklılık doldu)", [])], "m_kebap"))
 		"spor":
 			# v0.24.3: salon ücretsiz; antrenman aletlerin başında yapılır (gym.gd)
 			if main.get("gym") != null:
@@ -258,7 +309,9 @@ func shop_menu(kind: String) -> void :
 			text = "Burada kas satılmaz, kazanılır."
 		"cicekci":
 			text = "Taze çiçekler geldi. Birine götürmek istersen buket yapayım."
-			for id in ["cicek", "buket", "saksi"]:
+			if Game.flags.get("sevgili", false):
+				text += "\nHırtiye için mi? Kırmızı gülü çok sever; saksıda menekşe de götürebilirsin, solmaz."
+			for id in ["cicek", "buket", "saksi", "orkide"]:
 				ch.append(_buy_line(id, kind))
 		"terzi":
 			text = "Ölçüne göre ceket ve takım diktim. Satın alınca hemen giyebilirsin."
@@ -271,22 +324,23 @@ func shop_menu(kind: String) -> void :
 						shop_menu(kind)])
 		"ayakkabi":
 			text = "Yeni ayakkabılar geldi. Aldığın rengi sonra ücretsiz değiştirebilirsin."
-			ch.append(["Ayakkabılara bak", func(): _shoe_menu()])
+			ch.append(_ic(["Ayakkabılara bak", func(): _shoe_menu()], "m_ayakkabi"))
 		"sigorta":
 			var days_left: = maxi(0, int(Game.flags.get("roadside_until", 0)) - Game.day + 1)
 			text = "Yol yardım poliçesi, Kemal'den günlük araç çağırma ücretini karşılar. %s" % ("Kalan %d gün." % days_left if days_left > 0 else "Şu an poliçen yok.")
-			ch.append(["7 günlük yol yardım sigortası — 300 ₺", func():
+			ch.append(_ic(["7 günlük yol yardım sigortası — 300 ₺", func():
 				if Game.spend(300, "Yol yardım sigortası"):
 					Game.flags["roadside_until"] = maxi(Game.day - 1, int(Game.flags.get("roadside_until", 0))) + 7
 					hud.show_notify("Yol yardım poliçen başladı. Kemal'in araç çağırma ücreti karşılanacak.")
-					shop_menu(kind)])
+					shop_menu(kind)], "m_sigorta"))
 		"zuccaciye":
 			text = "Cam ve porselenler vitrinde. Taşıması dikkat ister."
-			for id in ["vazo", "fincan"]:
+			text += "\nAnnene hediye mi? Çay takımına bak; annelerin gözü hep ondadır."
+			for id in ["cay_takimi", "fincan", "vazo", "sekerlik"]:
 				ch.append(_buy_line(id, kind))
 		"bufe":
 			text = "Sıcak simit, soğuk ayran, enerji içeceği... Ne alırsın?"
-			for id in ["simit", "ayran", "enerji", "cikolata"]:
+			for id in ["tost", "simit", "ayran", "su", "kola", "enerji", "cips", "cikolata"]:
 				ch.append(_buy_line(id, kind))
 		"nalbur":
 			text = "Alet, sopa, çanta... İşe yarayacak ne varsa var."
@@ -295,39 +349,61 @@ func shop_menu(kind: String) -> void :
 				ch.append(_buy_line("canta", kind))
 		"kirtasiye":
 			text = "Defter ve kalemler rafta. İstersen mahalle haritasını da işaretleyeyim."
-			for id in ["not_defteri", "kalem_seti"]:
+			text += "\nÇınaraltı İlkokulu'nun çocukları buradan alışveriş eder; çoğunun defteri kalemi eksik, garibanlar."
+			for id in ["okul_defteri", "kursun_kalem", "not_defteri", "kalem_seti", "ajanda"]:
 				ch.append(_buy_line(id, kind))
-			ch.append(["İşaretli mahalle haritası — 80 ₺ (bugünlük)", func(): _retail_map(80, kind)])
+			ch.append(_ic(["Hayır gönder (okula, hastaneye)", func(): hayir_menu(who, func(): shop_menu(kind))], "m_hayir"))
+			ch.append(_ic(["İşaretli mahalle haritası — 80 ₺ (bugünlük)", func(): _retail_map(80, kind)], "m_harita"))
 		"telefoncu":
-			var tier: = int(Game.flags.get("phone_tier", 0))
-			text = "Teşhirde iki telefon var. Kılıf, kulaklık ve harita veri paketi de satıyoruz. %s" % ("Telefonun: Nova Pro." if tier == 2 else "Telefonun: Nova X." if tier == 1 else "Yeni telefonun yok.")
-			for model in [["Nova X", 1, 650], ["Nova Pro", 2, 1200]]:
-				var phone_name: String = model[0]
-				var level: int = model[1]
-				var price: int = model[2]
-				ch.append(["%s — %s (harita paketi +%d gün)" % [phone_name, "sende" if tier >= level else "%d ₺" % price, level], func():
-					if int(Game.flags.get("phone_tier", 0)) >= level:
-						hud.show_notify("Bu telefon sende.")
-					elif Game.spend(price, "Telefoncu: " + phone_name):
+			# v0.28.0: yeni telefon modelleri ve kılıflar
+			var tier: = PhoneUI.tier()
+			text = "Teşhirde yeni modeller var, kılıf da çeşit çeşit. Telefonun: %s." % PhoneUI.MODELS[tier]["ad"]
+			for lv in range(1, PhoneUI.MODELS.size()):
+				var md: Dictionary = PhoneUI.MODELS[lv]
+				var level: int = lv
+				var price: int = int(md["fiyat"])
+				ch.append(_ic(["%s — %s\n   %s" % [md["ad"], "sende" if tier >= level else "%d ₺" % price, md["ozellik"]], func():
+					if PhoneUI.tier() >= level:
+						hud.show_notify("Bu telefon ya da daha iyisi sende.")
+					elif Game.spend(price, "Telefoncu: " + str(md["ad"])):
 						Game.flags["phone_tier"] = level
-						hud.show_notify("%s etkinleştirildi." % phone_name)
-						shop_menu(kind)])
-			for id in ["telefon_kilifi", "kulaklik"]:
-				ch.append(_buy_line(id, kind))
-			ch.append(["Telefon harita paketi — 100 ₺ (%d gün)" % (2 + tier), func(): _retail_map(100, kind, 1 + tier)])
+						if main.get("phone") != null:
+							main.phone.apply_style()
+						hud.show_notify("%s kutusundan çıktı! Yeni uygulamalar telefonunda." % md["ad"])
+						shop_menu(kind)], "m_telefon"))
+			var owned: Array = Game.flags.get("tel_cases", [])
+			for cid in PhoneUI.CASES.keys():
+				if cid == "":
+					continue
+				var cd: Array = PhoneUI.CASES[cid]
+				var cid2: String = cid
+				ch.append(_ic(["Kılıf: %s — %s" % [cd[0], "sende" if owned.has(cid) else "%d ₺" % int(cd[1])], func():
+					var ow: Array = Game.flags.get("tel_cases", [])
+					if not ow.has(cid2):
+						if not Game.spend(int(PhoneUI.CASES[cid2][1]), "Telefoncu: kılıf"):
+							return
+						ow.append(cid2)
+						Game.flags["tel_cases"] = ow
+					Game.flags["tel_case"] = cid2
+					if main.get("phone") != null:
+						main.phone.apply_style()
+					hud.show_notify("Kılıf takıldı: " + str(PhoneUI.CASES[cid2][0]))
+					shop_menu(kind)], "telefon_kilifi"))
+			ch.append(_buy_line("kulaklik", kind))
+			ch.append(_ic(["Telefon harita paketi — 100 ₺ (%d gün)" % (2 + tier), func(): _retail_map(100, kind, 1 + tier)], "m_harita"))
 		"doviz":
 			text = "Kur tabelada sabit: USD satış 50 / alış 45, EUR satış 58 / alış 52 ₺."
 			for id in ["usd", "eur"]:
 				ch.append(_buy_line(id, kind))
 				var money_id: String = id
 				var value: = 45 if id == "usd" else 52
-				ch.append(["1 %s bozdur — %d ₺" % ["USD" if id == "usd" else "EUR", value], func():
+				ch.append(_ic(["1 %s bozdur — %d ₺" % ["USD" if id == "usd" else "EUR", value], func():
 					if not Game.has_item(money_id):
 						hud.show_notify("Çantanda bu döviz yok.")
 						return
 					Game.remove_item(money_id)
 					Game.add_money(value, "Döviz bozdurma")
-					shop_menu(kind)])
+					shop_menu(kind)], "m_sat"))
 	if kartal_held and kind != "spor":
 		text += "\n\n(Kısık sesle) Kartallar her hafta uğruyor... Sen Cemil'in adamısın değil mi? Bir şey yapın artık."
 	_harac(ch, kind, who)
@@ -392,24 +468,29 @@ func _tavla(who: String) -> void :
 		main.hud.show_dialog(who, ["Hep yek geldi, hep yek! Bu zarlar bozuk.", "Mars oldun evlat. Bir daha mı?"].pick_random() + "\n\n(-50 ₺)", [])
 
 func pazar_menu(pid: String) -> Array:
+	# v0.59.0: pazar tezgâhı resimli, daha çok meyve
 	var ch: Array = []
-	ch.append(_pazar_line("elma", pid))
-	ch.append(["Mevsim meyvesi tabağı ye — 15 ₺ (+20 dayanıklılık)", func():
+	for id in ["elma", "portakal", "muz"]:
+		ch.append(_pazar_line(id, pid))
+	ch.append(_ic(["Mevsim meyvesi tabağı ye — 15 ₺ (+20 dayanıklılık)", func():
 		if Game.spend(15):
 			Game.regen_stamina(20.0)
-			main.hud.show_notify("Mandalina, nar, ayva... Bal gibi.")])
+			main.hud.show_notify("Mandalina, nar, ayva... Bal gibi.")], "m_meyve_tabagi"))
+	ch.append(_ic(["Meyve sepeti — 90 ₺ (annene götür)", func():
+		if Game.buy_item("meyve_sepeti"):
+			main.hud.show_notify("Sepeti doldurdu, üstüne bir de nar koydu.")], "meyve_sepeti"))
 	ch.append(["Kapat", Callable()])
 	return ch
 
 func _pazar_line(id: String, pid: String) -> Array:
 	var it: Dictionary = Game.ITEMS[id]
-	return ["%s ×3 — %d ₺" % [it["ad"], int(it["fiyat"]) * 3], func():
+	return ["%s ×3 — %d ₺" % [tr(it["ad"]), int(it["fiyat"]) * 3], func():
 		if not Game.can_add(id, 3):
 			main.hud.show_notify("Çantan dolu!")
 			return
 		if Game.spend(int(it["fiyat"]) * 3):
 			Game.add_item(id, 3)
-			main.hud.show_notify("Üç elma aldın.")]
+			main.hud.show_notify(tr("%s ×3 aldın.") % tr(it["ad"])), ProductArt.icon(id)]
 
 func _bekci() -> void :
 	var st: int = main.missions.stage()

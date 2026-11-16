@@ -21,10 +21,10 @@ var _hair: MultiMeshInstance3D
 var _detail_crowd: Node3D
 var _performer: Node3D
 var _stage_model: HumanModel
-var _uzi_npc: NPC
-var _uzi_prior_visible: = true
-var _uzi_prior_mode: = Node.PROCESS_MODE_INHERIT
-var _uzi_hidden: = false
+var _old_star_npc: NPC
+var _old_star_visible: = true
+var _old_star_mode: = Node.PROCESS_MODE_INHERIT
+var _old_star_hidden: = false
 var _track_player: AudioStreamPlayer3D
 var _song_label: Label3D
 var _song_index: = -1
@@ -48,7 +48,7 @@ static func is_concert_day(day: int = -1) -> bool:
 
 ## v0.23.2: Konser takvimi 18–23 arası başlar; ama sahne zamanla değil şarkılarla yürür.
 ## Her şarkı sonuna kadar çalar, sıradaki şarkı ancak o bitince başlar. 23.00 olunca çalan şarkı
-## bitene kadar Uzi sahnede kalır (kapanış). Sabah 04.00–18.00 arası her durumda kapanır.
+## bitene kadar solist sahnede kalır (kapanış). Sabah 04.00–18.00 arası her durumda kapanır.
 static var _running: = false
 
 static func scheduled_now() -> bool:
@@ -158,7 +158,7 @@ func _create_crowd() -> void :
 		node.material_override = crowd_mat
 
 func _create_performer() -> void :
-	_uzi_npc = null
+	_old_star_npc = null
 	_performer = Node3D.new()
 	_performer.position = Vector3(236, 1.55, -188)
 	add_child(_performer)
@@ -242,7 +242,7 @@ func _on_song_finished() -> void :
 	if not _running:
 		return
 	if not scheduled_now():
-		# kapanış şarkısı bitti: Uzi sahneden iner
+		# kapanış şarkısı bitti: solist sahneden iner
 		if main.player and main.player.global_position.distance_to(Vector3(236, 0, -150)) < 120.0:
 			main.hud.show_notify("Konser bitti. Bulvar Orkestrası seyirciyi selamlayıp sahneden indi.")
 		_end_concert()
@@ -279,19 +279,19 @@ func _set_song(index: int) -> void :
 	_track_player.stream = stream
 	_track_player.play()
 
-func _sync_uzi(on_stage: bool) -> void :
-	if not is_instance_valid(_uzi_npc):
+func _sync_old_star(on_stage: bool) -> void :
+	if not is_instance_valid(_old_star_npc):
 		return
-	if on_stage and not _uzi_hidden:
-		_uzi_prior_visible = _uzi_npc.visible
-		_uzi_prior_mode = _uzi_npc.process_mode
-		_uzi_npc.visible = false
-		_uzi_npc.process_mode = Node.PROCESS_MODE_DISABLED
-		_uzi_hidden = true
-	elif not on_stage and _uzi_hidden:
-		_uzi_npc.visible = _uzi_prior_visible
-		_uzi_npc.process_mode = _uzi_prior_mode
-		_uzi_hidden = false
+	if on_stage and not _old_star_hidden:
+		_old_star_visible = _old_star_npc.visible
+		_old_star_mode = _old_star_npc.process_mode
+		_old_star_npc.visible = false
+		_old_star_npc.process_mode = Node.PROCESS_MODE_DISABLED
+		_old_star_hidden = true
+	elif not on_stage and _old_star_hidden:
+		_old_star_npc.visible = _old_star_visible
+		_old_star_npc.process_mode = _old_star_mode
+		_old_star_hidden = false
 
 func _process(delta: float) -> void :
 	_tick -= delta
@@ -315,7 +315,7 @@ func _refresh(force: bool = false) -> void :
 	var now: = is_concert_time()
 	if not force and now == _active:
 		if now:
-			_sync_uzi(true)
+			_sync_old_star(true)
 			if _playlist().is_empty():
 				_set_song(_song_for_hour())
 			elif _track_player.stream != null and not _track_player.playing and not get_tree().paused:
@@ -330,7 +330,7 @@ func _refresh(force: bool = false) -> void :
 	_heads.multimesh.visible_instance_count = _count if now else 0
 	_hair.multimesh.visible_instance_count = _count if now else 0
 	_performer.visible = now
-	_sync_uzi(now)
+	_sync_old_star(now)
 	if now:
 		if _song_index < 0:
 			_start_concert()
@@ -394,8 +394,8 @@ func chief_talk() -> void :
 func vip_talk() -> void :
 	main.hud.show_dialog("VIP Salonu · Sahne Arkası", "Sahnenin hemen arkasında: deri koltuklar, özel bar, sahneden canlı yayın ve sanatçı odası. Konser günlerinde yalnız VIP listesindekiler girer.", [["Kapat", Callable()]])
 
-## v0.22.8: Sahne arkası (VIP) karşılaması — konser saatinde VIP salonuna giren oyuncuyu Uzi karşılar
-## (demo hikâyesinin 5. adımında bunu DemoStory yapar). O sırada sahnedeki Uzi gizlenir (sahne arası).
+## v0.22.8: Sahne arkası (VIP) karşılaması — konser saatinde VIP salonuna giren oyuncuyu Solist Deniz karşılar
+## (demo hikâyesinin 5. adımında bunu DemoStory yapar). O sırada sahnedeki solist gizlenir (sahne arası).
 var _vip_host: Node3D
 func _has_vip() -> bool:
 	return bool(Game.flags.get("concert_vip_pass", false)) or int(Game.flags.get("concert_vip_day", -1)) == Game.day
@@ -408,7 +408,7 @@ func _backstage_check() -> void :
 		return
 	var demo_handles: bool = main.get("demo_story") != null and main.demo_story.step() == 5 and not Game.flags.has("demo_vip_met_day")
 	var greeted: bool = int(Game.flags.get("demo_vip_met_day", -1)) == Game.day
-	if not is_concert_time() or demo_handles or greeted or not main.world.points.has("konser_vip_uzi"):
+	if not is_concert_time() or demo_handles or greeted or not main.world.points.has("konser_vip_host"):
 		_hide_vip_host()
 		return
 	var p: Vector3 = main.player.global_position
@@ -416,7 +416,7 @@ func _backstage_check() -> void :
 		_hide_vip_host()
 		return
 	_show_vip_host()
-	if p.distance_to(main.world.points["konser_vip_uzi"]) < 3.6 and not main.hud.dialog_open():
+	if p.distance_to(main.world.points["konser_vip_host"]) < 3.6 and not main.hud.dialog_open():
 		var line: = "Hoş geldin kardeşim! VIP'e geçtiğine sevindim. Bu gece benim misafirimsin; bardan ne istersen benden. Birazdan tekrar sahnedeyim." if _has_vip() else "Selam! Burası sahne arkası ama madem geldin, bir merhaba diyelim. Bardan bir şey iç, keyfine bak."
 		main.hud.show_dialog("Solist Deniz · VIP", line, [["Eyvallah, iyi konserler.", func():
 			Game.flags["demo_vip_met_day"] = Game.day
@@ -457,7 +457,7 @@ func _show_vip_host() -> void :
 		_vip_host.setup_appearance(npc.model.look.duplicate(true))
 	elif _stage_model:
 		_vip_host.setup_appearance(_stage_model.look.duplicate(true))
-	_vip_host.global_position = main.world.points["konser_vip_uzi"]
+	_vip_host.global_position = main.world.points["konser_vip_host"]
 	_vip_host.rotation.y = PI * 0.5
 	_vip_host.set_pose("talk")
 	_performer.visible = false
@@ -510,7 +510,7 @@ func backstage_guard_talk() -> void :
 		"VIP listesindesin. Konser günü sahne arkası açık olur." if vip else "Sahne arkası yalnız VIP listesindekilere açık.")
 	main.hud.show_dialog("Sahne Arkası Güvenliği", msg, [["Kapat", Callable()]])
 
-## Bar: içki satın al (hemen iç ya da çantaya koy). VIP barında Uzi'nin misafiri olunca konser günü içkiler ikram.
+## Bar: içki satın al (hemen iç ya da çantaya koy). VIP barında solistin misafiri olunca konser günü içkiler ikram.
 const BAR_MENU: = ["bira", "raki", "viski", "kokteyl", "ayran"]
 func bar_talk(vip: bool = false) -> void :
 	var treat: bool = vip and int(Game.flags.get("demo_vip_met_day", -1)) == Game.day

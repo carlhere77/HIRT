@@ -2,14 +2,15 @@ extends RefCounted
 ## v0.23.2: Hırt Çay Ocağı'nın arka sol köşesinde bize ait ofis.
 ## Duvarda Atatürk portresi ve Türk bayrağı, dedenin masası ve bilgisayar,
 ## karşıda iki misafir sandalyesi, küçük sehpa ve ikramlar.
+## v0.28.1: ofis büyüdü (11.1 x 4.7 m): doğuya oturma köşesi (kanepe, TV, kitaplık), kapı doğu uca alındı.
 
 const X0: = -44.7      # iç batı duvarı yüzü
-const X1: = -35.5      # ofisin doğu bölmesi
-const Z0: = 19.2       # ofisin ön (güney) bölmesi
+const X1: = -33.6      # ofisin doğu bölmesi (v0.28.1: -35.5 -> -33.6)
+const Z0: = 18.5       # ofisin ön (güney) bölmesi (v0.28.1: 19.2 -> 18.5)
 const Z1: = 23.2       # iç arka duvar yüzü
 const H: = 4.6
-const DOOR_A: = -37.5
-const DOOR_B: = -36.2
+const DOOR_A: = -35.3
+const DOOR_B: = -34.0
 const SEAT: = Vector3(-43.4, 0.0, 21.2)        # bizim koltuk (yüzü +x'e)
 const GUEST_A: = Vector3(-40.3, 0.0, 20.35)    # misafir sandalyeleri (yüzü -x'e)
 const GUEST_B: = Vector3(-40.3, 0.0, 22.05)
@@ -44,15 +45,9 @@ static func build(w) -> void:
 	w.box(Vector3(0.8, 0.7, 0.08), Vector3(-42.55, 0.38, SEAT.z - 0.78), dark)
 	w.box(Vector3(0.8, 0.7, 0.08), Vector3(-42.55, 0.38, SEAT.z + 0.78), dark)
 	w.box(Vector3(0.06, 0.6, 1.5), Vector3(-42.15, 0.43, SEAT.z), dark, false)
-	w.box(Vector3(0.55, 0.1, 0.55), SEAT + Vector3(-0.05, 0.46, 0), leather, false)
-	w.box(Vector3(0.1, 0.75, 0.55), SEAT + Vector3(-0.32, 0.88, 0), leather, false)
-	w.cylinder(0.05, 0.4, SEAT + Vector3(-0.05, 0.2, 0), Tex.color_mat(Color(0.1, 0.1, 0.1), 0.4), false)
-	# bilgisayar
-	w.box(Vector3(0.06, 0.42, 0.68), Vector3(-42.3, 1.05, SEAT.z), Tex.color_mat(Color(0.05, 0.05, 0.06), 0.3), false)
-	w.box(Vector3(0.01, 0.36, 0.62), Vector3(-42.335, 1.05, SEAT.z), Tex.emissive_mat(Color(0.25, 0.5, 0.85), 0.9), false)
-	w.box(Vector3(0.12, 0.2, 0.08), Vector3(-42.3, 0.86, SEAT.z), Tex.color_mat(Color(0.05, 0.05, 0.06), 0.3), false)
-	w.box(Vector3(0.16, 0.02, 0.48), Vector3(-42.75, 0.8, SEAT.z), Tex.color_mat(Color(0.1, 0.1, 0.11), 0.5), false)
-	w.box(Vector3(0.1, 0.02, 0.07), Vector3(-42.72, 0.8, SEAT.z + 0.38), Tex.color_mat(Color(0.1, 0.1, 0.11), 0.5), false)
+	# v0.42.0: deri yönetici koltuğu ve gerçekçi bilgisayar düzeni
+	DeskSetup.chair(w, SEAT + Vector3(-0.05, 0, 0), PI * 0.5, Color(0.32, 0.12, 0.08))
+	DeskSetup.build(w, Vector3(-42.55, 0.79, SEAT.z), PI * 0.5, 0.85, 1.7, true)
 	# masa üstü: dedenin fotoğrafı, masa bayrağı, çay, isimlik
 	w.box(Vector3(0.03, 0.26, 0.2), Vector3(-42.3, 0.92, SEAT.z - 0.62), gold, false)
 	w.box(Vector3(0.01, 0.2, 0.15), Vector3(-42.32, 0.92, SEAT.z - 0.62), Tex.color_mat(Color(0.55, 0.45, 0.32), 0.9), false)
@@ -101,9 +96,7 @@ static func build(w) -> void:
 	w.box(Vector3(0.03, 0.12, 0.8), Vector3(X0 + 0.06, 1.5, SEAT.z), brass, false)
 	w.label("Mustafa Kemal ATATÜRK", Vector3(X0 + 0.085, 1.5, SEAT.z), 14, Color(0.12, 0.08, 0.02), PI * 0.5, 0)
 	# dolap, kasa, saksı
-	w.box(Vector3(0.45, 2.0, 1.1), Vector3(-36.1, 1.0, 22.5), wood)
-	for k in 3:
-		w.box(Vector3(0.02, 0.05, 1.0), Vector3(-36.34, 0.6 + k * 0.6, 22.5), dark, false)
+	_lounge(w, wood, dark, leather, brass)
 	w.box(Vector3(0.55, 0.6, 0.5), Vector3(-44.2, 0.3, 22.7), Tex.color_mat(Color(0.18, 0.2, 0.2), 0.35, 0.7))
 	w.cylinder(0.04, 0.03, Vector3(-43.92, 0.38, 22.7), brass, false)
 	w.cylinder(0.2, 0.4, Vector3(-44.2, 0.2, 19.6), Tex.color_mat(Color(0.5, 0.3, 0.18), 0.8), false)
@@ -111,9 +104,66 @@ static func build(w) -> void:
 	# ışık
 	w.box(Vector3(0.5, 0.05, 0.5), Vector3(-41.6, H - 0.05, SEAT.z), Tex.emissive_mat(Color(1.0, 0.92, 0.75), 1.2), false)
 	InteriorBuilder.omni(w, Vector3(-41.6, H - 0.6, SEAT.z), 7.0, 1.1, Color(1.0, 0.9, 0.72))
+	InteriorBuilder.omni(w, Vector3(-36.6, H - 0.6, 20.9), 6.0, 0.9, Color(1.0, 0.9, 0.72))
+	w.box(Vector3(0.5, 0.05, 0.5), Vector3(-36.6, H - 0.05, 20.9), Tex.emissive_mat(Color(1.0, 0.92, 0.75), 1.2), false)
 	w.points["ofis_pc"] = SEAT
 	w.points["ofis_misafir"] = GUEST_A
 	w.points["ofis_kapi"] = Vector3((DOOR_A + DOOR_B) * 0.5, 0, Z0 - 1.0)
+
+## v0.28.1: genişleyen doğu kısmı: deri kanepe takımı, TV ünitesi, kitaplık, dolap, su sebili, halı
+static func _lounge(w, wood: Material, dark: Material, leather: Material, brass: Material) -> void:
+	var black: = Tex.color_mat(Color(0.04, 0.04, 0.05), 0.3)
+	var cream: = Tex.color_mat(Color(0.88, 0.82, 0.7), 0.85)
+	# halı
+	w.box(Vector3(3.2, 0.021, 2.4), Vector3(-36.9, 0.078, 21.3), Tex.color_mat(Color(0.18, 0.22, 0.38), 0.95), false)
+	w.box(Vector3(2.9, 0.022, 2.1), Vector3(-36.9, 0.079, 21.3), Tex.color_mat(Color(0.62, 0.48, 0.24), 0.95), false)
+	# üçlü kanepe (arka duvara yaslı, yüzü güneye)
+	var sp: = Vector3(-36.9, 0, 22.55)
+	w.box(Vector3(2.3, 0.42, 0.85), sp + Vector3(0, 0.21, 0), leather)
+	w.box(Vector3(2.3, 0.55, 0.2), sp + Vector3(0, 0.7, 0.33), leather, false)
+	for dx in [-1.2, 1.2]:
+		w.box(Vector3(0.18, 0.62, 0.85), sp + Vector3(dx, 0.31, 0), leather, false)
+	for k in 3:
+		w.box(Vector3(0.7, 0.1, 0.62), sp + Vector3(-0.75 + k * 0.75, 0.47, -0.05), Tex.color_mat(Color(0.38, 0.15, 0.1), 0.5), false)
+	# tekli koltuk (batıda, yüzü doğuya)
+	var ap: = Vector3(-38.9, 0, 21.0)
+	w.box(Vector3(0.8, 0.42, 0.8), ap + Vector3(0, 0.21, 0), leather)
+	w.box(Vector3(0.18, 0.55, 0.8), ap + Vector3(-0.32, 0.7, 0), leather, false)
+	# orta sehpa: cam üst, tavla, tespih, çay
+	var ct: = Vector3(-36.9, 0, 21.15)
+	w.box(Vector3(1.2, 0.04, 0.6), ct + Vector3(0, 0.42, 0), Tex.color_mat(Color(0.75, 0.85, 0.88, 0.5), 0.05, 0.3), false)
+	for dx in [-0.55, 0.55]:
+		for dz in [-0.25, 0.25]:
+			w.box(Vector3(0.04, 0.4, 0.04), ct + Vector3(dx, 0.2, dz), brass, false)
+	w.box(Vector3(0.5, 0.05, 0.3), ct + Vector3(-0.25, 0.465, 0), Tex.color_mat(Color(0.55, 0.32, 0.12), 0.5), false)
+	w.cylinder(0.035, 0.09, ct + Vector3(0.3, 0.49, 0.1), Tex.color_mat(Color(0.7, 0.22, 0.08, 0.85), 0.1), false)
+	w.cylinder(0.035, 0.09, ct + Vector3(0.42, 0.49, -0.08), Tex.color_mat(Color(0.7, 0.22, 0.08, 0.85), 0.1), false)
+	# TV ünitesi + duvar TV'si (ön bölme iç yüzünde, yüzü kuzeye)
+	var tv: = Vector3(-36.9, 0, Z0 + 0.3)
+	w.box(Vector3(2.0, 0.5, 0.42), tv + Vector3(0, 0.25, 0.05), dark)
+	w.box(Vector3(1.6, 0.92, 0.06), tv + Vector3(0, 1.55, -0.08), black, false)
+	w.box(Vector3(1.5, 0.84, 0.01), tv + Vector3(0, 1.55, -0.04), Tex.emissive_mat(Color(0.12, 0.35, 0.22), 0.7), false)
+	w.label("HIRT TV · MAÇ ÖZETİ", tv + Vector3(0, 1.55, -0.03), 18, Color(1, 1, 1), 0, 2)
+	# kitaplık (doğu bölmesine yaslı)
+	var bk: = Vector3(X1 - 0.25, 0, 22.3)
+	w.box(Vector3(0.4, 2.2, 1.5), bk + Vector3(0, 1.1, 0), wood)
+	for k in 4:
+		w.box(Vector3(0.36, 0.03, 1.42), bk + Vector3(-0.02, 0.45 + k * 0.5, 0), dark, false)
+		for b in 7:
+			var bc: Color = [Color(0.55, 0.12, 0.1), Color(0.12, 0.25, 0.45), Color(0.2, 0.4, 0.2), Color(0.7, 0.55, 0.25)][(b + k) % 4]
+			w.box(Vector3(0.24, 0.32, 0.1), bk + Vector3(-0.06, 0.63 + k * 0.5, -0.55 + b * 0.17), Tex.color_mat(bc, 0.8), false)
+	# dosya dolabı ve su sebili (doğu bölmesi, kapının kuzeyinde)
+	w.box(Vector3(0.5, 1.3, 0.6), Vector3(X1 - 0.3, 0.65, 20.4), Tex.color_mat(Color(0.45, 0.47, 0.5), 0.4, 0.6))
+	for k in 3:
+		w.box(Vector3(0.02, 0.05, 0.3), Vector3(X1 - 0.56, 0.3 + k * 0.4, 20.4), brass, false)
+	w.box(Vector3(0.32, 1.0, 0.32), Vector3(X1 - 0.25, 0.5, 19.5), cream)
+	w.cylinder(0.14, 0.4, Vector3(X1 - 0.25, 1.2, 19.5), Tex.color_mat(Color(0.55, 0.75, 0.95, 0.55), 0.05, 0.2), false)
+	# duvarda saat ve mahalle haritası
+	w.cylinder(0.24, 0.03, Vector3(-38.4, 3.0, Z1 - 0.03), cream, false)
+	w.box(Vector3(1.4, 0.95, 0.03), Vector3(-36.9, 2.55, Z1 - 0.03), Tex.color_mat(Color(0.82, 0.78, 0.62), 0.9), false)
+	w.label("MAHALLE HARİTASI", Vector3(-36.9, 3.1, Z1 - 0.05), 14, Color(0.2, 0.12, 0.05), PI, 0)
+	for k in 6:
+		w.box(Vector3(0.06, 0.06, 0.01), Vector3(-37.4 + (k % 3) * 0.45, 2.3 + (k / 3) * 0.35, Z1 - 0.05), Tex.color_mat(Color(0.85, 0.1, 0.1), 0.5), false)
 
 static func _flag_quad(w, pos: Vector3, size: Vector2, yaw: float) -> void:
 	var mi: = MeshInstance3D.new()

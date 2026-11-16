@@ -198,9 +198,11 @@ func report_incident(e: Dictionary, direct: bool, _reporter: Node) -> void :
 	if incidents.size() > 20:
 		incidents.pop_front()
 	suspect_outfit = inc["outfit"]
+	var masked: bool = bool(Game.OUTFITS.get(str(inc["outfit"]), {}).get("maske", false))
 	if direct:
-		suspicion = minf(100.0, suspicion + sev * 8.0)
-		Game.add_wanted(2 if sev >= 4.0 else 1, "Polis olayı gördü: " + WorldEvents.CRIME_NAMES.get(e["type"], e["type"]))
+		# v0.27.9: hırsız maskesiyle yüzün tanınmaz — şüphe yarı, en fazla 1 yıldız
+		suspicion = minf(100.0, suspicion + sev * (4.0 if masked else 8.0))
+		Game.add_wanted(1 if masked else (2 if sev >= 4.0 else 1), "Polis olayı gördü: " + WorldEvents.CRIME_NAMES.get(e["type"], e["type"]))
 		last_seen = _player_pos()
 		last_seen_t = 0.0
 		return
@@ -529,6 +531,11 @@ func arrest_player(_o: Node, surrender: bool = false) -> void :
 	_bust_t = 0.0
 	var sev: = maxf(_max_open_sev(), float(Game.wanted))
 	var k: = 0.5 if surrender else 1.0
+	# v0.28.1: vekâlet verilmiş avukat bir gözaltında ceza ve süreyi %40 düşürür
+	if Game.flags.get("avukat", false):
+		k *= 0.6
+		Game.flags["avukat"] = false
+		main.hud.show_notify("Avukat Seda Kaya karakola geldi: ceza ve gözaltı süresi kısaldı.")
 	var fine: = mini(Game.money, int((50.0 + 100.0 * sev + Game.money * 0.1) * k))
 	var hours: = (2.0 + 2.0 * sev) * k
 	var lost: = ""

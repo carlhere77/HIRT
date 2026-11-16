@@ -57,7 +57,7 @@ func _start(pending: String) -> void :
 
 func _enter_when_ready(pending: String) -> void :
 	while not _lobby_ready:
-		_progress_label.text = "Yeni oyun hazırlanıyor: %%%d" % int(round(_lobby_progress * 100.0))
+		_progress_label.text = "Oyun hazırlanıyor: %%%d" % int(round(_lobby_progress * 100.0))
 		await get_tree().process_frame
 		if not is_inside_tree():
 			return
@@ -67,41 +67,64 @@ func _enter_when_ready(pending: String) -> void :
 		Game.set_meta("boot_assets", _prepared_assets)
 		get_tree().change_scene_to_file("res://scenes/main.tscn"))
 
+# v0.27.7: Lobide beklerken oyunun ağır kısmı önceden yüklenir (oyun sahnesi ve tüm scriptler, dokular, sesler,
+# hazır araba modelleri). Devam Et / Yeni Oyun'a basınca yükleme %40'tan başlar; binalar ancak o zaman kurulur.
+const LOBBY_START: = 0.25
+const LOBBY_END: = 0.40   # v0.29.0: lobide yalnızca %15 (bina kurulmaz, sadece kaynak dosyaları)
+
+func _collect(dir: String, exts: Array, out: Array[String]) -> void:
+	var d: = DirAccess.open(dir)
+	if d == null:
+		return
+	for f in d.get_files():
+		var fn: = f.trim_suffix(".remap").trim_suffix(".import")
+		if exts.has(fn.get_extension()) and not out.has(dir + "/" + fn):
+			out.append(dir + "/" + fn)
+
 func _prepare_lobby() -> void :
-	var paths: Array[String] = []
+	var paths: Array[String] = ["res://scenes/main.tscn"]
 	for model_id in CarModels.ALL_MODELS:
 		paths.append("res://assets/baked_cars/%s.res" % model_id)
-	for index in paths.size():
-		var path: String = paths[index]
-		if ResourceLoader.exists(path) and ResourceLoader.load_threaded_request(path) == OK:
-			while true:
-				var fraction: Array = []
-				var status: = ResourceLoader.load_threaded_get_status(path, fraction)
-				if status != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-					if status == ResourceLoader.THREAD_LOAD_LOADED:
-						var resource: = ResourceLoader.load_threaded_get(path)
-						if resource:
-							_prepared_assets.append(resource)
-					break
-				_lobby_progress = 0.25 + 0.25 * (float(index) + float(fraction[0]) if not fraction.is_empty() else float(index)) / float(paths.size())
-				_update_lobby_progress()
-				await get_tree().process_frame
-				if not is_inside_tree():
-					return
-		_lobby_progress = 0.25 + 0.25 * float(index + 1) / float(paths.size())
+	_collect("res://assets/tex", ["png", "jpg"], paths)
+	_collect("res://assets/icons", ["png"], paths)
+	_collect("res://assets/sfx_baked", ["ogg", "wav"], paths)
+	_collect("res://assets/sfx_cine", ["ogg", "wav"], paths)
+	_collect("res://assets/fx", ["png"], paths)
+	var pending: Array[String] = []
+	for path in paths:
+		if ResourceLoader.exists(path) and ResourceLoader.load_threaded_request(path, "", true) == OK:
+			pending.append(path)
+	var total: = maxi(1, pending.size())
+	while not pending.is_empty():
+		var done_sum: = 0.0
+		var still: Array[String] = []
+		for path in pending:
+			var fraction: Array = []
+			var status: = ResourceLoader.load_threaded_get_status(path, fraction)
+			if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+				still.append(path)
+				done_sum += float(fraction[0]) if not fraction.is_empty() else 0.0
+			else:
+				if status == ResourceLoader.THREAD_LOAD_LOADED:
+					var resource: = ResourceLoader.load_threaded_get(path)
+					if resource:
+						_prepared_assets.append(resource)
+		pending = still
+		var finished: = float(total - pending.size()) + done_sum
+		_lobby_progress = LOBBY_START + (LOBBY_END - LOBBY_START) * finished / float(total)
 		_update_lobby_progress()
 		await get_tree().process_frame
 		if not is_inside_tree():
 			return
 	_lobby_ready = true
-	_lobby_progress = 0.5
+	_lobby_progress = LOBBY_END
 	_update_lobby_progress()
 	if OS.has_environment("HIRT_FAST_BOOT_PROBE"):
-		print("FAST_BOOT_LOBBY_READY %d ms" % Time.get_ticks_msec())
+		print("FAST_BOOT_LOBBY_READY %d ms (%d kaynak)" % [Time.get_ticks_msec(), _prepared_assets.size()])
 
 func _update_lobby_progress() -> void :
 	if not _starting:
-		_progress_label.text = "Hazırlık %%%d" % int(round(_lobby_progress * 100.0))
+		_progress_label.text = "Hazırlık %%%d" % int(round(_lobby_progress * 100.0)) if not _lobby_ready else "Hazır %%%d" % int(round(_lobby_progress * 100.0))
 
 func _unhandled_input(event: InputEvent) -> void :
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:

@@ -45,20 +45,27 @@ const ACCENT: = Color(1.0, 0.78, 0.25)
 class Crosshair extends Control:
 	var spread: = 6.0
 	var hit: = 0.0
+	var head: = false   # v0.47.0: kafadan isabet — kalın, sarı-kırmızı işaret
+	var kill: = 0.0     # v0.47.0: etkisiz hale getirme — büyük X
+	var target_on: = false   # nişangâhın altında düşman var
 	var reloading: = false
 	func _draw() -> void :
 		var c: = get_viewport_rect().size * 0.5 - global_position
 		var g: = 4.0 + spread * 3.2
-		var col: = Color(1, 1, 1, 0.9)
+		var col: = Color(1, 0.35, 0.3, 0.95) if target_on else Color(1, 1, 1, 0.9)
 		var sh: = Color(0, 0, 0, 0.6)
 		for d in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
 			draw_line(c + d * g + Vector2(1, 1), c + d * (g + 12.0) + Vector2(1, 1), sh, 4.0)
 			draw_line(c + d * g, c + d * (g + 12.0), col, 2.5)
 		draw_circle(c, 1.6, col)
 		if hit > 0.0:
-			var hc: = Color(1, 0.25, 0.2, clampf(hit * 6.0, 0, 1))
+			var hc: = Color(1, 0.85, 0.2, clampf(hit * 6.0, 0, 1)) if head else Color(1, 0.25, 0.2, clampf(hit * 6.0, 0, 1))
 			for d in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
-				draw_line(c + d * 6.0, c + d * 13.0, hc, 2.5)
+				draw_line(c + d * 6.0, c + d * (16.0 if head else 13.0), hc, 3.5 if head else 2.5)
+		if kill > 0.0:
+			var kc: = Color(1, 0.15, 0.1, clampf(kill * 3.0, 0, 1))
+			for d in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+				draw_line(c + d * 9.0, c + d * 22.0, kc, 4.0)
 		if reloading:
 			draw_arc(c, 18.0, 0, TAU, 32, Color(1, 0.85, 0.3, 0.8), 2.0)
 
@@ -66,6 +73,13 @@ var crosshair: Crosshair
 var ammo_lbl: Label
 
 func update_gun(player: Node) -> void :
+	var hs: = "%d|%s" % [Game.hot_sel, ",".join(PackedStringArray(Game.hotbar))]
+	for hg in Game.hotbar:
+		if hg != "" and Game.is_gun(hg):
+			hs += "|%d/%d" % [Game.mag_of(hg), Game.reserve(hg)]
+	if hs != _hot_sig:
+		_hot_sig = hs
+		refresh_hotbar()
 	var gun: bool = Game.is_gun(Game.equipped) and player.vehicle == null and not dialog_open()
 	crosshair.visible = gun and _started_view()
 	ammo_lbl.visible = crosshair.visible
@@ -75,7 +89,11 @@ func update_gun(player: Node) -> void :
 	var moving: bool = Vector2(player.velocity.x, player.velocity.z).length() > 1.0
 	crosshair.spread = float(w["dagilim"]) * (1.0 if player.aiming else 2.3) * (1.7 if moving else 1.0) + player._bloom
 	crosshair.hit = player.last_hit_marker
+	crosshair.head = player.last_hit_head
+	crosshair.kill = player.last_kill_marker
+	crosshair.target_on = player.aim_on_enemy
 	player.last_hit_marker = maxf(0.0, player.last_hit_marker - get_process_delta_time())
+	player.last_kill_marker = maxf(0.0, player.last_kill_marker - get_process_delta_time())
 	crosshair.reloading = player.is_reloading()
 	crosshair.modulate.a = 1.0 if player.aiming else 0.55
 	crosshair.queue_redraw()
@@ -261,7 +279,8 @@ func _build_info() -> void :
 
 	hint_lbl = _label(root, 15, Color(1, 1, 1, 0.55))
 	place(hint_lbl, 0.0, 1.0, 14, -54, 700, 24)
-	hint_lbl.text = "Esc: Menü  P: Telefon  M: Harita  I: Envanter  C: Eğil  Q: Islık  G: Ekibi dağıt  1-3: Silah  X: İyileş  Tab: Mahalle"
+	hint_lbl.text = "Esc: Menü  P: Telefon  M: Harita  I: Envanter  X: İyileş"
+	_build_hotbar()
 
 	status_lbl = _label(root, 20, Color(1, 1, 1))
 	place(status_lbl, 0.0, 1.0, 14, -112, 520, 56)
@@ -305,6 +324,99 @@ func _build_info() -> void :
 	root.add_child(abandon_btn)
 	place(abandon_btn, 1.0, 0.0, -215, 220, 200, 40)
 
+# ------------------------------------------------------------------ v0.31.0: 5 kutucuklu hızlı envanter
+var hot_box: HBoxContainer
+var _hot_cells: Array = []
+var _hot_icons: Dictionary = {}
+var _hot_sig: = ""
+
+func _hot_icon(id: String) -> Texture2D:
+	if not _hot_icons.has(id):
+		var path: = "res://assets/icons/%s.png" % id
+		_hot_icons[id] = load(path) if ResourceLoader.exists(path) else null
+	return _hot_icons[id]
+
+func _hot_style(sel: bool) -> StyleBoxFlat:
+	var sb: = StyleBoxFlat.new()
+	sb.bg_color = Color(0.08, 0.09, 0.12, 0.78) if not sel else Color(0.2, 0.17, 0.06, 0.9)
+	sb.border_color = Color(1, 1, 1, 0.28) if not sel else Color(1.0, 0.82, 0.25)
+	sb.set_border_width_all(2 if not sel else 3)
+	sb.set_corner_radius_all(8)
+	return sb
+
+func _build_hotbar() -> void:
+	hot_box = HBoxContainer.new()
+	hot_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hot_box.add_theme_constant_override("separation", 6)
+	hot_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	hot_box.anchor_left = 0.5
+	hot_box.anchor_right = 0.5
+	hot_box.anchor_top = 1.0
+	hot_box.anchor_bottom = 1.0
+	hot_box.offset_left = -178
+	hot_box.offset_right = 178
+	hot_box.offset_top = -84
+	hot_box.offset_bottom = -18
+	root.add_child(hot_box)
+	for i in 5:
+		var cell: = PanelContainer.new()
+		cell.custom_minimum_size = Vector2(66, 66)
+		cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cell.add_theme_stylebox_override("panel", _hot_style(false))
+		hot_box.add_child(cell)
+		var icon: = TextureRect.new()
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cell.add_child(icon)
+		var name_lbl: = Label.new()
+		name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		name_lbl.add_theme_font_size_override("font_size", 11)
+		name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		name_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		cell.add_child(name_lbl)
+		var num: = Label.new()
+		num.text = str(i + 1)
+		num.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		num.add_theme_font_size_override("font_size", 14)
+		num.add_theme_color_override("font_color", Color(1, 1, 1, 0.8))
+		num.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+		num.add_theme_constant_override("outline_size", 4)
+		num.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		num.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		cell.add_child(num)
+		var cnt: = Label.new()
+		cnt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cnt.add_theme_font_size_override("font_size", 15)
+		cnt.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+		cnt.add_theme_constant_override("outline_size", 5)
+		cnt.size_flags_horizontal = Control.SIZE_SHRINK_END
+		cnt.size_flags_vertical = Control.SIZE_SHRINK_END
+		cell.add_child(cnt)
+		_hot_cells.append([cell, icon, name_lbl, cnt])
+	Game.inventory_changed.connect(refresh_hotbar)
+	refresh_hotbar()
+
+func refresh_hotbar() -> void:
+	if hot_box == null:
+		return
+	for i in 5:
+		var id: String = Game.hotbar[i]
+		var c: Array = _hot_cells[i]
+		var sel: bool = Game.hot_sel == i
+		(c[0] as PanelContainer).add_theme_stylebox_override("panel", _hot_style(sel))
+		var tex: Texture2D = _hot_icon(id) if id != "" else null
+		(c[1] as TextureRect).texture = tex
+		(c[2] as Label).text = "" if (id == "" or tex != null) else str(Game.ITEMS[id]["ad"])
+		var n: = int(Game.inventory.get(id, 0)) if id != "" else 0
+		var ct: = ""
+		if id != "" and Game.is_gun(id):
+			ct = "%d/%d" % [Game.mag_of(id), Game.reserve(id)]
+		elif n > 1:
+			ct = "x%d" % n
+		(c[3] as Label).text = ct
+
 func _update_rep() -> void :
 	rep_lbl.text = "%s  |  Mahalle: %d  Sokak: %d" % [Game.rep_title(), Game.rep_mahalle, Game.rep_sokak]
 
@@ -321,9 +433,45 @@ func set_time(text: String) -> void :
 func set_objective(text: String) -> void :
 	if text.begins_with("İpucu") and not Settings.get_v("show_hints"):
 		text = ""
+	objective_base = text
 	objective_lbl.text = text
 	objective_lbl.visible = text != ""
 	abandon_btn.visible = false
+
+## v0.47.0: hedefe canlı mesafe (görev metninin sonuna)
+var objective_base: = ""
+func set_objective_distance(m: float) -> void:
+	if objective_base == "" or objective_lbl == null:
+		return
+	objective_lbl.text = objective_base + ("  ·  %d m" % int(m) if m >= 0.0 else "")
+
+## v0.47.0: görev tamamlandı / yeni görev — ekranın ortasında kısa bir pankart
+var _banner: Label = null
+var _banner_sub: Label = null
+func show_banner(top: String, sub: String, col: Color = Color(1.0, 0.82, 0.25)) -> void:
+	if root == null:
+		return
+	if _banner == null:
+		_banner = _label(root, 44, col)
+		place(_banner, 0.5, 0.3, -500, -40, 1000, 60)
+		_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_banner.add_theme_constant_override("outline_size", 10)
+		_banner.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+		_banner_sub = _label(root, 24, Color(1, 1, 1))
+		place(_banner_sub, 0.5, 0.3, -500, 22, 1000, 40)
+		_banner_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_banner_sub.add_theme_constant_override("outline_size", 8)
+		_banner_sub.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	_banner.text = tr(top)
+	_banner.add_theme_color_override("font_color", col)
+	_banner_sub.text = sub
+	for l in [_banner, _banner_sub]:
+		l.visible = true
+		l.modulate.a = 0.0
+		var tw: Tween = (l as Label).create_tween()
+		tw.tween_property(l, "modulate:a", 1.0, 0.35)
+		tw.tween_interval(2.6)
+		tw.tween_property(l, "modulate:a", 0.0, 0.6)
 
 
 func set_status(weapon: String, crew: int, zone: String, war: String, crouch: bool, stealth: float) -> void :
@@ -331,7 +479,7 @@ func set_status(weapon: String, crew: int, zone: String, war: String, crouch: bo
 	var heal: int = Game.heal_count()
 	if heal > 0:
 		t += "   İyileştirici: %d" % heal
-	t += "\nEkip: %d/4" % crew
+	t += "\nEkip: %d/3" % crew
 	if crouch:
 		t += "   [EĞİLİYOR]"
 	status_lbl.text = t
@@ -365,6 +513,17 @@ func set_uzi_objective(text: String) -> void :
 		place(uzi_lbl, 0.0, 0.0, 18, 190, 620, 30)
 	if uzi_lbl:
 		uzi_lbl.text = text
+
+## v0.47.0: yarış sırasında canlı tur bilgisi (kapı, süre, drift, rekor)
+var race_lbl: Label = null
+func set_race_info(text: String) -> void:
+	if race_lbl == null:
+		if text == "" or side_lbl == null:
+			return
+		race_lbl = _label(side_lbl.get_parent(), 22, Color(1.0, 0.85, 0.2))
+		place(race_lbl, 0.0, 0.0, 18, 222, 760, 34)
+	race_lbl.text = text
+	race_lbl.visible = text != ""
 
 func set_side_objective(text: String) -> void :
 	if side_lbl:
@@ -431,7 +590,7 @@ func _build_dialog() -> void :
 	dialog_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	dialog_text.custom_minimum_size = Vector2(736, 0)
 	dialog_product_image = TextureRect.new()
-	dialog_product_image.custom_minimum_size = Vector2(736, 350)
+	dialog_product_image.custom_minimum_size = Vector2(736, 240)
 	dialog_product_image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	dialog_product_image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	dialog_product_image.visible = false
@@ -445,6 +604,10 @@ func _build_dialog() -> void :
 func show_dialog(title: String, text: String, choices: Array) -> void :
 	dialog_title.text = title
 	dialog_text.text = text
+	# v0.27.9: görev diyaloğu seslendirmesi
+	var vid: String = DialogVoice.id_for(text)
+	if vid != "":
+		IntroVoice.play(self, vid)
 	dialog_text.add_theme_font_size_override("font_size", 22)
 	dialog_product_image.visible = false
 	dialog_product_image.texture = null
@@ -455,6 +618,21 @@ func show_dialog(title: String, text: String, choices: Array) -> void :
 		choices = [["Tamam", Callable()]]
 	_dialog_callbacks.clear()
 	var i: = 0
+	# v0.58.0: resimli seçeneklerde iki sütun (uzun listeler ekrana sığsın)
+	var has_icons: = false
+	for ch0 in choices:
+		if ch0.size() > 2 and ch0[2] is Texture2D:
+			has_icons = true
+	var holder: Container = dialog_choices
+	var cols: = 3 if choices.size() > 9 else 2
+	if has_icons and choices.size() > 4:
+		var grid: = GridContainer.new()
+		grid.columns = cols
+		grid.add_theme_constant_override("h_separation", 8)
+		grid.add_theme_constant_override("v_separation", 6)
+		dialog_choices.add_child(grid)
+		holder = grid
+	var first_btn: Button = null
 	for ch in choices:
 		i += 1
 		var b: = Button.new()
@@ -464,21 +642,42 @@ func show_dialog(title: String, text: String, choices: Array) -> void :
 		b.add_theme_font_size_override("font_size", 21)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		var cb: Callable = ch[1]
+		# v0.58.0: seçeneğin yanında küçük resim (mağaza ürünleri)
+		if ch.size() > 2 and ch[2] is Texture2D:
+			b.icon = ch[2]
+			b.expand_icon = false
+			# v0.59.0: ürün resimleri 128 px; butonda 56 px gösterilir (uzun listeler ekrana sığsın)
+			b.add_theme_constant_override("icon_max_width", 56)
+			b.custom_minimum_size = Vector2(0, 64)
+			b.add_theme_constant_override("h_separation", 12)
+		if holder != dialog_choices:
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			b.custom_minimum_size = Vector2(370 if cols == 3 else 540, 64 if b.icon != null else 46)
+			b.add_theme_font_size_override("font_size", 17)
+			b.clip_text = true
 		_dialog_callbacks.append(cb)
 		var idx: = i - 1
 		b.pressed.connect( func(): choose(idx))
 		b.mouse_entered.connect(Sfx.ui_hover)
-		dialog_choices.add_child(b)
-	place(dialog_panel, 0.5, 1.0, -390, -110, 780, 0)
+		holder.add_child(b)
+		if first_btn == null:
+			first_btn = b
+	if holder != dialog_choices:
+		if cols == 3:
+			place(dialog_panel, 0.5, 1.0, -610, -40, 1220, 0)
+		else:
+			place(dialog_panel, 0.5, 1.0, -560, -60, 1120, 0)
+	else:
+		place(dialog_panel, 0.5, 1.0, -390, -110, 780, 0)
 	dialog_panel.visible = true
 	prompt_lbl.visible = false
-	if dialog_choices.get_child_count() > 0:
-		HUD.safe_focus.call_deferred(dialog_choices.get_child(0) as Control)
+	if first_btn != null:
+		HUD.safe_focus.call_deferred(first_btn as Control)
 	get_tree().paused = true
 
 func show_product_dialog(title: String, text: String, image: Texture2D, choices: Array) -> void :
 	show_dialog(title, text, choices)
-	dialog_text.add_theme_font_size_override("font_size", 27)
+	dialog_text.add_theme_font_size_override("font_size", 22 if image != null else 27)
 	dialog_product_image.texture = image
 	dialog_product_image.visible = image != null
 
@@ -493,6 +692,7 @@ func choose(idx: int) -> void :
 
 func hide_dialog() -> void :
 	dialog_panel.visible = false
+	IntroVoice.stop()
 	prompt_lbl.visible = true
 	get_tree().paused = false
 

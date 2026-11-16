@@ -62,9 +62,13 @@ static func build(w) -> void:
 	# boşalan yerler: tepe parkı (kuzey sıra) ve apartman/dükkân sırası (güney sıra)
 	_park(w, Rect2(-254, 14, 46, 42), 4401)
 	_pitch(w, Rect2(-190, 14, 82, 42), 4402)   # v0.27.4: park yerine çocuk halı sahası
+	# v0.27.6: Bulvar mahallesine iki mini halı saha (Bulvar'ın kuzeyindeki boş çimenlik)
+	_pitch(w, Rect2(-284, -178, 34, 30), 4403)
+	_pitch(w, Rect2(-248, -178, 34, 30), 4404)
 	_row_south(w)
 	_shops_south(w)
 	_greenery(w)
+	SchoolBuilder.build(w)   # v0.60.0: Çınaraltı İlkokulu
 	load("res://scripts/world/estate_regions.gd").build(w, signs)
 	w.set_meta("estate_signs", signs)
 	w.points["cayhane"] = Vector3(-150.0, 0, -192.0)
@@ -155,12 +159,8 @@ static func _hedge(w, a: Vector2, b: Vector2, h: float = 1.1) -> void:
 		w.box(Vector3(0.7, h, len), Vector3(mid.x, h * 0.5, mid.y), M("hedge"), true)
 
 static func _awning(w, x0: float, x1: float, z: float, facing: float, c1: Color, c2: Color, h: float = 3.0) -> void:
-	var n: = int((x1 - x0) / 0.9)
-	for k in n:
-		var x: = x0 + (k + 0.5) * (x1 - x0) / n
-		for s in 3:
-			w.box(Vector3((x1 - x0) / n, 0.06, 0.55), Vector3(x, h - s * 0.18, z + facing * (0.3 + s * 0.5)), Tex.color_mat(c1 if k % 2 == 0 else c2, 0.8), false)
-	w.box(Vector3(x1 - x0, 0.3, 0.04), Vector3((x0 + x1) * 0.5, h - 0.55, z + facing * 1.55), Tex.color_mat(c1, 0.8), false)
+	# v0.43.0: eğimli kumaş tente (eskiden üç kat yatay kutu)
+	Awning.build(w, x0, x1, z + facing * 0.05, facing, h, 1.5, 0.55, c1, c2, 0.5)
 
 static func _string_lights(w, a: Vector3, b: Vector3, n: int) -> void:
 	for k in n + 1:
@@ -779,7 +779,7 @@ static func _arsa(w, signs: Dictionary, id: String, r: Rect2) -> void:
 
 # ------------------------------------------------------------------ Bulvar'ın güneyi: apartmanlar ve dükkânlar
 static func _shops_south(w) -> void:
-	var names: = ["BULVAR KUYUMCUSU", "TEKEL BAYİİ", "KÖFTECİ HAMDİ", "BERBER ŞÜKRÜ", "KIRAATHANE YILDIZ", "NOTER", "PASTANE ÇINAR"]
+	var names: = ["BULVAR KUYUMCUSU", "KİRALIK", "KÖFTECİ HAMDİ", "DEVREN KİRALIK", "SATILIK", "NOTER", "PASTANE ÇINAR"]   # v0.36.0: tekel, berber, kıraathane kopyaları kaldırıldı
 	var aw: = [[Color(0.75, 0.1, 0.1), Color(0.95, 0.92, 0.85)], [Color(0.1, 0.35, 0.2), Color(0.95, 0.92, 0.85)], [Color(0.85, 0.5, 0.1), Color(0.95, 0.92, 0.85)],
 		[Color(0.15, 0.3, 0.6), Color(0.95, 0.92, 0.85)], [Color(0.45, 0.15, 0.3), Color(0.95, 0.92, 0.85)], [Color(0.3, 0.3, 0.32), Color(0.85, 0.85, 0.85)], [Color(0.85, 0.35, 0.45), Color(0.98, 0.95, 0.9)]]
 	var xs: = [[-298.0, -276.0], [-274.0, -252.0], [-250.0, -228.0], [-226.0, -208.0], [-192.0, -170.0], [-168.0, -146.0], [-144.0, -120.0]]
@@ -787,9 +787,7 @@ static func _shops_south(w) -> void:
 		var x0: float = xs[k][0]
 		var x1: float = xs[k][1]
 		var zf: = -211.0
-		w.apartment(x0, x1, zf, 14.0, 3 + (k % 3), 1.0, k % 6, true, true)
-		w.shopfront(x0 + 0.3, x1 - 0.3, zf, 1.0, names[k], aw[k][0])
-		w.street_shops.append({"title": names[k], "pos": Vector3((x0 + x1) * 0.5, 0, zf + 1.0)})
+		ShopInteriors.build_street(w, x0 + 0.5, x1 - 0.5, zf, 1.0, names[k], aw[k][0])   # v0.27.6: bağımsız dükkân
 		# kaldırım masaları ve saksılar
 		if k == 2 or k == 4 or k == 6:
 			for t in 2:
@@ -848,6 +846,10 @@ static func _greenery(w) -> void:
 				blocked = true
 		if blocked:
 			continue
+		# v0.60.0: okul arsasına ağaç dikilmez (rastgele sıra bozulmasın diye sayı yine çekilir)
+		if Rect2(-149.0, -90.0, 49.0, 66.0).has_point(Vector2(p.x, p.z)):
+			var _skip: float = rng.randf_range(0.8, 1.3) if k % 3 == 0 else rng.randf_range(0.7, 1.2)
+			continue
 		if k % 3 == 0:
 			w.tree(p, rng.randf_range(0.8, 1.3))
 		else:
@@ -889,16 +891,14 @@ static func _park(w, r: Rect2, seed_v: int) -> void:
 
 static func _row_south(w) -> void:
 	# ana yolun güneyi: eski galeri yerlerinde dükkânlı apartmanlar (v0.26: faaliyette, bkz. street_shops.gd)
-	var names: = ["TEPE BAKKALI", "EMLAKÇI SABRİ", "ÇİÇEKÇİ GÜL", "TERZİ NURİ", "OTO YIKAMA", "BÖREKÇİ"]
+	var names: = ["KİRALIK", "SATILIK", "DEVREN KİRALIK", "TERZİ NURİ", "OTO YIKAMA", "BÖREKÇİ"]   # v0.36.0: bakkal, emlak, çiçekçi kopyaları kaldırıldı
 	var cols: = [Color(0.2, 0.45, 0.25), Color(0.15, 0.3, 0.6), Color(0.85, 0.35, 0.45), Color(0.45, 0.3, 0.2), Color(0.1, 0.5, 0.7), Color(0.85, 0.55, 0.1)]
 	var xs: = [[-240.0, -224.0], [-222.0, -210.0], [-190.0, -172.0], [-170.0, -152.0], [-150.0, -132.0], [-130.0, -112.0]]
 	for k in xs.size():
 		var x0: float = xs[k][0]
 		var x1: float = xs[k][1]
 		var zf: = -11.0
-		w.apartment(x0, x1, zf, 13.0, 3 + (k % 2), 1.0, (k + 2) % 6, true, true)
-		w.shopfront(x0 + 0.3, x1 - 0.3, zf, 1.0, names[k], cols[k])
-		w.street_shops.append({"title": names[k], "pos": Vector3((x0 + x1) * 0.5, 0, zf + 1.0)})
+		ShopInteriors.build_street(w, x0 + 0.3, x1 - 0.3, zf, 1.0, names[k], cols[k])   # v0.27.6: bağımsız dükkân
 		w.cylinder(0.3, 0.6, Vector3(x1 - 1.0, 0.3, zf + 0.8), Tex.color_mat(Color(0.55, 0.3, 0.18), 0.8))
 		w.sphere(0.5, Vector3(x1 - 1.0, 1.0, zf + 0.8), M("hedge"))
 
@@ -979,6 +979,20 @@ static func _pitch(w, r: Rect2, seed_v: int) -> void:
 			w.bush(p, rng.randf_range(0.7, 1.1))
 		else:
 			w.tree(p, rng.randf_range(0.85, 1.2), ["cinar", "ihlamur", "kiraz"][k % 3])
+	# v0.28.0: kuzey kenarda 3 sıralı beton tribün (oturaklar ahşap), arkasında korkuluk
+	var SL: = minf(L * 0.7, 18.0)
+	var conc: = M("pavement")
+	var seat: = Tex.color_mat(Color(0.75, 0.2, 0.15), 0.6)
+	var rows: Array = []
+	for k in 3:
+		var rz: = c.z - hz - 0.7 - k * 0.8
+		var ry: = 0.42 * (k + 1)
+		w.box(Vector3(SL, ry, 0.8), Vector3(c.x, ry * 0.5 + 0.04, rz), conc)
+		w.box(Vector3(SL, 0.05, 0.4), Vector3(c.x, ry + 0.065, rz + 0.12), seat if k != 1 else Tex.color_mat(Color(0.95, 0.95, 0.92), 0.6), false)
+		rows.append([rz + 0.12, ry + 0.09])
+	w.box(Vector3(SL, 0.06, 0.06), Vector3(c.x, 2.3, c.z - hz - 2.65), M("iron"), false)
+	for k in 5:
+		w.box(Vector3(0.05, 1.0, 0.05), Vector3(c.x - SL * 0.5 + k * SL / 4.0, 1.8, c.z - hz - 2.65), M("iron"), false)
 	var kp: Array = w.get_meta("kid_pitches") if w.has_meta("kid_pitches") else []
-	kp.append({"center": c, "L": L, "W": Wd, "goals": goals})
+	kp.append({"center": c, "L": L, "W": Wd, "goals": goals, "stand": {"x": c.x, "len": SL, "rows": rows}})
 	w.set_meta("kid_pitches", kp)

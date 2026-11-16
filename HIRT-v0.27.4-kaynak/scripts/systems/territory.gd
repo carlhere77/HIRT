@@ -86,6 +86,9 @@ func populate() -> void :
 		spawn_boss()
 	if st == 9 and not Game.has_item("gecis_karti"):
 		spawn_courier()
+	# v0.42.2: 3. görevde kayıt yüklenince ya da ölünce gözcü yeniden doğmuyordu; görev kilitleniyordu
+	if st == 3 and not Game.flags.get("m3_done", false) and main.get("missions") != null:
+		main.missions.lookout = spawn_lookout()
 	if st == 5 and not Game.flags.get("m5_done", false):
 		spawn_lieutenant("haydar", false)
 	if st == 8 and not Game.flags.get("m8_done", false):
@@ -96,7 +99,7 @@ func populate() -> void :
 				spawn_lieutenant(id, true)
 	if main.get("missions") != null:
 		main.missions.on_populate()
-	main.world.set_gate_open(Game.flags.get("gate_open", false))
+	main.world.set_gate_open(Game.flags.get("gate_open", false), true)
 
 
 
@@ -105,12 +108,14 @@ const CARSI_SPOTS: = [Vector3(35.0, 0, 8.5), Vector3(31.5, 0, 8.4), Vector3(38.5
 const CARSI_REINF: = [Vector3(35.0, 0, 26.0), Vector3(35.0, 0, 32.0), Vector3(35.0, 0, 38.0), Vector3(35.0, 0, 21.0)]
 var _carsi_i: = 0
 var _war_hunt_t: = 0.0
+var _gate_close_t: = 0.0
 const WAR_WAVES: = 1   # dalga 1 = bölgedeki adamlar, dalga 2 = tek takviye
 const WAVE_SIZE: = 5
 
 func outdoor_clear(p: Vector3) -> bool:
+	var walkin: bool = main.world.walkin_rects.any(func(r): return (r as Rect2).grow(-0.3).has_point(Vector2(p.x, p.z)))
 	for rect in main.world.building_rects:
-		if (rect as Rect2).grow(0.5).has_point(Vector2(p.x, p.z)):
+		if not walkin and (rect as Rect2).grow(0.5).has_point(Vector2(p.x, p.z)):
 			return false
 	if p.y <= -1.0 or p.y >= 2.0:
 		return false
@@ -257,50 +262,69 @@ func spawn_boss() -> GangMember:
 	return b
 
 
+## v0.28.1: her lider ve yönetici baştan modellendi — kendine has boy, beden, yüz ve aksesuar
 static func boss_look(id: String) -> Dictionary:
 	match id:
 		"haydar":
-			return {"gender": "m", "age": "orta", "style": "shirt", "top": Color(0.9, 0.88, 0.84), "bottom": Color(0.15, 0.15, 0.17), 
-				"hair": "bald", "beard": true, "hair_col": Color(0.12, 0.1, 0.08), "build": 1.4, "height": 1.04, "apron": true, 
-				"skin": Color(0.8, 0.6, 0.45), "nose": 1.45, "shoes": "dress", "accent": Color(0.55, 0.05, 0.05)}
+			# Kasap Haydar: dev cüsse, göbekli, kalın boyunlu; dazlak, gür sakal, kanlı kasap önlüğü, kalın bilekler
+			return {"gender": "m", "age": "orta", "style": "short_sleeve", "top": Color(0.88, 0.86, 0.82), "bottom": Color(0.14, 0.14, 0.16),
+				"hair": "bald", "beard": true, "hair_col": Color(0.12, 0.1, 0.08), "build": 1.5, "height": 1.07, "apron": true,
+				"skin": Color(0.78, 0.57, 0.42), "nose": 1.55, "shoes": "boot", "accent": Color(0.6, 0.04, 0.04),
+				"belly": 0.9, "shoulders": 1.12, "neck": 1.55, "scar": true}
 		"remzi":
-			return {"gender": "m", "age": "orta", "style": "coat", "top": Color(0.36, 0.2, 0.1), "bottom": Color(0.1, 0.1, 0.12), 
-				"hair": "short", "hair_col": Color(0.05, 0.04, 0.03), "stubble": true, "build": 0.9, "height": 1.03, "skinny": true, 
-				"skin": Color(0.86, 0.68, 0.52), "nose": 1.2, "mole": true, "shoes": "dress", "accent": Color(0.85, 0.7, 0.2)}
+			# Tilki Remzi: kısa ve sıska, kızıla çalan geriye yatık saç, ince bıyık, okuma gözlüğü, kahverengi pardösü, ben
+			return {"gender": "m", "age": "orta", "style": "coat", "top": Color(0.42, 0.24, 0.1), "bottom": Color(0.12, 0.1, 0.09),
+				"hair": "slick", "hair_col": Color(0.55, 0.22, 0.08), "mustache": true, "build": 0.82, "height": 0.95, "skinny": true,
+				"skin": Color(0.88, 0.7, 0.55), "nose": 1.35, "mole": true, "shoes": "dress", "accent": Color(0.85, 0.7, 0.2),
+				"glasses": "read", "shoulders": 0.92, "tesbih": true}
 		"yasar":
-			return {"gender": "m", "age": "genc", "style": "puffer", "top": Color(0.65, 0.05, 0.08), "bottom": Color(0.92, 0.92, 0.94), 
-				"hair": "fade", "hair_col": Color(0.05, 0.04, 0.03), "stubble": true, "build": 1.2, "height": 1.05, "skinny": false, 
-				"skin": Color(0.8, 0.6, 0.45), "nose": 1.35, "shoes": "sneaker", "shoe_col": Color(0.95, 0.95, 0.95), "accent": Color(0.95, 0.95, 0.95), "mole": true}
+			# Bıçkın Yaşar: genç, atletik, geniş omuzlu; undercut, keçi sakal, küpe, altın zincir, kırmızı-beyaz eşofman
+			return {"gender": "m", "age": "genc", "style": "puffer", "top": Color(0.7, 0.05, 0.08), "bottom": Color(0.92, 0.92, 0.94),
+				"hair": "undercut", "hair_col": Color(0.05, 0.04, 0.03), "goatee": true, "build": 1.22, "height": 1.04, "skinny": false,
+				"skin": Color(0.8, 0.6, 0.45), "nose": 1.3, "shoes": "sneaker", "shoe_col": Color(0.95, 0.95, 0.95), "accent": Color(0.95, 0.95, 0.95),
+				"earring": true, "chain": true, "shoulders": 1.15, "neck": 1.2}
 		"selim":
-			return {"gender": "m", "age": "genc", "style": "puffer", "top": Color(0.95, 0.45, 0.05), "bottom": Color(0.1, 0.1, 0.12), 
-				"hair": "fade", "hair_col": Color(0.1, 0.08, 0.06), "stubble": true, "build": 1.0, "height": 1.02, "skinny": true, 
-				"skin": Color(0.86, 0.68, 0.52), "nose": 1.15, "shoes": "sneaker", "shoe_col": Color(0.95, 0.95, 0.95), "accent": Color(0.1, 0.1, 0.1)}
+			# Drift Selim: ince yarışçı; kasket, güneş gözlüğü, turuncu yarış montu, beyaz spor ayakkabı
+			return {"gender": "m", "age": "genc", "style": "puffer", "top": Color(0.95, 0.45, 0.05), "bottom": Color(0.1, 0.1, 0.12),
+				"hair": "cap", "hair_col": Color(0.1, 0.08, 0.06), "stubble": true, "build": 0.95, "height": 1.0, "skinny": true,
+				"skin": Color(0.86, 0.68, 0.52), "nose": 1.1, "shoes": "sneaker", "shoe_col": Color(0.95, 0.95, 0.95), "accent": Color(0.1, 0.1, 0.1),
+				"glasses": "sun"}
 		"harun":
-			return {"gender": "m", "age": "orta", "style": "coat", "top": Color(0.14, 0.15, 0.13), "bottom": Color(0.12, 0.12, 0.12), 
-				"hair": "bald", "beard": true, "hair_col": Color(0.2, 0.18, 0.16), "build": 1.35, "height": 1.06, 
-				"skin": Color(0.78, 0.58, 0.43), "nose": 1.35, "shoes": "boot", "accent": Color(0.95, 0.5, 0.1)}
+			# Sessiz Harun: uzun boylu, kuru; kazınmış kafa, yüzünde yara, siyah gözlük, uzun siyah palto
+			return {"gender": "m", "age": "orta", "style": "coat", "top": Color(0.06, 0.06, 0.07), "bottom": Color(0.06, 0.06, 0.07),
+				"hair": "buzz", "stubble": true, "hair_col": Color(0.15, 0.13, 0.12), "build": 1.05, "height": 1.1, "skinny": true,
+				"skin": Color(0.76, 0.57, 0.43), "nose": 1.25, "shoes": "boot", "accent": Color(0.3, 0.3, 0.32),
+				"scar": true, "glasses": "sun"}
 		"kenan":
-			return {"gender": "m", "age": "yasli", "style": "suit", "top": Color(0.3, 0.32, 0.3), "bottom": Color(0.2, 0.2, 0.2), 
-				"hair": "short", "hair_col": Color(0.82, 0.82, 0.8), "beard": true, "build": 1.2, "height": 1.04, 
-				"skin": Color(0.82, 0.63, 0.48), "nose": 1.45, "shoes": "dress", "accent": Color(0.95, 0.5, 0.1)}
+			# Kurt Kenan: yaşlı kurt; kırçıl uzun saç, gri sakal, deri ceketli, geniş göğüslü, tespihli
+			return {"gender": "m", "age": "yasli", "style": "coat", "top": Color(0.16, 0.12, 0.09), "bottom": Color(0.15, 0.15, 0.16),
+				"hair": "long", "hair_col": Color(0.7, 0.7, 0.68), "beard": true, "build": 1.25, "height": 1.05,
+				"skin": Color(0.8, 0.6, 0.46), "nose": 1.5, "shoes": "boot", "accent": Color(0.75, 0.55, 0.2),
+				"shoulders": 1.1, "tesbih": true, "chain": true}
 		"sedat":
-			return {"gender": "m", "age": "orta", "style": "puffer", "top": Color(0.05, 0.05, 0.06), "bottom": Color(0.05, 0.05, 0.06), 
-				"hair": "cap", "hair_col": Color(0.06, 0.05, 0.04), "stubble": true, "build": 1.15, "height": 0.98, 
-				"skin": Color(0.8, 0.6, 0.45), "nose": 1.5, "shoes": "sneaker", "accent": Color(0.6, 0.05, 0.05), "mole": true}
+			# Topal Sedat: kısa, tıknaz; baston, kasket, pala bıyık, bel kalınlığı, koyu kaban
+			return {"gender": "m", "age": "orta", "style": "coat", "top": Color(0.18, 0.2, 0.22), "bottom": Color(0.12, 0.12, 0.13),
+				"hair": "kasket", "hair_col": Color(0.08, 0.07, 0.06), "pala": true, "build": 1.2, "height": 0.95,
+				"skin": Color(0.8, 0.6, 0.45), "nose": 1.55, "shoes": "dress", "accent": Color(0.6, 0.05, 0.05), "mole": true,
+				"belly": 0.55, "cane": true}
 		"necati":
-			return {"gender": "m", "age": "genc", "style": "shirt", "top": Color(0.92, 0.9, 0.84), "bottom": Color(0.2, 0.2, 0.22), 
-				"hair": "short", "hair_col": Color(0.1, 0.08, 0.06), "stubble": true, "build": 0.95, "apron": true, 
+			return {"gender": "m", "age": "genc", "style": "shirt", "top": Color(0.92, 0.9, 0.84), "bottom": Color(0.2, 0.2, 0.22),
+				"hair": "short", "hair_col": Color(0.1, 0.08, 0.06), "stubble": true, "build": 0.95, "apron": true,
 				"skin": Color(0.86, 0.68, 0.52), "nose": 1.2, "shoes": "sneaker"}
 		"necmi2":
 			return boss_look("necmi")
 		"rifat":
-			return {"gender": "m", "age": "orta", "style": "suit", "top": Color(0.12, 0.12, 0.14), "bottom": Color(0.1, 0.1, 0.12), 
-				"hair": "short", "hair_col": Color(0.55, 0.55, 0.55), "beard": true, "build": 1.3, "height": 1.04, "skin": Color(0.82, 0.62, 0.47), 
-				"nose": 1.4, "shoes": "dress", "accent": Color(0.85, 0.1, 0.1)}
+			# Kartal Rıfat: ağır abi; gümüş geriye taranmış saç, kırpık beyaz sakal, göbekli takım elbise, zincir, güneş gözlüğü, tespih
+			return {"gender": "m", "age": "orta", "style": "suit", "top": Color(0.1, 0.1, 0.12), "bottom": Color(0.09, 0.09, 0.1),
+				"hair": "slick", "hair_col": Color(0.72, 0.72, 0.72), "beard": true, "build": 1.35, "height": 1.05, "skin": Color(0.82, 0.62, 0.47),
+				"nose": 1.4, "shoes": "dress", "accent": Color(0.85, 0.1, 0.1),
+				"belly": 0.6, "chain": true, "glasses": "sun", "tesbih": true, "neck": 1.3}
 		_:
-			return {"gender": "m", "age": "orta", "style": "suit", "top": Color(0.62, 0.64, 0.68), "bottom": Color(0.2, 0.2, 0.22), 
-				"hair": "short", "hair_col": Color(0.3, 0.3, 0.3), "beard": true, "build": 1.25, "skin": Color(0.78, 0.6, 0.45), 
-				"nose": 1.3, "shoes": "dress", "accent": Color(0.6, 0.1, 0.1)}
+			# Çakal Necmi: uzun ve sırım gibi; siyah geriye taranmış saç, pala bıyık, yanağında yara, uzun gri palto, zincir, tespih
+			return {"gender": "m", "age": "orta", "style": "coat", "top": Color(0.32, 0.33, 0.36), "bottom": Color(0.08, 0.08, 0.09),
+				"hair": "slick", "hair_col": Color(0.04, 0.035, 0.03), "pala": true, "build": 1.05, "height": 1.08, "skinny": true,
+				"skin": Color(0.78, 0.6, 0.45), "nose": 1.45, "shoes": "dress", "accent": Color(0.6, 0.1, 0.1),
+				"scar": true, "chain": true, "tesbih": true, "shoulders": 1.06}
 
 
 
@@ -311,7 +335,8 @@ func spawn_lieutenant(id: String, armed: bool) -> GangMember:
 	var pos: Vector3
 	var z: String
 	if armed:
-		pos = main.world.points["kiraathane"] + Vector3(-5.0 if id == "haydar" else 5.0, 0, -9.0)
+		# v0.42.2: görev metni "kıraathanenin önünde" diyor; eski konum binanın içinde kalıyor, başka yere atılıyordu
+		pos = main.world.points["kiraathane"] + Vector3(-5.0 if id == "haydar" else 5.0, 0, 3.0)
 		z = "Yokuşbaşı"
 	elif id == "haydar":
 		var pc: Vector2 = main.world.park_rect.get_center()
@@ -342,9 +367,13 @@ func spawn_lieutenant(id: String, armed: bool) -> GangMember:
 			off = [Vector3(0.6, 0, -3.2), Vector3(0.6, 0, 3.2), Vector3(2.4, 0, 0)][k % 3]
 		var gd: = spawn_member(z, pos + off, false, "sopa" if k % 2 == 0 else "bicak")
 		gd.always_hostile = true
+		gd.set_meta("eskort", id)
 		if armed and k == 0:
 			gd.gun = "tabanca"
-	start_mission_waves("boss_" + id + ("_son" if armed else ""), z, "cakal", _near_members(pos, 5.0, b), b)
+	# v0.59.1: parkta Haydar'a yalnız Haydar + 3 adamı karşılık verir; parkın diğer Çakalları
+	# saldırmaz, dalga gelmez — onlar "bölgeleri al" görevinde (Park) indirilir
+	if armed or id != "haydar":
+		start_mission_waves("boss_" + id + ("_son" if armed else ""), z, "cakal", _near_members(pos, 5.0, b), b)
 	return b
 
 
@@ -549,15 +578,15 @@ func process_mission_waves(delta: float) -> void :
 					break
 			if not e["engaged"]:
 				continue
-			if anchor != null:
-				for g in zone_alive(e["zone"]):
-					if g != anchor and not grp.has(g) and not g.disband:
-						g.always_hostile = true
-						if not g.alerted:
-							g.become_alert(main.player)
-						grp.append(g)
-				if war_zone == e["zone"]:
-					war_waves = 0
+			# v0.38.2: 1. dalga = bölgedeki tüm adamlar (görev grubu + bölgede dolaşan çete üyeleri)
+			for g in zone_alive(e["zone"]):
+				if g != anchor and not grp.has(g) and not g.disband and not g.is_courier and g.gang == e["gang"]:
+					g.always_hostile = true
+					if not g.alerted:
+						g.become_alert(main.player)
+					grp.append(g)
+			if war_zone == e["zone"]:
+				war_waves = 0
 			main.hud.show_notify("Dalga 1/2: %d kişi. Hepsini indir, sonra takviye gelecek." % (grp.size() + (1 if boss_alive else 0)))
 		if grp.is_empty() and int(e["left"]) > 0:
 			e["left"] = int(e["left"]) - 1
@@ -632,7 +661,7 @@ func slot_angle(who: Node, target: Node3D) -> float:
 
 func alert(pos: Vector3, target: Node3D, radius: float, src: Node) -> void :
 	for g in members:
-		if is_instance_valid(g) and g != src and g.state not in [NPC.S.DEAD, NPC.S.DOWN, NPC.S.FIGHT] and g.global_position.distance_to(pos) < radius and g.mission_target():
+		if is_instance_valid(g) and g != src and g.state not in [NPC.S.DEAD, NPC.S.DOWN, NPC.S.FIGHT] and g.global_position.distance_to(pos) < radius and g.hostile_now():   # v0.44.4: görev dışında kimse yardıma koşup saldırmaz
 			g.last_known = target.global_position
 			g.detect = 1.0
 			g.alerted = true
@@ -652,18 +681,33 @@ func nearest_threat(g: GangMember) -> Node3D:
 
 func find_enemy_for(crew: NPC) -> Node3D:
 	var best: Node3D = null
-	var bd: = 20.0
+	var bd: = INF
 	for n in main.npcs:
 		if not is_instance_valid(n) or n == crew or not (n is NPC) or not n.is_alive() or n.state == NPC.S.DOWN or n.is_crew:
 			continue
 		if n is GangMember and not n.mission_target():
 			continue
-		var hostile: bool = (n is GangMember and (n.alerted or n.state == NPC.S.FIGHT)) or (n.state == NPC.S.FIGHT and (n._fight_target == main.player or (n._fight_target is NPC and n._fight_target.is_crew)))
+		# v0.35.0: ekip, görev dışında çetelerin kendi aralarındaki kavgaya karışmaz; yalnızca bize/ekibe saldırana
+		# ya da görev alanındaki düşmana gider
+		var on_us: bool = n.state == NPC.S.FIGHT and (n._fight_target == main.player or (n._fight_target is NPC and n._fight_target.is_crew))
+		var hostile: bool = on_us or (n is GangMember and (n.alerted or n.state == NPC.S.FIGHT) and n.hostile_now())
 		if not hostile:
 			continue
 		var d: float = n.global_position.distance_to(crew.global_position)
-		if d < bd:
-			bd = d
+		if d > 20.0:
+			continue
+		# v0.46.1: ekip öncelikleri — patrona saldıran, sersemlemiş ya da yaralı rakip önce; aynı kişiye yığılma
+		var sc: = d
+		if n._fight_target == main.player:
+			sc -= 7.0
+		if n.is_stunned():
+			sc -= 4.0
+		sc -= (100.0 - n.health) * 0.04
+		for c in main.crew_members():
+			if c != crew and is_instance_valid(c) and c.state == NPC.S.FIGHT and c._fight_target == n:
+				sc += 3.5
+		if sc < bd:
+			bd = sc
 			best = n
 	return best
 
@@ -687,11 +731,38 @@ func on_member_down(g: GangMember, by: Node3D) -> void :
 		Game.reputation_changed.emit(Game.rep_mahalle, Game.rep_sokak)
 		var owner: String = Game.zones.get(g.zone, "")
 		var war_on: bool = Game.flags.get("savas", false) if g.gang == "cakal" else Game.flags.get("kartal_savas", false)
-		if war_zone == "" and war_on and owner == g.gang:
+		# v0.38.2: görev dışında çete adamına saldırmak bölge savaşı / dalga başlatmaz
+		# v0.60.1: Haydar'ın (parktaki) korumaları düşünce park savaşı başlamaz — parkın diğer adamları karışmaz
+		var haydar_fight: bool = g.has_meta("eskort") or (main.missions.stage() == 5 and not Game.flags.get("m5_done", false))
+		if war_zone == "" and war_on and owner == g.gang and not haydar_fight and mission_zone_active(g.zone, g.global_position):
 			start_war(g.zone)
+
+## v0.38.2: aktif görevin hedefi bu bölgede ya da 70 m yakınındaysa true (dalgalar yalnızca görevde başlar)
+func mission_zone_active(z: String, p: Vector3) -> bool:
+	if main == null or main.get("missions") == null:
+		return false
+	var tg: Variant = main.missions.target
+	var tp: = Vector3.INF
+	if tg is Vector3:
+		tp = tg
+	elif tg is Node3D and is_instance_valid(tg):
+		tp = (tg as Node3D).global_position
+	if tp == Vector3.INF:
+		return false
+	return Game.zone_at(tp) == z or p.distance_to(tp) < 70.0
 
 func gang_title(z: String) -> String:
 	return "Kartallar" if Game.zones.get(z, "") == "kartal" else "Çakallar"
+
+## v0.27.9: bölgedeki eksik çete adamlarını BASE_COUNT'a tamamlar (görev başında boş bölge kalmasın)
+func refill_zone(z: String) -> int:
+	var owner: String = Game.zones.get(z, "")
+	if owner != "cakal" and owner != "kartal":
+		return 0
+	var need: int = int(BASE_COUNT.get(z, 4)) - zone_alive(z).filter( func(g): return not g.is_courier).size()
+	for i in maxi(0, need):
+		spawn_member(z, _zone_point(z), false, "", owner)
+	return maxi(0, need)
 
 func start_war(z: String) -> void :
 	var owner: String = Game.zones.get(z, "")
@@ -699,6 +770,9 @@ func start_war(z: String) -> void :
 		return
 	if z == "Yokuşbaşı" and not Game.flags.get("gate_open", false):
 		return
+	# v0.27.9: görevden önce bu bölgede adam öldürüldüyse görev vakti eksikler yeniden doğar
+	# (bölge boş kalıp "adamları temizle" görevinin takılmasını önler)
+	refill_zone(z)
 	war_zone = z
 	war_waves = WAR_WAVES
 	war_wave_no = 0
@@ -707,7 +781,7 @@ func start_war(z: String) -> void :
 	for e in mission_waves:
 		if e["zone"] == z:
 			war_waves = 0
-	main.hud.show_notify("BÖLGE SAVAŞI: %s! Dalga 1/2: %d kişi. %s temizle." % [z, zone_alive(z).size(), "Kartalları" if owner == "kartal" else "Çakalları"])
+	main.hud.show_notify("BÖLGE SAVAŞI: %s! Dalga 1/2: bölgedeki %d kişi. %s temizle." % [z, zone_alive(z).filter( func(g): return not g.is_courier and not g.disband and g.gang == owner).size(), "Kartalları" if owner == "kartal" else "Çakalları"])
 	Sfx.play("alarm", -2.0, 0.8)
 	for g in zone_alive(z):
 		g.always_hostile = true
@@ -722,10 +796,13 @@ func _sync_crew_guns(delta: float) -> void :
 		return
 	_cg_t = 1.0
 	var st: int = main.missions.stage()
-	var active: bool = (st == 14 and not Game.flags.get("mw_boss_necmi", false)) or (st == 49 and not Game.flags.get("mw_boss_necmi2", false))
+	var gate_fight: bool = st == 12 and bool(Game.flags.get("gate_open", false))
+	var active: bool = gate_fight or (st == 14 and not Game.flags.get("mw_boss_necmi", false)) or (st == 49 and not Game.flags.get("mw_boss_necmi2", false))
 	var crew: Array = main.crew_members()
 	var armed: = 0
 	for n in crew:
+		if n.sag_kol and n.crew_gun != "" and n.crew_gun == str(Game.flags.get("sag_kol_gun", "")):
+			continue   # v0.28.0: sağ kolun emanet silahı kalıcı
 		if n.crew_gun != "":
 			if active and armed < 2:
 				armed += 1
@@ -738,13 +815,14 @@ func _sync_crew_guns(delta: float) -> void :
 	for n in crew:
 		if armed >= 2:
 			break
-		if n.crew_gun == "":
+		if n.crew_gun == "" and not n.has_meta("gun_spent") and not n.sag_kol:
 			n.crew_gun = "tabanca"
+			n.crew_ammo = 100
 			n.model.set_weapon("tabanca")
 			armed += 1
 			given.append(n.npc_name)
 	if not given.is_empty():
-		main.hud.show_notify("Necmi'ye karşı tabanca verildi: %s" % ", ".join(given))
+		main.hud.show_notify("Ekipten %s birer tabanca ve 100'er mermi aldı." % " ve ".join(given) if gate_fight else "Necmi'ye karşı tabanca verildi: %s" % ", ".join(given))
 
 var _empty_zone_t: = 0.0
 var _home_fix_t: = 0.0
@@ -832,7 +910,7 @@ func _check_empty_enemy_zone(delta: float) -> void :
 	for e in mission_waves:
 		if e["zone"] == pz:
 			return
-	if zone_alive(pz).filter( func(g): return g.gang == owner and not g.is_courier).is_empty():
+	if zone_alive(pz).filter( func(g): return g.gang == owner and not g.is_courier).is_empty() and mission_zone_active(pz, main.player.global_position):
 		start_war(pz)
 
 func _is_mission_war() -> bool:
@@ -874,6 +952,17 @@ func war_alive() -> Array:
 func capture(z: String) -> void :
 	war_zone = ""
 	Game.set_zone(z, "biz")
+	# v0.60.1: Park düşünce yanındaki Doğu Yakası da bizim olur; orada ayrıca savaşılacak adam kalmaz
+	if z == "Park" and Game.zones.get("Doğu Yakası", "") == "cakal":
+		Game.set_zone("Doğu Yakası", "biz")
+		for g in members.duplicate():
+			if is_instance_valid(g) and not g.is_neutralized() and g.zone == "Doğu Yakası" and g.boss_id == "":
+				g.say("Park gitti, burada durmanın anlamı yok!", 2.0)
+				g.disband = true
+				g._flee_from = main.player.global_position
+				g.set_state(NPC.S.FLEE)
+				g.always_hostile = false
+		main.hud.show_notify("Park düşünce Doğu Yakası'ndaki Çakallar da dağıldı — Doğu Yakası da bizim!")
 	Game.add_money(250, "%s ele geçirildi" % z)
 	Game.change_rep(-3, 8)
 	main.hud.show_dialog("Bölge Ele Geçirildi", "%s artık bizim. Esnaf haraç verecek, hırtlar sana selam duracak.\nElindeki bölgeler: %d / %d" % [z, Game.owned_count(), Game.ZONES.size()], [])
@@ -953,18 +1042,49 @@ func _player_pos() -> Vector3:
 	var p: Player = main.player
 	return p.vehicle.global_position if p.vehicle != null else p.global_position
 
+## v0.44.4: görev Yokuşbaşı'nda değilse kapıdan izinsiz girmek alarm başlatmaz (görev dışında kimse saldırmaz)
+func _yokus_mission() -> bool:
+	var tg: Variant = main.missions.target
+	var tp: = Vector3.INF
+	if tg is Vector3:
+		tp = tg
+	elif tg is Node3D and is_instance_valid(tg):
+		tp = (tg as Node3D).global_position
+	return tp != Vector3.INF and Game.zone_at(tp) == "Yokuşbaşı"
+
 func process_district(delta: float) -> void :
 	var pp: = _player_pos()
 	var inside: bool = main.world.in_district(pp)
 	var gate_open: bool = Game.flags.get("gate_open", false)
 
-	if inside and not gate_open and not Game.flags.get("yokus_alarm", false) and not player_permitted():
+	if inside and not gate_open and not Game.flags.get("yokus_alarm", false) and not player_permitted() and _yokus_mission():
 		if absf(pp.x) < 9.0 and pp.z < 121.0:
 			for g in gate_guards():
 				if not g.is_neutralized():
 					g.say("İzinsiz giriş! Çocuklar, dalın!", 2.5)
 					raise_district_alarm("Kapıdan izinsiz girdin! Yokuşbaşı ayaklandı.")
 					break
+	# v0.59.1: sürgülü kapı — kartlı/silahsız/ekipsiz gelene ya da içeriden çıkana açılır, uzaklaşınca kapanır
+	if not gate_open and main.world.gate_node != null:
+		var near_gate: bool = absf(pp.x) < 8.5 and pp.z > 106.0 and pp.z < 122.0
+		var want: bool = near_gate and (pp.z > 114.3 or (player_permitted() and not Game.flags.get("yokus_alarm", false)))
+		if want:
+			_gate_close_t = 2.5
+			if not main.world.gate_open:
+				main.world.set_gate_open(true)
+				for g in gate_guards():
+					if not g.is_neutralized():
+						g.say("Kart tamam. Geç, ama ayağını denk al.", 2.5)
+						break
+		elif main.world.gate_open:
+			var in_track: bool = absf(pp.x) < 7.0 and absf(pp.z - 113.5) < 1.4
+			if not in_track:
+				_gate_close_t -= delta
+				if _gate_close_t <= 0.0:
+					main.world.set_gate_open(false)
+	# v0.59.1: çöp konteynerlerinin arkasındaki delik yalnız defter görevinde açık
+	var st10: bool = int(Game.flags.get("m_stage", 0)) == 10 and not Game.flags.get("m10_done", false)
+	main.world.set_hole_open(st10)
 	if not inside and not _warned and pp.z > 103.0 and pp.z < 114.0:
 		_warned = true
 		main.hud.show_notify("Yokuşbaşı: Çakalların mahallesi. Kartın yoksa izinsiz girmek yasak — nöbetçiler alarm verir.")
@@ -1003,10 +1123,12 @@ func open_gate() -> void :
 	Game.flags["gate_open"] = true
 	main.world.set_gate_open(true)
 	Sfx.play("crash", -4.0, 0.8)
-	main.hud.show_notify("Kapı düştü! Bariyer kalktı — Yokuşbaşı'na dalın!")
+	main.hud.show_notify("Nöbetçiler düştü! Sürgülü kapı açılıyor — Yokuşbaşı'na dalın!")
 	Game.flags["savas"] = true
 	start_war("Yokuşbaşı")
+	_cg_t = 0.0   # ekibe silahları hemen dağıt
 	main.missions.refresh_hint()
+
 
 
 func spawn_courier() -> GangMember:

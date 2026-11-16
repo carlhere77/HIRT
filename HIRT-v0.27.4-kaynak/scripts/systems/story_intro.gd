@@ -125,7 +125,13 @@ func _clear_stage(center: Vector3, radius: float) -> void :
 		if (c as Car).mode in [Car.Mode.TRAFFIC, Car.Mode.PARKED] and (c as Node3D).global_position.distance_to(center) < radius:
 			main.remove_car(c)
 	var keep: = [_dede, _cemil, _necati, _boss] + _spawned
-	for n in main.npcs + main.cats:
+	# v0.57.1: Gofrik Latte ve Rüzgar da sahneden çekilir (giriş sinematiğinde kameranın önüne giriyorlardı)
+	var extra: Array = []
+	for nm in ["latte", "ruzgar"]:
+		var x = main.get(nm)
+		if x != null and is_instance_valid(x):
+			extra.append(x)
+	for n in main.npcs + main.cats + extra:
 		if not is_instance_valid(n) or keep.has(n) or not (n as Node3D).visible:
 			continue
 		if (n as Node3D).global_position.distance_to(center) < radius * 0.6:
@@ -390,6 +396,8 @@ func _wait_lines() -> bool:
 	return not _skip
 
 func _say_now(who: Node3D, nm: String, text: String, dur: float) -> void :
+	if OS.has_environment("HIRT_INTRO_LOG"):
+		print("INTRO_LINE %.2f %s | %s" % [_now(), nm, text.substr(0, 40)])
 	_cur_who = who
 	_cur_line = text
 	_speaker.text = nm
@@ -397,6 +405,8 @@ func _say_now(who: Node3D, nm: String, text: String, dur: float) -> void :
 	_speaker.modulate.a = 1.0
 	_line.modulate.a = 1.0
 	var vd: = _voice(text, nm)
+	if OS.has_environment("HIRT_INTRO_LOG"):
+		print("INTRO_VD %.2f %.2f" % [_now(), vd])
 	if vd > 0.0:
 		_hold_until = _now() + vd + 0.3
 	else:
@@ -420,27 +430,100 @@ func _say_clear_now() -> void :
 
 
 
-const SHOT_MIN: = 15.0
+const SHOT_MIN: = 0.0   # v0.27.9: eskiden 15 sn — her çekim konuşma bitse de 15 sn sürüyordu (boş bekleme)
+const LINE_GAP: = 0.25    # replikler arası doğal nefes payı
+
+## Repliğin ses süresi (ses dosyası varsa onun uzunluğu, yoksa metne göre tahmin)
+func _line_len(text: String) -> float:
+	var v: Array = IntroVoice.find(text)
+	if not v.is_empty() and ResourceLoader.exists(str(v[0])):
+		return float(v[2])
+	var ex: Array = IntroVoice.find_external(text)
+	if not ex.is_empty():
+		var es: AudioStream = IntroVoice.stream_for(str(ex[0]))
+		if es != null:
+			return es.get_length()
+	return clampf(text.length() * 0.055, 1.6, 3.5)
+
+func _idle() -> bool:
+	return _q.is_empty() and not _line_busy()
+
+var _kick: = 0.0   # silah sesiyle kamera sarsıntısı (gerçekçi çatışma)
 func _shot(a: Vector3, la: Vector3, b: Vector3, lb: Vector3, dur: float, on_frame: Callable = Callable()) -> bool:
-	dur = maxf(dur, SHOT_MIN)
+	var st = _timed_state if on_frame.is_valid() else null
+	_timed_state = null
 	cam.make_current()
-	var n: = _secs(dur)
-	for i in n:
+	if _ff:
+		var n: = _secs(dur)
+		for i in n:
+			if _skip:
+				return false
+			var t: = float(i) / maxf(1.0, n - 1.0)
+			var e: = t * t * (3.0 - 2.0 * t)
+			cam.global_position = a.lerp(b, e)
+			var lk: = la.lerp(lb, e)
+			if cam.global_position.distance_to(lk) > 0.05:
+				cam.look_at(lk, Vector3.UP)
+			if on_frame.is_valid():
+				on_frame.call(t * dur)
+			if Engine.has_meta("intro_audit") and (i == 0 or i == n - 1):
+				_audit(lk, "baş" if i == 0 else "son")
+			_tick()
+			await get_tree().process_frame
+		return await _wait_lines()
+	var warp: bool = st != null and bool(st["warp"])
+	# kamera süresi: konuşma çekiminde repliklerin toplam ses süresi, aksi hâlde verilen süre
+	var est: = dur
+	if warp:
+		est = maxf(0.0, _hold_until - _now())
+		for L in st["lines"]:
+			if str(L[3]) != "":
+				est += _line_len(str(L[3])) + 0.3 + LINE_GAP
+		est = maxf(est, 2.0)
+	var vt: = 0.0
+	var rt: = 0.0
+	var idle_t: = 0.0
+	var dt: = 1.0 / 60.0
+	while true:
 		if _skip:
 			return false
-		var t: = float(i) / maxf(1.0, n - 1.0)
-		var e: = t * t * (3.0 - 2.0 * t)
-		cam.global_position = a.lerp(b, e)
-		var lk: = la.lerp(lb, e)
-		if cam.global_position.distance_to(lk) > 0.05:
-			cam.look_at(lk, Vector3.UP)
+		var k: = clampf(rt / maxf(est, 0.5), 0.0, 1.0)
+		var e2: = k * k * (3.0 - 2.0 * k)
+		cam.global_position = a.lerp(b, e2)
+		var lk2: = la.lerp(lb, e2)
+		if cam.global_position.distance_to(lk2) > 0.05:
+			cam.look_at(lk2, Vector3.UP)
+		if _kick > 0.001:
+			cam.global_position += Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * _kick
+			_kick *= 0.82
+		if warp:
+			var lines: Array = st["lines"]
+			var ki: int = st["k"][0]
+			if _idle():
+				if ki < lines.size():
+					var nt: = float(lines[ki][0])
+					if vt < nt - LINE_GAP:
+						vt = nt - LINE_GAP   # ölü boşluğu atla: sıradaki replik hemen gelsin
+					idle_t = 0.0
+				else:
+					idle_t += dt
+					if idle_t >= 0.45:
+						break
+			else:
+				idle_t = 0.0
 		if on_frame.is_valid():
-
-			on_frame.call(t * dur if _ff else float(i) / 60.0)
-		if Engine.has_meta("intro_audit") and (i == 0 or i == n - 1):
-			_audit(lk, "baş" if i == 0 else "son")
+			on_frame.call(vt)
+		if Engine.has_meta("intro_audit") and rt == 0.0:
+			_audit(lk2, "baş")
 		_tick()
 		await get_tree().process_frame
+		dt = clampf(get_process_delta_time(), 0.0, 0.1)   # gerçek zaman: yavaş bilgisayarda da ses ile görüntü senkron
+		vt += dt
+		rt += dt
+		if not warp and rt >= dur:
+			break
+		if warp and rt > est + 25.0:
+			break   # güvenlik
 	return await _wait_lines()
 
 
@@ -508,8 +591,12 @@ func _at(t: float, who: Node3D, nm: String, text: String) -> Array:
 	return [t, who, nm, text]
 
 
-func _timed(lines: Array, extra: Callable = Callable()) -> Callable:
+## v0.27.9: _timed artık durumunu _shot'a bildirir; konuşmalar arasında ölü boşluk olursa _shot sanal zamanı
+## bir sonraki repliğe atlatır (warp). Sürekli hareket/çatışma içeren çekimlerde warp=false.
+var _timed_state = null
+func _timed(lines: Array, extra: Callable = Callable(), warp: bool = true) -> Callable:
 	var k: = [0]
+	_timed_state = {"lines": lines, "k": k, "warp": warp}
 	return func(t: float):
 		while k[0] < lines.size() and t >= float(lines[k[0]][0]):
 			var L: Array = lines[k[0]]
@@ -554,27 +641,44 @@ func _player_off() -> void :
 	main.player.model.process_mode = Node.PROCESS_MODE_INHERIT
 
 
-func _shoot_from(from: Vector3, aim: Vector3, vol: float) -> void :
+func _shoot_from(from: Vector3, aim: Vector3, vol: float, shooter: Node3D = null) -> void :
+	# v0.27.9: gerçekçi atış — namlu ucu, sekme payı, geri tepme, kovan, namlu alevi ışığı, kamera sarsıntısı
+	if shooter != null and is_instance_valid(shooter) and shooter.get("model") != null:
+		var hm: HumanModel = shooter.model
+		hm.rotation.y = bc_dir(shooter.global_position, aim)
+		if hm.has_method("muzzle_pos"):
+			var mp: Vector3 = hm.muzzle_pos()
+			if mp.distance_to(from) < 2.5:
+				from = mp
+		hm.play_action("recoil", 0.18)
+	aim += Vector3(randf_range(-0.25, 0.25), randf_range(-0.15, 0.2), randf_range(-0.25, 0.25))
 	var dirv: = (aim - from).normalized()
-	var rq: = PhysicsRayQueryParameters3D.create(from, from + dirv * 30.0, 1)
+	var rq: = PhysicsRayQueryParameters3D.create(from, from + dirv * 40.0, 1)
 	var hit: Dictionary = main.get_world_3d().direct_space_state.intersect_ray(rq)
-	var tgt: Vector3 = hit["position"] if not hit.is_empty() else from + dirv * 30.0
+	var tgt: Vector3 = hit["position"] if not hit.is_empty() else from + dirv * 40.0
 	main.fx.muzzle(from, false)
 	main.fx.tracer(from, tgt)
+	var right: = dirv.cross(Vector3.UP).normalized()
+	if main.fx.has_method("shell"):
+		main.fx.shell(from - dirv * 0.1, right, from.y - 1.4)
 	if not hit.is_empty():
 		main.fx.impact(tgt, hit["normal"], randf() < 0.35)
-	_cine("shot", vol, randf_range(0.9, 1.08))
+	_cine("shot", vol, randf_range(0.88, 1.1))
+	var d: = cam.global_position.distance_to(from)
+	_kick = maxf(_kick, clampf(0.05 - d * 0.0035, 0.004, 0.05))
 
 
-func _drive_car(at: Vector3) -> void :
+func _drive_car(at: Vector3, yaw: float = - PI * 0.5) -> void :
+	if _car == null or not is_instance_valid(_car):
+		return
 	var previous: = _car.global_position
 	var ray: = PhysicsRayQueryParameters3D.create(at + Vector3(0, 1.5, 0), at - Vector3(0, 3, 0), 1)
 	var hit: Dictionary = main.get_world_3d().direct_space_state.intersect_ray(ray)
 	if not hit.is_empty():
 		at.y = (hit["position"] as Vector3).y + 0.015
 	_car.global_position = at
-	_car.rotation.y = - PI * 0.5
-	var travel: = at.x - previous.x
+	_car.rotation.y = yaw
+	var travel: = at.distance_to(previous)
 	for pair in _car._wheel_spin:
 		(pair[0] as Node3D).rotation.x -= travel / _car._wheel_r * float(pair[1])
 
@@ -872,7 +976,7 @@ func _run() -> void :
 			skid_done[0] = true
 			pass  # v0.25.3: Necmi sahnesi lastik sesi kaldırıldı
 	_say_clear()
-	if not await _shot(cam_a, Vector3(front.x - 30, 1.0, road_z), cam_a + Vector3(1.5, 0.1, 0), car_stop + Vector3(0, 0.8, 0), 4.8, arrive): return
+	if not await _shot(cam_a, Vector3(front.x - 30, 1.0, road_z), cam_a + Vector3(1.5, 0.1, 0), car_stop + Vector3(0, 0.8, 0), 6.2, arrive): return
 	if not skid_done[0]:
 		pass  # v0.25.3: Necmi sahnesi lastik sesi kaldırıldı
 
@@ -931,11 +1035,22 @@ func _run() -> void :
 	_boss.model.set_weapon("")
 	var p_bs2: = _L(-0.6, -5.0)
 	var fire_n: = [0]
+	var gnext: = [0.4, 0.75]     # her adamın bir sonraki atış zamanı
+	var gburst: = [3, 2]         # seride kalan mermi
 	var gang_fire: = func(t: float, inside: bool):
-		var i: = int(t * 60.0)
-		if i % 7 == 0 and t > 0.4 and t < 13.0 and not (t > 6.0 and t < 7.2):
-			var g: GangMember = men[fire_n[0] %men.size()]
+		if t < 0.4 or t > 13.0 or (t > 6.0 and t < 7.2):
+			return
+		for gi in men.size():
+			if t < float(gnext[gi]):
+				continue
+			var g: GangMember = men[gi]
 			fire_n[0] += 1
+			gburst[gi] = int(gburst[gi]) - 1
+			if int(gburst[gi]) <= 0:
+				gburst[gi] = randi_range(2, 4)
+				gnext[gi] = t + randf_range(0.7, 1.5)   # şarjör/nişan arası
+			else:
+				gnext[gi] = t + randf_range(0.11, 0.2)  # seri
 			var mz: Vector3 = g.global_position + Vector3(0, 1.42, 0) + Vector3(0, 0, side * 0.55)
 			var aim: Vector3
 			if inside and fire_n[0] %3 == 0:
@@ -944,7 +1059,7 @@ func _run() -> void :
 				aim = _L(randf_range(-1.3, 1.3), randf_range(3.0, 11.0), randf_range(0.9, 2.6))
 			else:
 				aim = front + Vector3(randf_range(-3.5, 3.5), randf_range(1.0, 3.6), side * randf_range(0.5, 3.0))
-			_shoot_from(mz, aim, -4.0 if not inside else -7.0)
+			_shoot_from(mz, aim, -4.0 if not inside else -7.0, g)
 			if fire_n[0] %3 == 1:
 				_cine_glass(-4.0)
 			elif fire_n[0] %3 == 2:
@@ -965,8 +1080,8 @@ func _run() -> void :
 		get_tree().create_timer(0.55).timeout.connect( func(): if active and not _skip: _cine("burst", -5.0))
 	_say(_cemil, "Kara Cemil", "Necati, masanın arkasına!", 2.0)
 	var fa: = _L(-7.5, -3.2, 1.4)
-	if not await _shot(fa, front + Vector3(0, 1.4, side * 1.0), fa + Vector3(1.2, 0.3, side * 0.8), front + Vector3(0.5, 1.4, side * 1.0), 15.0, _timed([
-		_at(2.6, null, "", "")], run_in)): return
+	if not await _shot(fa, front + Vector3(0, 1.4, side * 1.0), fa + Vector3(1.2, 0.3, side * 0.8), front + Vector3(0.5, 1.4, side * 1.0), 5.5, _timed([
+		_at(2.6, null, "", "")], run_in, false)): return
 
 	if _cemil != null:
 		_place(_cemil, p_cc, 0.0)
@@ -975,30 +1090,30 @@ func _run() -> void :
 		_place(nec, p_nn, 0.0)
 		_cover(nec, true, dview)
 	var back_n: = [0]
+	var rnext: = [0.0]
 	var return_fire: = func(t: float, out_shot: bool):
 		var up: = (t > 4.0 and t < 6.6) or (t > 9.2 and t < 11.8) or (out_shot and t < 3.0)
 		_cover(_cemil, not up, dview)
 		_cover(nec, not (up and t > 4.4), dview)
-		var i: = int(t * 60.0)
-		if up and i % 9 == 0:
+		if up and t >= float(rnext[0]):
+			rnext[0] = t + (randf_range(0.16, 0.26) if back_n[0] % 3 != 2 else randf_range(0.5, 0.9))
 			back_n[0] += 1
 			var sh: NPC = _cemil if back_n[0] %2 == 0 or nec == null else nec
 			if sh == null or sh.model.crouch:
 				return
 			var mz2: Vector3 = sh.global_position + Vector3(0, 1.4, 0) + (dview - sh.global_position).normalized() * 0.45
 			var aim2: Vector3 = (men[back_n[0] %men.size()] as Node3D).global_position + Vector3(randf_range(-1.2, 1.2), randf_range(0.6, 1.8), randf_range(-1.0, 0.4))
-			_shoot_from(mz2, aim2, -6.0 if out_shot else -3.0)
+			_shoot_from(mz2, aim2, -6.0 if out_shot else -3.0, sh)
 	var in_fight: = func(t: float):
 		gang_fire.call(t, true)
 		return_fire.call(t, false)
-		var shake: = Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 0.02
-		cam.global_position += shake
+		pass   # kamera sarsıntısı artık her atışta (_kick)
 	if Engine.has_meta("intro_to_cover") and not Engine.has_meta("intro_audit"):
 		_ff = false
 	_say(nec, "Çaycı Necati", "Abi, bunlar delirmiş!", 2.5)
 	var cvl: = _L(2.0, 2.0, 1.0)
-	if not await _shot(_L(4.2, 8.0, 1.35), cvl, _L(4.0, 7.7, 1.3), cvl, 15.0, _timed([
-		_at(3.2, _cemil, "Kara Cemil", "Hasan Abi'nin ocağına kurşun sıkılmaz! Ver ateşi Necati!")], in_fight)): return
+	if not await _shot(_L(4.2, 8.0, 1.35), cvl, _L(4.0, 7.7, 1.3), cvl, 12.5, _timed([
+		_at(3.2, _cemil, "Kara Cemil", "Hasan Abi'nin ocağına kurşun sıkılmaz! Ver ateşi Necati!")], in_fight, false)): return
 
 	var p_bcar: = car_stop + Vector3(0.7, 0, side * 1.5)
 	var p_mcar: = [car_stop + Vector3(-1.0, 0, side * 1.3), car_stop + Vector3(1.6, 0, side * 1.3)]
@@ -1018,8 +1133,8 @@ func _run() -> void :
 			_boss.model.rotation.y = bc_dir(_boss.global_position, front)
 	_say_clear()
 	var sc: = front + Vector3(5.5, 1.3, - side * 8.0)
-	if not await _shot(sc, front + Vector3(-1.5, 1.1, - side * 4.5), sc + Vector3(-0.5, 0.0, side * 0.3), car_stop + Vector3(1.5, 1.0, side * 1.2), 15.0, _timed([
-		_at(3.0, _boss, "Çakal Necmi", "Çekilin! Binin arabaya!")], flee)): return
+	if not await _shot(sc, front + Vector3(-1.5, 1.1, - side * 4.5), sc + Vector3(-0.5, 0.0, side * 0.3), car_stop + Vector3(1.5, 1.0, side * 1.2), 6.6, _timed([
+		_at(3.0, _boss, "Çakal Necmi", "Çekilin! Binin arabaya!")], flee, false)): return
 	_music(-40.0, -16.0)
 	for g in men:
 		(g as Node3D).visible = false
@@ -1033,19 +1148,37 @@ func _run() -> void :
 	var bh2: = p_bcar + Vector3(0, 1.6, 0)
 	_say(_boss, "Çakal Necmi", "Hırt Hasan'ın torunu duysun: o ocağı da bu mahalleyi de alacağım. Karşıma çıkan, dedesinin yanına gider!", 6.0)
 	var dc: = _L(-0.5, -1.0, 1.5)
-	if not await _shot(dc, bh2, dc + (bh2 - dc).normalized() * 0.4, bh2 + Vector3(0, 0.05, 0), 15.0): return
+	if not await _shot(dc, bh2, dc + (bh2 - dc).normalized() * 0.4, bh2 + Vector3(0, 0.05, 0), 5.0): return
 	_say_clear()
 
 
 	_music(-11.0, -40.0)
 	_boss.visible = false
+	# v0.27.9: Necmi ileri gidip kavşakta (x=0) sağa döner ve uzaklaşır; araba sahne sonunda kaldırılır
+	# (eskiden düz 40 m gidip kavşağın ortasında kalıyordu).
+	var turn_x: = -2.0 - 4.0       # dönüş yayının başladığı x (kavşak şeridi x=-2)
+	var lane_x: = -2.0
+	var R: = absf(lane_x - turn_x) # dönüş yarıçapı
+	var dir_z: = 1.0               # sağa dönüş: doğuya giderken sağ = +z
+	var p_path: = func(sd: float) -> Array:
+		var L1: = turn_x - car_stop.x
+		if sd <= L1:
+			return [car_stop + Vector3(sd, 0, 0), - PI * 0.5]
+		var arc: = R * PI * 0.5
+		if sd <= L1 + arc:
+			var ang: = (sd - L1) / R
+			return [Vector3(turn_x + sin(ang) * R, car_stop.y, road_z + dir_z * (1.0 - cos(ang)) * R), - PI * 0.5 - ang * dir_z]
+		var s2: = sd - L1 - arc
+		return [Vector3(lane_x, car_stop.y, road_z + dir_z * (R + s2)), - PI * 0.5 - PI * 0.5 * dir_z]
 	var leave: = func(t: float):
-		var k: = clampf(t / 5.5, 0.0, 1.0)
-		_drive_car(car_stop + Vector3(k * k * 40.0, 0, 0))
-		if t > 0.1 and t < 0.2:
-			pass  # v0.25.3: Necmi sahnesi lastik sesi kaldırıldı
+		var sd: float = minf(0.5 * 7.0 * t * t, 14.0 * t - 7.0) if t > 2.0 else 0.5 * 7.0 * t * t
+		var pr: Array = p_path.call(sd)
+		_drive_car(pr[0], float(pr[1]))
 	var cw: = front + Vector3(6.0, 2.2, - side * 11.5)
-	if not await _shot(cw, car_stop + Vector3(0, 0.8, 0), cw + Vector3(0.5, 0.2, 0), car_stop + Vector3(20, 0.8, 0), 3.4, leave): return
+	if not await _shot(cw, car_stop + Vector3(0, 0.8, 0), cw + Vector3(-2.0, 0.6, 0), Vector3(lane_x, 0.8, road_z + 6.0), 5.4, leave): return
+	if _car != null and is_instance_valid(_car):
+		main.remove_car(_car)
+		_car = null
 
 
 	_music(-40.0, -14.0)
@@ -1058,8 +1191,8 @@ func _run() -> void :
 			main.player.model.rotation.y = bc_dir(r1, _L(1.0, 3.0))
 	_say_clear()
 	var rc: = _L(-3.0, -3.6, 1.6)
-	if not await _shot(rc, r0 + Vector3(0, 1.4, 0), rc + Vector3(1.3, 0, _side * 0.4), r1 + Vector3(0, 1.5, 0), 15.0, _timed([
-		_at(6.5, main.player, "Ben", "Cemil Abi! Necati! İyi misiniz?")], run_back)): return
+	if not await _shot(rc, r0 + Vector3(0, 1.4, 0), rc + Vector3(1.3, 0, _side * 0.4), r1 + Vector3(0, 1.5, 0), 6.8, _timed([
+		_at(5.0, main.player, "Ben", "Cemil Abi! Necati! İyi misiniz?")], run_back, false)): return
 
 
 	var p_me2: = _L(1.0, 2.9)

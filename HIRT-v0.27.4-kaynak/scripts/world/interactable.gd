@@ -6,6 +6,8 @@ var prompt: String = "Etkileşim"
 var action_id: String = ""
 var data: Variant = null
 var enabled: bool = true
+## v0.28.1: >0 ise oyuncu bu yatay mesafeden yakın olmadıkça etkileşim çıkmaz (ör. ofis koltuğu)
+var max_dist: float = 0.0
 
 static func create(parent: Node3D, pos: Vector3, radius: float, p_prompt: String, p_action: String, p_data: Variant = null) -> Interactable:
 	var a: = Interactable.new()

@@ -10,27 +10,28 @@ extends RefCounted
 const BULVAR_Z: = -200.0
 
 
+## v0.60.1: esnaf 08:00–22:00 (kahvehane ve nöbetçi eczane hariç)
 const SHOPS: = {
-	"kasap": ["KASAP BÜLENT", Color(0.6, 0.08, 0.08), [8.0, 20.0]], 
-	"firin": ["FIRIN", Color(0.65, 0.4, 0.1), [6.0, 21.0]], 
+	"kasap": ["KASAP BÜLENT", Color(0.6, 0.08, 0.08), [8.0, 22.0]], 
+	"firin": ["FIRIN", Color(0.65, 0.4, 0.1), [8.0, 22.0]], 
 	"eczane": ["ECZANE", Color(0.1, 0.5, 0.25), [8.5, 22.0]], 
-	"kuyumcu": ["KUYUMCU ZAFER", Color(0.55, 0.42, 0.08), [9.5, 23.0]], 
+	"kuyumcu": ["KUYUMCU ZAFER", Color(0.55, 0.42, 0.08), [8.0, 22.0]], 
 	"kahve": ["BULVAR KAHVEHANESİ", Color(0.3, 0.18, 0.1), [7.0, 24.0]], 
-	"market": ["BULVAR MARKET", Color(0.12, 0.3, 0.6), [7.5, 23.0]], 
-	"kebap": ["KEBAPÇI HALİL", Color(0.7, 0.25, 0.05), [11.0, 24.0]], 
-	"spor": ["DEMİR SPOR SALONU", Color(0.15, 0.15, 0.18), [7.0, 23.0]], 
-	"emlak": ["EMLAKÇI NİHAT", Color(0.12, 0.35, 0.55), [9.0, 20.0]], 
-	"gng": ["GNG STÜDYO", Color(0.08, 0.08, 0.1), [10.0, 22.0]], 
-	"cicekci": ["ÇİÇEKÇİ", Color(0.54, 0.19, 0.36), [8.0, 20.0]], 
-	"terzi": ["TERZİ", Color(0.2, 0.27, 0.48), [9.0, 20.0]], 
-	"ayakkabi": ["AYAKKABICI", Color(0.48, 0.25, 0.12), [9.0, 21.0]], 
-	"sigorta": ["SİGORTACI", Color(0.18, 0.37, 0.49), [9.0, 19.0]], 
-	"zuccaciye": ["ZÜCCACİYE", Color(0.22, 0.42, 0.48), [9.0, 20.0]], 
-	"bufe": ["BÜFE", Color(0.57, 0.35, 0.12), [7.0, 23.0]], 
-	"nalbur": ["NALBUR", Color(0.34, 0.38, 0.24), [8.0, 20.0]], 
-	"kirtasiye": ["KIRTASİYE", Color(0.29, 0.32, 0.59), [8.0, 21.0]], 
-	"telefoncu": ["TELEFONCU", Color(0.14, 0.43, 0.58), [9.0, 21.0]], 
-	"doviz": ["DÖVİZ", Color(0.32, 0.41, 0.17), [9.0, 19.0]], 
+	"market": ["BULVAR MARKET", Color(0.12, 0.3, 0.6), [8.0, 22.0]], 
+	"kebap": ["KEBAPÇI HALİL", Color(0.7, 0.25, 0.05), [8.0, 22.0]], 
+	"spor": ["DEMİR SPOR SALONU", Color(0.15, 0.15, 0.18), [8.0, 22.0]], 
+	"emlak": ["EMLAKÇI NİHAT", Color(0.12, 0.35, 0.55), [8.0, 22.0]], 
+	"gng": ["GNG STÜDYO", Color(0.08, 0.08, 0.1), [8.0, 22.0]], 
+	"cicekci": ["ÇİÇEKÇİ", Color(0.54, 0.19, 0.36), [8.0, 22.0]], 
+	"terzi": ["TERZİ", Color(0.2, 0.27, 0.48), [8.0, 22.0]], 
+	"ayakkabi": ["AYAKKABICI", Color(0.48, 0.25, 0.12), [8.0, 22.0]], 
+	"sigorta": ["SİGORTACI", Color(0.18, 0.37, 0.49), [8.0, 22.0]], 
+	"zuccaciye": ["ZÜCCACİYE", Color(0.22, 0.42, 0.48), [8.0, 22.0]], 
+	"bufe": ["BÜFE", Color(0.57, 0.35, 0.12), [8.0, 22.0]], 
+	"nalbur": ["NALBUR", Color(0.34, 0.38, 0.24), [8.0, 22.0]], 
+	"kirtasiye": ["KIRTASİYE", Color(0.29, 0.32, 0.59), [8.0, 22.0]], 
+	"telefoncu": ["TELEFONCU", Color(0.14, 0.43, 0.58), [8.0, 22.0]], 
+	"doviz": ["DÖVİZ", Color(0.32, 0.41, 0.17), [8.0, 22.0]], 
 }
 const KEEPERS: = {
 	"kasap": "Kasap Bülent", "firin": "Fırıncı Sabri", "eczane": "Eczacı Leyla", "kuyumcu": "Kuyumcu Zafer", 
@@ -196,7 +197,11 @@ static func shop(w: WorldBuilder, x0: float, x1: float, zf: float, depth: float,
 		w.box(Vector3(bw, 0.2, depth), Vector3(cx, height + 0.1, cz), m_in, false)
 	w.box(Vector3(bw - 0.6, 0.75, 0.12), Vector3(cx, door_top + 0.45, zf + facing * 0.08), Tex.color_mat(sign_col, 0.5), false)
 	w.label(title, Vector3(cx, door_top + 0.45, zf + facing * 0.16), 64 if title.length() < 14 else 50, Color(1, 1, 0.95), yaw_out)
-	w.box(Vector3(bw - 0.4, 0.08, 1.4), Vector3(cx, door_top - 0.05, zf + facing * 0.7), Tex.color_mat(sign_col.lightened(0.15), 0.9), false)
+	if (absi(hash(title)) % 3) != 0:
+		# v0.43.0: dükkânların çoğunda eğimli kumaş tente; kalanında eski düz metal saçak
+		Awning.build(w, x0 + 0.25, x1 - 0.25, zf + facing * 0.03, facing, door_top + 0.02, 1.3, 0.48, sign_col.lightened(0.12), Color(0.95, 0.94, 0.9) if sign_col.v < 0.75 else sign_col.darkened(0.35))
+	else:
+		w.box(Vector3(bw - 0.4, 0.08, 1.4), Vector3(cx, door_top - 0.05, zf + facing * 0.7), Tex.color_mat(sign_col.lightened(0.15), 0.9), false)
 	if kind == "gng":
 		_gng_upper(w, x0, x1, zf, depth, facing)
 	elif upper_floors > 0:
@@ -298,7 +303,7 @@ static func _gng_upper(w: WorldBuilder, x0: float, x1: float, zf: float, depth: 
 	for i in 4:
 		w.box(Vector3(0.6, 0.55, 0.38), Vector3(x0 + 3.1 + i * 1.0, 5.5, Z.call(depth - 0.3)), trim, false)
 	w.box(Vector3(3.8, 1.7, 0.1), Vector3(cx + 1.0, 6.2, Z.call(depth - 0.21)), sofa, false)
-	w.label("GNG · UZI", Vector3(cx + 1.0, 6.2, Z.call(depth - 0.13)), 38, Color(1.0, 0.84, 0.5), 0, 5)
+	w.label("KAYIT STÜDYOSU", Vector3(cx + 1.0, 6.2, Z.call(depth - 0.13)), 38, Color(1.0, 0.84, 0.5), 0, 5)
 	for x in [cx - 1.8, cx + 1.8]:
 		w.box(Vector3(1.2, 0.08, 0.4), Vector3(x, 8.1, Z.call(11.0)), w.bulb_mat, false)
 	var upper_light: = OmniLight3D.new()
@@ -344,6 +349,8 @@ static func interior(w: WorldBuilder, kind: String, x0: float, x1: float, zf: fl
 				w.label(["BODRUM\n3.000 ₺", "1+1\n7.500 ₺", "2+1\n14.000 ₺", "MÜSTAKİL\n22.000 ₺", "3+1\n30.000 ₺", "DUBLEKS\n50.000 ₺"][k], Vector3(px, py, bz - facing * 0.05), 18, Color(0.15, 0.1, 0.05), yaw_in, 0)
 			w.label("SATILIK · KİRALIK", Vector3(cx - 0.3, 2.85, bz - facing * 0.04), 26, Color(0.1, 0.25, 0.5), yaw_in, 4)
 			w.box(Vector3(0.6, 1.4, 0.5), Vector3(x0 + 0.6, 0.7, Z.call(depth - 0.6)), Tex.color_mat(Color(0.55, 0.57, 0.6), 0.4, 0.6))
+			_dress_common(w, "emlak", x0, x1, zf, depth, facing, 0.6, r)
+			_dress_trade(w, "emlak", x0, x1, zf, depth, facing)
 		"gng":
 			var black: = Tex.color_mat(Color(0.055, 0.055, 0.065), 0.85)
 			var white_gng: = Tex.color_mat(Color(0.92, 0.91, 0.88), 0.75)
@@ -388,6 +395,8 @@ static func interior(w: WorldBuilder, kind: String, x0: float, x1: float, zf: fl
 				w.box(Vector3(0.3, 0.7, 0.25), Vector3(cx - 2.0 + k * 1.0, 2.15, Z.call(depth - 0.6)), Tex.color_mat(Color(0.65, 0.15, 0.12), 0.7), false)
 			w.cylinder(0.45, 0.85, Vector3(x0 + 1.0, 0.43, Z.call(depth - 1.4)), wood, true)
 			w.label("TAZE KUZU", Vector3(cx, 3.2, Z.call(depth - 0.33)), 40, Color(0.75, 0.1, 0.1), yaw_in, 0)
+			_dress_common(w, "kasap", x0, x1, zf, depth, facing, 0.0, r)
+			_dress_trade(w, "kasap", x0, x1, zf, depth, facing)
 		"firin":
 
 			w.box(Vector3(3.2, 2.6, 1.6), Vector3(cx - 1.2, 1.3, Z.call(depth - 0.9)), Tex.pbr("briket", Vector3(1, 1, 1), null, 1.0))
@@ -399,22 +408,34 @@ static func interior(w: WorldBuilder, kind: String, x0: float, x1: float, zf: fl
 			w.box(Vector3(3.0, 1.0, 0.8), Vector3(cx + 0.8, 0.5, Z.call(counter_d)), wood)
 			for k in 8:
 				w.sphere(0.13, Vector3(cx - 0.3 + k * 0.3, 1.1, Z.call(counter_d)), Tex.color_mat(Color(0.85, 0.6, 0.25), 0.8))
+			_dress_common(w, "firin", x0, x1, zf, depth, facing, 0.8, r)
+			_dress_trade(w, "firin", x0, x1, zf, depth, facing)
 		"eczane":
 			w._shelf(x0 + 0.65, Z.call(depth * 0.5), depth - 3.0, false, r)
 			w._shelf(x1 - 0.65, Z.call(depth * 0.5), depth - 3.0, false, r)
 			w.box(Vector3(3.4, 1.0, 0.7), Vector3(cx, 0.5, Z.call(counter_d)), white)
 			w.box(Vector3(0.9, 0.9, 0.12), Vector3(x0 + 1.0, 4.75, zf + facing * 0.1), Tex.emissive_mat(Color(0.1, 0.85, 0.3), 1.6), false)
 			w.label("+", Vector3(x0 + 1.0, 4.75, zf + facing * 0.17), 120, Color(1, 1, 1), PI if facing < 0 else 0.0, 0)
+			_dress_common(w, "eczane", x0, x1, zf, depth, facing, 0.0, r)
+			_dress_trade(w, "eczane", x0, x1, zf, depth, facing)
 		"kuyumcu":
 			for side in [-1.0, 1.0]:
 				var sx: float = x0 + 0.7 if side < 0 else x1 - 0.7
 				w.box(Vector3(0.9, 0.95, depth - 3.5), Vector3(sx, 0.48, Z.call(depth * 0.5)), Tex.color_mat(Color(0.12, 0.1, 0.1), 0.3))
 				w.box(Vector3(0.85, 0.35, depth - 3.6), Vector3(sx, 1.12, Z.call(depth * 0.5)), w.m_glass, false)
-				for k in 8:
-					w.box(Vector3(0.14, 0.04, 0.14), Vector3(sx, 0.99, Z.call(2.2 + k * (depth - 4.4) / 8.0)), _gold, false)
+				# v0.45.1: vitrin içi kadife zemin, daha çok ve çeşitli altın (bilezik, kolye, gram altın)
+				w.box(Vector3(0.8, 0.02, depth - 3.7), Vector3(sx, 0.965, Z.call(depth * 0.5)), Tex.color_mat(Color(0.32, 0.05, 0.08), 0.95), false)
+				for k in 14:
+					var gz: float = Z.call(2.1 + k * (depth - 4.2) / 14.0)
+					match k % 3:
+						0: w.cylinder(0.07, 0.03, Vector3(sx - 0.15, 0.99, gz), _gold, false)
+						1: w.box(Vector3(0.26, 0.015, 0.05), Vector3(sx, 0.982, gz), _gold, false)
+						_: w.box(Vector3(0.09, 0.02, 0.13), Vector3(sx + 0.17, 0.985, gz), _gold, false)
 			w.box(Vector3(2.8, 1.0, 0.7), Vector3(cx, 0.5, Z.call(counter_d)), Tex.color_mat(Color(0.12, 0.1, 0.1), 0.3))
 			w.box(Vector3(1.0, 1.4, 0.8), Vector3(x0 + 1.0, 0.7, Z.call(depth - 0.7)), Tex.color_mat(Color(0.25, 0.27, 0.3), 0.4, 0.7))
 			w.label("ALTIN", Vector3(cx, 2.9, Z.call(depth - 0.33)), 44, Color(0.95, 0.75, 0.2), yaw_in, 2)
+			_dress_common(w, "kuyumcu", x0, x1, zf, depth, facing, 0.0, r)
+			_dress_trade(w, "kuyumcu", x0, x1, zf, depth, facing)
 		"kahve":
 			counter_d = 13.2
 			for k in 3:
@@ -490,11 +511,8 @@ static func interior(w: WorldBuilder, kind: String, x0: float, x1: float, zf: fl
 			w.points["kahve_arka_oda"] = Vector3(cx, 0, Z.call(23.5))
 			keeper = Vector3(cx + 0.9, 0, Z.call(14.0))
 		"market":
-			for k in 3:
-				w._shelf(x0 + 2.0 + k * 2.4, Z.call(depth * 0.5 + 0.5), depth - 5.0, false, r)
-			w.box(Vector3(0.8, 2.0, depth - 3.0), Vector3(x1 - 0.55, 1.0, Z.call(depth * 0.5)), _fridge)
-			w.box(Vector3(2.2, 0.95, 0.8), Vector3(x1 - 2.2, 0.48, Z.call(1.8)), white)
-			w.box(Vector3(0.4, 0.3, 0.3), Vector3(x1 - 2.6, 1.1, Z.call(1.8)), Tex.color_mat(Color(0.15, 0.15, 0.15)), false)
+			# v0.30.0: zincir market düzeni (BakkalDecor)
+			BakkalDecor.bulvar_market(w, x0, x1, zf, depth, facing)
 			keeper = Vector3(x1 - 2.2, 0, Z.call(2.6))
 		"kebap":
 			w.box(Vector3(3.6, 1.0, 0.8), Vector3(cx, 0.5, Z.call(counter_d)), Tex.color_mat(Color(0.6, 0.6, 0.62), 0.3, 0.7))
@@ -507,6 +525,23 @@ static func interior(w: WorldBuilder, kind: String, x0: float, x1: float, zf: fl
 				for s in [-0.7, 0.7]:
 					w.box(Vector3(0.4, 0.45, 0.4), tp2 + Vector3(s, 0.22, 0), Tex.color_mat(Color(0.75, 0.15, 0.1), 0.6), false)
 					w.seats.append([tp2 + Vector3(s, 0, 0), PI * 0.5 if s < 0 else - PI * 0.5, "kebap"])
+				# v0.28.1: kırmızı-beyaz örtü, sos şişeleri, peçetelik
+				w.box(Vector3(0.92, 0.01, 0.92), tp2 + Vector3(0, 0.77, 0), Tex.color_mat(Color(0.85, 0.12, 0.1), 0.8), false)
+				w.cylinder(0.025, 0.14, tp2 + Vector3(0.15, 0.85, 0.1), Tex.color_mat(Color(0.8, 0.1, 0.05), 0.3), false)
+				w.cylinder(0.025, 0.14, tp2 + Vector3(0.22, 0.85, -0.05), Tex.color_mat(Color(0.95, 0.8, 0.15), 0.3), false)
+				w.box(Vector3(0.12, 0.1, 0.06), tp2 + Vector3(-0.1, 0.83, 0), w.m_metal, false)
+			# v0.28.1: davlumbaz, kömürlü mangal ateşi, ışıklı menü, içecek dolabı, lavabo, çini bant
+			var steel2: = Tex.color_mat(Color(0.78, 0.79, 0.82), 0.2, 0.9)
+			w.box(Vector3(2.4, 0.5, 1.0), Vector3(cx + 0.8, 2.6, Z.call(counter_d + 1.1)), steel2, false)
+			w.box(Vector3(1.6, 0.04, 0.5), Vector3(cx + 0.8, 1.03, Z.call(counter_d + 0.0)), Tex.emissive_mat(Color(1.0, 0.3, 0.05), 1.6), false)
+			for k in 7:
+				w.box(Vector3(0.14, 0.04, 0.06), Vector3(cx + 0.25 + k * 0.18, 1.07, Z.call(counter_d)), Tex.color_mat(Color(0.45, 0.22, 0.1), 0.8), false)
+			w.box(Vector3(3.6, 0.8, 0.06), Vector3(cx, 2.55, Z.call(depth - 0.3)), Tex.color_mat(Color(0.08, 0.08, 0.09), 0.5), false)
+			w.label("ADANA 220 ₺ · URFA 220 ₺ · BEYTİ 260 ₺\nLAHMACUN 60 ₺ · AYRAN 20 ₺ · KÜNEFE 120 ₺", Vector3(cx, 2.55, Z.call(depth - 0.34)), 22, Color(1, 0.85, 0.4), 0.0 if facing > 0 else PI, 1)
+			w.box(Vector3(0.9, 2.0, 0.6), Vector3(x1 - 0.6, 1.0, Z.call(depth - 0.6)), Tex.color_mat(Color(0.75, 0.1, 0.1), 0.4))
+			w.box(Vector3(0.75, 1.6, 0.02), Vector3(x1 - 0.6, 1.05, Z.call(depth - 0.92)), Tex.emissive_mat(Color(0.75, 0.9, 1.0), 0.5), false)
+			w.box(Vector3(0.45, 0.85, 0.4), Vector3(x0 + 0.35, 0.42, Z.call(depth - 1.2)), Tex.color_mat(Color(0.95, 0.95, 0.94), 0.4))
+			w.box(Vector3((x1 - x0) - 0.4, 1.0, 0.03), Vector3(cx, 0.55, Z.call(depth - 0.17)), Tex.color_mat(Color(0.75, 0.12, 0.1), 0.35), false)
 		"spor":
 			keeper = _gym_interior(w, x0, x1, zf, depth, facing)
 	w.points["k_" + kind] = keeper
@@ -525,13 +560,25 @@ static func _retail_interior(w: WorldBuilder, kind: String, x0: float, x1: float
 	w.box(Vector3(0.95, 1.7, 0.55), Vector3(x1 - 0.85, 0.85, Z.call(depth - 0.7)), pale)
 	w.label(SHOPS[kind][0], Vector3(cx, 2.9, Z.call(depth - 0.33)), 38, accent, PI if facing < 0 else 0.0, 2)
 	for side in [-1.0, 1.0]:
+		if (side < 0.0 and kind in ["sigorta", "bufe"]) or kind == "terzi":
+			continue   # v0.42.2: bu dükkânlarda duvar dibinde dolap/buzdolabı/askı var, raf onların içinden geçiyordu
 		var sx: float = x0 + 0.75 if side < 0 else x1 - 0.75
 		for level in 3:
 			w.box(Vector3(0.65, 0.06, depth - 3.0), Vector3(sx, 0.65 + level * 0.62, Z.call(depth * 0.52)), dark, false)
+		# v0.42.2: raflar duvardan 0,4 m açıkta havada duruyordu — arka pano, yan dikmeler, alt baza ve üst kapak eklendi
+		var back_x: float = sx + side * 0.31   # v0.45.1: pano duvar tarafında olmalı (önceden rafların önünü kapatıyordu)
+		var mid_z: float = Z.call(depth * 0.52)
+		var half_l: = (depth - 3.0) * 0.5
+		w.box(Vector3(0.03, 2.25, depth - 3.0), Vector3(back_x, 1.125, mid_z), pale, false)
+		w.box(Vector3(0.65, 0.14, depth - 3.0), Vector3(sx, 0.07, mid_z), dark, false)
+		w.box(Vector3(0.65, 0.04, depth - 3.0), Vector3(sx, 2.23, mid_z), dark, false)
+		for e in [-1.0, 1.0]:
+			w.box(Vector3(0.65, 2.25, 0.04), Vector3(sx, 1.125, mid_z + e * (half_l - 0.02)), dark, false)
+		ShopInteriors._collider_box(w, Vector3(0.65, 2.25, depth - 3.0), Vector3(sx, 1.125, mid_z))
 	match kind:
 		"cicekci":
 			for i in 10:
-				var px: = x0 + 1.1 if i < 5 else x1 - 1.1
+				var px: = x0 + 1.4 if i < 5 else x1 - 1.4
 				var pz: float = Z.call(2.0 + (i % 5) * 1.25)
 				w.cylinder(0.2, 0.3, Vector3(px, 0.34, pz), pale)
 				w.cylinder(0.025, 0.55, Vector3(px, 0.72, pz), Tex.color_mat(Color(0.12, 0.35, 0.13), 0.85))
@@ -544,37 +591,20 @@ static func _retail_interior(w: WorldBuilder, kind: String, x0: float, x1: float
 					w.box(Vector3(0.7, 0.9, 0.12), Vector3(sx, 1.5, Z.call(1.5 + i * 0.75)), Tex.color_mat(Color.from_hsv(fmod(i * 0.12 + 0.5, 1.0), 0.25, 0.52), 0.9), false)
 			w.box(Vector3(0.7, 0.25, 0.32), Vector3(cx + 0.7, 1.15, Z.call(counter)), pale, false)
 		"ayakkabi":
-			for side in [-1.0, 1.0]:
-				var sx: float = x0 + 0.75 if side < 0 else x1 - 0.75
-				for level in 3:
-					for i in 5:
-						w.box(Vector3(0.28, 0.14, 0.48), Vector3(sx, 0.76 + level * 0.62, Z.call(1.65 + i * 1.25)), Tex.color_mat(Color(0.1, 0.1, 0.11) if (i + level) % 2 == 0 else Color(0.77, 0.75, 0.71), 0.8), false)
+			pass   # v0.59.0: raflar _dress_retail'de dolduruluyor
 		"sigorta":
 			for i in 3:
 				w.box(Vector3(0.7, 1.5, 0.8), Vector3(x0 + 1.1, 0.75, Z.call(2.0 + i * 1.5)), dark)
 			w.box(Vector3(0.55, 0.42, 0.07), Vector3(cx + 0.9, 1.15, Z.call(counter)), Tex.emissive_mat(Color(0.23, 0.65, 0.93), 0.45), false)
 		"zuccaciye":
-			for side in [-1.0, 1.0]:
-				var sx: float = x0 + 0.75 if side < 0 else x1 - 0.75
-				for level in 3:
-					for i in 6:
-						var p: = Vector3(sx, 0.72 + level * 0.62, Z.call(1.6 + i * 1.0))
-						w.cylinder(0.13, 0.16, p, Tex.color_mat(Color(0.78, 0.91, 0.96) if i % 2 == 0 else Color(0.9, 0.76, 0.61), 0.2))
+			pass
 		"bufe":
 			w.box(Vector3(1.35, 1.9, 0.8), Vector3(x0 + 1.15, 0.95, Z.call(4.5)), pale)
 			w.box(Vector3(1.2, 1.45, 0.04), Vector3(x0 + 1.15, 1.0, Z.call(4.5) - facing * 0.42), w.m_glass, false)
-			for i in 10:
-				w.box(Vector3(0.42, 0.28, 0.28), Vector3(x1 - 0.8, 0.75 + (i % 3) * 0.62, Z.call(2.0 + (i / 3) * 1.0)), Tex.color_mat(Color.from_hsv(fmod(i * 0.13, 1.0), 0.65, 0.8), 0.7), false)
 		"nalbur":
-			for i in 12:
-				var sx: float = x0 + 0.65 if i < 6 else x1 - 0.65
-				var pz: float = Z.call(1.5 + (i % 6) * 1.0)
-				w.box(Vector3(0.42, 0.29, 0.33), Vector3(sx, 0.79 + (i % 3) * 0.62, pz), Tex.color_mat(Color(0.66, 0.47, 0.2), 0.85), false)
-				w.box(Vector3(0.46, 0.04, 0.05), Vector3(sx, 1.32 + (i % 3) * 0.62, pz), w.m_metal, false)
+			pass
 		"kirtasiye":
-			for i in 14:
-				var sx: float = x0 + 0.74 if i < 7 else x1 - 0.74
-				w.box(Vector3(0.5, 0.35, 0.12), Vector3(sx, 0.79 + (i % 3) * 0.62, Z.call(1.4 + (i % 7) * 0.9)), Tex.color_mat(Color.from_hsv(fmod(i * 0.17, 1.0), 0.55, 0.78), 0.8), false)
+			pass
 		"telefoncu":
 			w.box(Vector3(2.3, 0.85, 2.5), Vector3(cx - 2.6, 0.43, Z.call(4.0)), dark)
 			w.box(Vector3(2.4, 0.08, 2.6), Vector3(cx - 2.6, 0.9, Z.call(4.0)), bright, false)
@@ -585,14 +615,298 @@ static func _retail_interior(w: WorldBuilder, kind: String, x0: float, x1: float
 					w.box(Vector3(0.3, 0.57, 0.045), Vector3(px, 1.25, pz), dark, false)
 					w.box(Vector3(0.25, 0.46, 0.012), Vector3(px, 1.25, pz + facing * 0.03), Tex.emissive_mat(Color(0.12 + k * 0.1, 0.48 + j * 0.12, 0.81), 0.32), false)
 					w.box(Vector3(0.36, 0.03, 0.22), Vector3(px, 0.98, pz), w.m_metal, false)
-			for i in 8:
-				var sx: float = x0 + 0.75 if i < 4 else x1 - 0.75
-				var pz: float = Z.call(2.0 + (i % 4) * 1.5)
-				w.box(Vector3(0.27, 0.56, 0.055), Vector3(sx, 1.1 + (i % 2) * 0.62, pz), Tex.color_mat(Color(0.05, 0.07, 0.1), 0.22), false)
-				w.box(Vector3(0.22, 0.43, 0.01), Vector3(sx, 1.1 + (i % 2) * 0.62, pz - facing * 0.035), Tex.emissive_mat(Color(0.15 + i * 0.06, 0.52, 0.82), 0.25), false)
 		"doviz":
 			w.box(Vector3(3.2, 1.55, 0.08), Vector3(cx - 1.0, 2.2, Z.call(depth - 0.34)), dark, false)
 			w.label("USD  AL 45  / SAT 50\nEUR  AL 52  / SAT 58", Vector3(cx - 1.0, 2.2, Z.call(depth - 0.42)), 34, Color(0.75, 1.0, 0.55), PI if facing < 0 else 0.0, 2)
+	_dress_retail(w, kind, x0, x1, zf, depth, facing)
+
+## v0.59.0: Çarşıbaşı dükkânları bomboştu (çıplak raflar, beyaz duvar). Ortak dekor: renkli lambri ve duvar bandı,
+## sarkıt lambalar, orta halı, tezgâhta POS-kasa-poşet, saksı, saat, çerçeveler; raflar türüne göre dolu;
+## ortada türüne özgü teşhir adası.
+static func _dress_retail(w: WorldBuilder, kind: String, x0: float, x1: float, zf: float, depth: float, facing: float) -> void:
+	var cx: = (x0 + x1) * 0.5
+	var bw: = x1 - x0
+	var Z: = func(d: float) -> float: return zf - facing * d
+	var P: = func(x: float, y: float, d: float) -> Vector3: return Vector3(cx + x, y, Z.call(d))
+	var rng: = RandomNumberGenerator.new()
+	rng.seed = int(absf(cx) * 7.0 + depth * 3.0) + kind.hash()
+	var yaw_in: = PI if facing < 0 else 0.0
+	var accent: Color = SHOPS[kind][1]
+	var acc: = Tex.color_mat(accent, 0.6)
+	var acc_l: = Tex.color_mat(accent.lightened(0.55), 0.8)
+	var wood: = Tex.color_mat(Color(0.5, 0.33, 0.18), 0.55)
+	var dark: = Tex.color_mat(Color(0.14, 0.15, 0.17), 0.5)
+	var white: = Tex.color_mat(Color(0.95, 0.95, 0.94), 0.4)
+	var metal: = Tex.color_mat(Color(0.75, 0.76, 0.78), 0.25, 0.85)
+	var counter: = depth - 2.4
+	_dress_common(w, kind, x0, x1, zf, depth, facing, 0.9, rng)
+	# raflar: türüne göre dolu
+	var skip_l: bool = kind in ["sigorta", "bufe", "terzi"]
+	var skip_r: bool = kind == "terzi"
+	for side in [-1.0, 1.0]:
+		if (side < 0 and skip_l) or (side > 0 and skip_r):
+			continue
+		var sx: float = x0 + 0.75 if side < 0 else x1 - 0.75
+		var n: = int((depth - 3.4) / 0.36)
+		for level in 3:
+			var y0: = 0.68 + level * 0.62
+			for i in n:
+				var d: = 1.7 + i * 0.36 + 0.18
+				var p: = Vector3(sx, y0, Z.call(d))
+				_shelf_item(w, kind, p, rng, i + level * 7 + (0 if side < 0 else 3))
+	# ortada türüne özgü teşhir adası
+	var ic: Vector3 = P.call(-0.4, 0.0, 4.6)
+	var iw: = minf(bw - 3.4, 2.6)
+	match kind:
+		"cicekci":
+			for k in 6:
+				var bp: = ic + Vector3(-iw * 0.5 + 0.3 + (k % 3) * (iw - 0.6) / 2.0, 0, -0.45 + (k / 3) * 0.9)
+				w.cylinder(0.2, 0.42, bp + Vector3(0, 0.21, 0), metal, k == 0)
+				for f in 7:
+					var a: = f * 0.9
+					w.cylinder(0.012, 0.5, bp + Vector3(cos(a) * 0.08, 0.6, sin(a) * 0.08), Tex.color_mat(Color(0.2, 0.45, 0.18), 0.8), false)
+					w.sphere(0.07, bp + Vector3(cos(a) * 0.1, 0.88, sin(a) * 0.1), Tex.color_mat(Color.from_hsv(fmod(k * 0.17 + f * 0.02, 1.0), 0.7, 0.92), 0.7))
+		"ayakkabi":
+			w.box(Vector3(iw, 0.42, 1.0), ic + Vector3(0, 0.21, 0), acc_l)
+			for k in 4:
+				_shoe(w, ic + Vector3(-iw * 0.5 + 0.35 + k * (iw - 0.7) / 3.0, 0.42, 0), [Color(0.95, 0.95, 0.93), Color(0.1, 0.1, 0.11), Color(0.35, 0.2, 0.12), Color(0.85, 0.15, 0.15)][k])
+			w.box(Vector3(0.5, 1.8, 0.06), P.call(bw * 0.5 - 1.3, 1.0, 1.2), Tex.color_mat(Color(0.78, 0.86, 0.92), 0.02, 1.0), false)
+			w.box(Vector3(0.58, 1.88, 0.04), P.call(bw * 0.5 - 1.3, 1.0, 1.23), dark, false)
+		"sigorta":
+			for k in 2:
+				var dp: = ic + Vector3(-0.8 + k * 1.8, 0, 0.3)
+				w.box(Vector3(1.3, 0.05, 0.7), dp + Vector3(0, 0.75, 0), wood, false)
+				for sx2 in [-0.55, 0.55]:
+					w.box(Vector3(0.05, 0.75, 0.6), dp + Vector3(sx2, 0.37, 0), dark, true)
+				w.box(Vector3(0.5, 0.32, 0.03), dp + Vector3(0, 1.0, -facing * 0.2), dark, false)
+				w.box(Vector3(0.45, 0.27, 0.01), dp + Vector3(0, 1.0, -facing * 0.18), Tex.emissive_mat(Color(0.3, 0.6, 0.95), 0.6), false)
+				w.box(Vector3(0.45, 0.06, 0.45), dp + Vector3(0, 0.46, facing * 0.6), acc, false)
+				w.box(Vector3(0.45, 0.45, 0.05), dp + Vector3(0, 0.7, facing * 0.82), acc, false)
+			w.box(Vector3(0.4, 1.4, 0.3), P.call(bw * 0.5 - 1.3, 0.7, 1.5), acc_l)
+			for k in 4:
+				w.box(Vector3(0.3, 0.2, 0.02), P.call(bw * 0.5 - 1.3, 0.5 + k * 0.28, 1.5 - 0.16 * facing / absf(facing)), Tex.color_mat(Color.from_hsv(0.55 + k * 0.05, 0.5, 0.9), 0.8), false)
+		"zuccaciye":
+			w.box(Vector3(iw, 0.8, 1.0), ic + Vector3(0, 0.4, 0), white)
+			w.box(Vector3(iw + 0.06, 0.03, 1.06), ic + Vector3(0, 0.81, 0), Tex.color_mat(Color(0.8, 0.92, 0.98, 0.5), 0.05, 0.3), false)
+			for k in 5:
+				var tp: = ic + Vector3(-iw * 0.5 + 0.3 + k * (iw - 0.6) / 4.0, 0.83, 0)
+				w.cylinder(0.14, 0.02, tp + Vector3(0, 0.01, 0.2), white, false)
+				w.cylinder(0.05, 0.08, tp + Vector3(0, 0.06, 0.2), white, false)
+				w.cylinder(0.07, 0.26 + (k % 2) * 0.1, tp + Vector3(0, 0.15, -0.22), Tex.color_mat(Color.from_hsv(0.5 + k * 0.08, 0.4, 0.85, 0.75), 0.05, 0.3), false)
+		"bufe":
+			w.box(Vector3(1.6, 1.0, 0.5), P.call(bw * 0.5 - 1.1, 0.5, 1.7), Tex.color_mat(Color(0.85, 0.2, 0.15), 0.4))
+			w.label("SOĞUK İÇECEK", P.call(bw * 0.5 - 1.1, 0.75, 1.7) - Vector3(0, 0, facing * 0.26), 18, Color(1, 1, 1), yaw_in, 2)
+			for k in 3:
+				w.box(Vector3(0.44, 0.3, 0.5), ic + Vector3(-0.6 + k * 0.6, 0.15, 0), Tex.color_mat(Color.from_hsv(0.08 * k, 0.7, 0.85), 0.7))
+		"nalbur":
+			w.box(Vector3(iw, 1.6, 0.06), ic + Vector3(0, 1.1, 0), Tex.color_mat(Color(0.75, 0.6, 0.4), 0.9))
+			for k in 18:
+				w.box(Vector3(0.05, 0.3, 0.04), ic + Vector3(-iw * 0.5 + 0.25 + (k % 6) * (iw - 0.5) / 5.0, 0.6 + (k / 6) * 0.45, 0.05), Tex.color_mat([Color(0.85, 0.15, 0.1), Color(0.2, 0.2, 0.22), Color(0.95, 0.75, 0.1)][k % 3], 0.4, 0.3), false)
+			w.box(Vector3(iw, 0.3, 0.6), ic + Vector3(0, 0.15, 0), dark)
+			for k in 6:
+				w.cylinder(0.13, 0.22, ic + Vector3(-0.6 + (k % 3) * 0.6, 0.41 + (k / 3) * 0.23, -0.15 * facing), Tex.color_mat(Color.from_hsv(k * 0.15, 0.6, 0.85), 0.4, 0.4), false)
+		"kirtasiye":
+			w.box(Vector3(iw, 0.8, 1.0), ic + Vector3(0, 0.4, 0), wood)
+			for k in 12:
+				var hp: = ic + Vector3(-iw * 0.5 + 0.25 + (k % 6) * (iw - 0.5) / 5.0, 0.8, -0.25 + (k / 6) * 0.5)
+				for j in 1 + k % 4:
+					w.box(Vector3(0.26, 0.04, 0.34), hp + Vector3(0, 0.02 + j * 0.042, 0), Tex.color_mat(Color.from_hsv(fmod(k * 0.11 + j * 0.3, 1.0), 0.6, 0.85), 0.8), false)
+			w.cylinder(0.02, 0.25, ic + Vector3(iw * 0.5 - 0.25, 0.92, 0), dark, false)
+			w.sphere(0.17, ic + Vector3(iw * 0.5 - 0.25, 1.15, 0), Tex.color_mat(Color(0.3, 0.55, 0.85), 0.5))
+		"telefoncu":
+			for k in 4:
+				w.box(Vector3(0.9, 0.6, 0.03), P.call(bw * 0.5 - 0.33, 1.9, 2.0 + k * 1.2), Tex.emissive_mat(Color.from_hsv(0.55 + k * 0.08, 0.6, 0.9), 0.35), false)
+		"doviz":
+			w.box(Vector3(bw - 1.0, 0.04, 0.04), P.call(0, 1.0, counter - 1.0), metal, false)
+			for k in 4:
+				w.cylinder(0.04, 1.0, P.call(-bw * 0.5 + 0.6 + k * (bw - 1.2) / 3.0, 0.5, counter - 1.0), metal, false)
+			w.box(Vector3(2.6, 1.1, 0.03), P.call(0.9, 1.55, counter - 0.38), Tex.color_mat(Color(0.75, 0.88, 0.95, 0.35), 0.05, 0.3), false)
+			w.box(Vector3(0.8, 1.2, 0.7), P.call(bw * 0.5 - 0.7, 0.6, depth - 0.6), Tex.color_mat(Color(0.3, 0.32, 0.35), 0.3, 0.7))
+			w.cylinder(0.1, 0.03, P.call(bw * 0.5 - 0.7, 0.75, depth - 0.95), metal, false)
+			for k in 3:
+				w.box(Vector3(0.45, 0.45, 0.45), P.call(-bw * 0.5 + 0.8, 0.22, 2.0 + k * 0.6), acc, false)
+		"terzi":
+			for k in 3:
+				var mp: = ic + Vector3(-0.9 + k * 0.9, 0, 0)
+				w.cylinder(0.02, 1.0, mp + Vector3(0, 0.5, 0), dark, false)
+				w.cylinder(0.17, 0.62, mp + Vector3(0, 1.3, 0), Tex.color_mat([Color(0.25, 0.27, 0.35), Color(0.45, 0.33, 0.25), Color(0.6, 0.6, 0.62)][k], 0.8), false)
+				w.sphere(0.07, mp + Vector3(0, 1.67, 0), dark)
+			w.box(Vector3(1.2, 0.05, 0.6), P.call(-bw * 0.5 + 1.3, 0.78, counter), wood, false)
+			w.box(Vector3(0.45, 0.28, 0.2), P.call(-bw * 0.5 + 1.3, 0.95, counter), white, false)
+	if kind in ["telefoncu", "terzi"]:
+		pass
+
+## v0.59.0: dükkânların ortak süsü (lambri, bant, halı, sarkıt lamba, tezgâh üstü, saat, çerçeve, saksı)
+static func _dress_common(w: WorldBuilder, kind: String, x0: float, x1: float, zf: float, depth: float, facing: float, counter_x: float, rng: RandomNumberGenerator) -> void:
+	var cx: = (x0 + x1) * 0.5
+	var bw: = x1 - x0
+	var Z: = func(d: float) -> float: return zf - facing * d
+	var P: = func(x: float, y: float, d: float) -> Vector3: return Vector3(cx + x, y, Z.call(d))
+	var accent: Color = SHOPS[kind][1]
+	var acc: = Tex.color_mat(accent, 0.6)
+	var acc_l: = Tex.color_mat(accent.lightened(0.55), 0.8)
+	var wood: = Tex.color_mat(Color(0.5, 0.33, 0.18), 0.55)
+	var dark: = Tex.color_mat(Color(0.14, 0.15, 0.17), 0.5)
+	var white: = Tex.color_mat(Color(0.95, 0.95, 0.94), 0.4)
+	var counter: = depth - 2.4
+	# lambri + bant (yan duvarlar ve arka duvar)
+	for side in [-1.0, 1.0]:
+		var wx: float = x0 + 0.32 if side < 0 else x1 - 0.32
+		w.box(Vector3(0.03, 0.9, depth - 0.8), Vector3(wx, 0.45, Z.call(depth * 0.5)), acc_l, false)
+		w.box(Vector3(0.04, 0.06, depth - 0.8), Vector3(wx, 0.92, Z.call(depth * 0.5)), acc, false)
+		w.box(Vector3(0.03, 0.16, depth - 0.8), Vector3(wx, 2.75, Z.call(depth * 0.5)), acc, false)
+	w.box(Vector3(bw - 0.7, 0.9, 0.03), P.call(0, 0.45, depth - 0.32), acc_l, false)
+	w.box(Vector3(bw - 0.7, 0.16, 0.04), P.call(0, 2.75, depth - 0.32), acc, false)
+	# orta halı (koşucu)
+	w.box(Vector3(1.6, 0.012, depth - 4.5), P.call(0, 0.012, (depth - 2.6) * 0.5 + 0.4), acc, false)
+	w.box(Vector3(1.3, 0.014, depth - 4.8), P.call(0, 0.014, (depth - 2.6) * 0.5 + 0.4), acc_l, false)
+	# sarkıt lambalar
+	for k in 2:
+		var lp: Vector3 = P.call(0, 0, 2.2 + k * (depth * 0.5 - 1.6))
+		w.box(Vector3(0.02, 0.6, 0.02), lp + Vector3(0, 2.95, 0), dark, false)
+		w.cylinder(0.24, 0.2, lp + Vector3(0, 2.58, 0), acc, false)
+		w.sphere(0.09, lp + Vector3(0, 2.46, 0), Tex.emissive_mat(Color(1, 0.92, 0.75), 2.0))
+	# tezgâh üstü: POS, kasa ekranı, poşet rulosu, kartvizitlik
+	var cpos: Vector3 = P.call(counter_x, 0.0, counter)
+	w.box(Vector3(0.36, 0.22, 0.3), cpos + Vector3(-1.0, 1.04, 0), dark, false)
+	w.box(Vector3(0.3, 0.2, 0.02), cpos + Vector3(-1.0, 1.24, facing * 0.12), Tex.emissive_mat(Color(0.25, 0.9, 0.5), 0.8), false)
+	w.box(Vector3(0.1, 0.03, 0.16), cpos + Vector3(-0.55, 0.94, 0), dark, false)
+	w.cylinder(0.08, 0.25, cpos + Vector3(0.9, 1.05, 0), white, false)
+	w.box(Vector3(0.16, 0.08, 0.1), cpos + Vector3(0.3, 0.97, 0), acc, false)
+	# arka duvar: saat, iki çerçeve, köşede saksı
+	w.cylinder(0.2, 0.04, P.call(-bw * 0.32, 2.3, depth - 0.34), white, false)
+	w.box(Vector3(0.02, 0.14, 0.02), P.call(-bw * 0.32, 2.35, depth - 0.37), dark, false)
+	for k in 2:
+		var fx: float = -bw * 0.32 + 0.8 + k * 0.7
+		w.box(Vector3(0.55, 0.42, 0.03), P.call(fx, 1.9, depth - 0.33), wood, false)
+		w.box(Vector3(0.45, 0.32, 0.02), P.call(fx, 1.9, depth - 0.35), Tex.color_mat(Color.from_hsv(rng.randf(), 0.35, 0.85), 0.8), false)
+	var pot: Vector3 = P.call(-bw * 0.5 + 0.8, 0.0, 1.0)
+	w.cylinder(0.22, 0.45, pot + Vector3(0, 0.23, 0), Tex.color_mat(Color(0.75, 0.4, 0.25), 0.8), true)
+	w.sphere(0.42, pot + Vector3(0, 0.85, 0), Tex.color_mat(Color(0.25, 0.5, 0.22), 0.9))
+	w.sphere(0.3, pot + Vector3(0.15, 1.15, 0.1), Tex.color_mat(Color(0.32, 0.58, 0.26), 0.9))
+
+## v0.59.0: kasap / fırın / eczane / kuyumcu / emlak — türüne özgü ek dekor
+static func _dress_trade(w: WorldBuilder, kind: String, x0: float, x1: float, zf: float, depth: float, facing: float) -> void:
+	var cx: = (x0 + x1) * 0.5
+	var bw: = x1 - x0
+	var Z: = func(d: float) -> float: return zf - facing * d
+	var P: = func(x: float, y: float, d: float) -> Vector3: return Vector3(cx + x, y, Z.call(d))
+	var yaw_in: = PI if facing < 0 else 0.0
+	var white: = Tex.color_mat(Color(0.95, 0.95, 0.94), 0.4)
+	var dark: = Tex.color_mat(Color(0.14, 0.15, 0.17), 0.5)
+	var wood: = Tex.color_mat(Color(0.5, 0.33, 0.18), 0.55)
+	var metal: = Tex.color_mat(Color(0.75, 0.76, 0.78), 0.25, 0.85)
+	var gold: = Tex.color_mat(Color(0.95, 0.75, 0.25), 0.25, 0.9)
+	var counter: = depth - 2.4
+	match kind:
+		"kasap":
+			# soğuk dolap (sol duvar), terazi, et kütüğü bıçakları, "HELAL" tabelası, beyaz-kırmızı fayans bandı
+			var fx: = x0 + 0.75
+			w.box(Vector3(0.8, 2.0, 2.4), Vector3(fx, 1.0, Z.call(3.2)), white)
+			w.box(Vector3(0.02, 1.6, 2.2), Vector3(fx + 0.41, 1.05, Z.call(3.2)), Tex.emissive_mat(Color(0.85, 0.95, 1.0), 0.5), false)
+			for k in 12:
+				w.box(Vector3(0.3, 0.1, 0.32), Vector3(fx + 0.1, 0.5 + (k / 4) * 0.5, Z.call(2.3 + (k % 4) * 0.6)), Tex.color_mat([Color(0.72, 0.12, 0.14), Color(0.86, 0.36, 0.32), Color(0.95, 0.85, 0.8)][k % 3], 0.6), false)
+			w.box(Vector3(0.36, 0.08, 0.3), P.call(-1.4, 1.04, counter), metal, false)
+			w.box(Vector3(0.3, 0.2, 0.04), P.call(-1.4, 1.2, counter - 0.15), Tex.emissive_mat(Color(1.0, 0.3, 0.2), 0.8), false)
+			for k in 3:
+				w.box(Vector3(0.03, 0.3, 0.08), Vector3(x0 + 1.0 + (k - 1) * 0.1, 1.05, Z.call(depth - 1.4)), metal, false)
+			w.box(Vector3(1.0, 0.4, 0.04), P.call(bw * 0.3, 2.55, depth - 0.33), Tex.color_mat(Color(0.1, 0.45, 0.2), 0.6), false)
+			w.label("HELAL", P.call(bw * 0.3, 2.55, depth - 0.36), 30, Color(1, 1, 1), yaw_in, 0)
+		"firin":
+			# önde iki masa + sandalye, un çuvalları, simit sepeti
+			for k in 2:
+				var tp: Vector3 = P.call(-bw * 0.25 + k * bw * 0.35, 0, 2.6)
+				w.cylinder(0.4, 0.05, tp + Vector3(0, 0.74, 0), wood, false)
+				w.cylinder(0.05, 0.72, tp + Vector3(0, 0.36, 0), dark, true)
+				w.cylinder(0.03, 0.12, tp + Vector3(0.1, 0.82, 0), Tex.color_mat(Color(0.7, 0.2, 0.05, 0.85), 0.1), false)
+				for a in [0.0, PI]:
+					var c: = tp + Vector3(cos(a) * 0.65, 0, sin(a) * 0.65)
+					w.box(Vector3(0.38, 0.05, 0.38), c + Vector3(0, 0.45, 0), wood, false)
+					w.box(Vector3(0.04, 0.45, 0.04), c + Vector3(0, 0.22, 0), dark, false)
+			for k in 3:
+				w.box(Vector3(0.5, 0.65, 0.35), Vector3(x0 + 0.5, 0.33, Z.call(depth - 1.2 - k * 0.45)), Tex.color_mat(Color(0.92, 0.9, 0.82), 0.95), false)
+			w.cylinder(0.35, 0.18, P.call(1.8, 1.1, counter), Tex.color_mat(Color(0.65, 0.45, 0.22), 0.8), false)
+			for k in 6:
+				w.cylinder(0.12, 0.03, P.call(1.8 + cos(k) * 0.15, 1.22 + k * 0.025, counter + sin(k) * 0.15), Tex.color_mat(Color(0.82, 0.55, 0.25), 0.8), false)
+		"eczane":
+			# arka duvarda ilaç çekmeceleri, tezgâhta terazi, yeşil ışıklı haç, bekleme koltukları
+			for k in 24:
+				w.box(Vector3(0.36, 0.22, 0.04), P.call(-1.5 + (k % 8) * 0.42, 1.0 + (k / 8) * 0.3, depth - 0.33), white, false)
+				w.box(Vector3(0.08, 0.02, 0.02), P.call(-1.5 + (k % 8) * 0.42, 1.0 + (k / 8) * 0.3, depth - 0.36), metal, false)
+			w.box(Vector3(0.6, 0.6, 0.06), P.call(1.8, 2.3, depth - 0.33), Tex.emissive_mat(Color(0.1, 0.85, 0.3), 1.2), false)
+			w.label("+", P.call(1.8, 2.3, depth - 0.37), 80, Color(1, 1, 1), yaw_in, 0)
+			for k in 3:
+				w.box(Vector3(0.5, 0.45, 0.5), P.call(-bw * 0.5 + 1.4 + k * 0.6, 0.22, 1.6), Tex.color_mat(Color(0.2, 0.55, 0.45), 0.7), false)
+				w.box(Vector3(0.5, 0.45, 0.08), P.call(-bw * 0.5 + 1.4 + k * 0.6, 0.6, 1.4), Tex.color_mat(Color(0.2, 0.55, 0.45), 0.7), false)
+		"kuyumcu":
+			# arka duvar mücevher panosu, avize, kırmızı halı, tezgâh önünde iki tabure
+			w.box(Vector3(2.6, 1.3, 0.06), P.call(0, 1.75, depth - 0.33), Tex.color_mat(Color(0.25, 0.05, 0.08), 0.9), false)
+			for k in 10:
+				var hx: = -1.1 + k * 0.245
+				w.cylinder(0.006, 0.4, P.call(hx, 2.15, depth - 0.37), gold, false)
+				w.sphere(0.04, P.call(hx, 1.93, depth - 0.37), Tex.color_mat(Color.from_hsv(k * 0.1, 0.7, 0.9), 0.1, 0.4))
+			for k in 6:
+				w.cylinder(0.07, 0.02, P.call(-1.0 + k * 0.4, 1.45, depth - 0.37), gold, false)
+			w.cylinder(0.02, 0.5, P.call(0, 2.95, depth * 0.5), gold, false)
+			w.cylinder(0.35, 0.12, P.call(0, 2.65, depth * 0.5), gold, false)
+			for k in 8:
+				w.sphere(0.05, P.call(cos(k * 0.785) * 0.38, 2.55, depth * 0.5 + sin(k * 0.785) * 0.38), Tex.emissive_mat(Color(1, 0.95, 0.8), 1.5))
+			w.box(Vector3(2.0, 0.012, depth - 5.0), P.call(0, 0.016, depth * 0.5 - 0.6), Tex.color_mat(Color(0.5, 0.06, 0.08), 0.95), false)
+			for sx in [-0.7, 0.7]:
+				w.cylinder(0.2, 0.05, P.call(sx, 0.62, counter - 0.75), Tex.color_mat(Color(0.45, 0.05, 0.08), 0.6), false)
+				w.cylinder(0.03, 0.6, P.call(sx, 0.3, counter - 0.75), gold, false)
+		"emlak":
+			for k in 2:
+				w.box(Vector3(0.5, 0.45, 0.5), P.call(-bw * 0.5 + 1.0 + k * 0.6, 0.22, 1.6), Tex.color_mat(Color(0.15, 0.25, 0.4), 0.7), false)
+			w.box(Vector3(1.6, 1.0, 0.03), Vector3(x1 - 0.33, 1.7, Z.call(3.0)), Tex.color_mat(Color(0.92, 0.9, 0.82), 0.9), false)
+			for k in 6:
+				w.box(Vector3(0.02, 0.22, 0.3), Vector3(x1 - 0.35, 1.45 + (k / 3) * 0.4, Z.call(2.5 + (k % 3) * 0.5)), Tex.color_mat(Color.from_hsv(0.3 + k * 0.08, 0.35, 0.8), 0.8), false)
+
+## raf ürünü — türüne göre küçük model
+static func _shelf_item(w: WorldBuilder, kind: String, p: Vector3, rng: RandomNumberGenerator, i: int) -> void:
+	var c: = Color.from_hsv(fmod(i * 0.137 + rng.randf() * 0.05, 1.0), 0.6, 0.85)
+	match kind:
+		"cicekci":
+			w.cylinder(0.1, 0.16, p + Vector3(0, 0.08, 0), Tex.color_mat(Color(0.75, 0.42, 0.25), 0.8), false)
+			w.sphere(0.12, p + Vector3(0, 0.26, 0), Tex.color_mat(Color(0.25, 0.52, 0.22), 0.9))
+			w.sphere(0.06, p + Vector3(0.03, 0.34, 0.02), Tex.color_mat(c, 0.7))
+		"ayakkabi":
+			_shoe(w, p, [Color(0.95, 0.95, 0.93), Color(0.1, 0.1, 0.11), Color(0.35, 0.2, 0.12), c][i % 4], 0.8)
+		"zuccaciye":
+			if i % 3 == 0:
+				w.cylinder(0.12, 0.02, p + Vector3(0, 0.01, 0), Tex.color_mat(Color(0.97, 0.97, 0.96), 0.3), false)
+				w.cylinder(0.12, 0.02, p + Vector3(0, 0.04, 0), Tex.color_mat(Color(0.97, 0.97, 0.96), 0.3), false)
+			else:
+				w.cylinder(0.05, 0.16 + (i % 2) * 0.1, p + Vector3(0, 0.1, 0), Tex.color_mat(Color(c.r, c.g, c.b, 0.7) if i % 2 == 0 else Color(0.85, 0.92, 0.97, 0.6), 0.05, 0.3), false)
+		"nalbur":
+			match i % 3:
+				0: w.cylinder(0.08, 0.14, p + Vector3(0, 0.07, 0), Tex.color_mat(c, 0.5, 0.4), false)
+				1: w.box(Vector3(0.22, 0.12, 0.26), p + Vector3(0, 0.06, 0), Tex.color_mat(Color(0.66, 0.47, 0.2), 0.85), false)
+				_: w.box(Vector3(0.05, 0.05, 0.3), p + Vector3(0, 0.03, 0), Tex.color_mat(Color(0.2, 0.2, 0.22), 0.4, 0.6), false)
+		"kirtasiye":
+			for j in 3:
+				w.box(Vector3(0.24, 0.3, 0.04), p + Vector3(0, 0.15, -0.08 + j * 0.06), Tex.color_mat(Color.from_hsv(fmod(i * 0.11 + j * 0.31, 1.0), 0.55, 0.8), 0.8), false)
+		"telefoncu":
+			w.box(Vector3(0.12, 0.2, 0.05), p + Vector3(0, 0.1, 0), Tex.color_mat(c.darkened(0.3), 0.3), false)
+		"bufe":
+			w.cylinder(0.035, 0.16, p + Vector3(-0.06, 0.08, 0), Tex.color_mat(c, 0.3), false)
+			w.cylinder(0.035, 0.16, p + Vector3(0.06, 0.08, 0), Tex.color_mat(c.lightened(0.2), 0.3), false)
+		"doviz":
+			if i % 6 == 0:
+				w.box(Vector3(0.3, 0.26, 0.3), p + Vector3(0, 0.13, 0), Tex.color_mat(Color(0.3, 0.32, 0.35), 0.3, 0.7), false)
+			else:
+				w.box(Vector3(0.24, 0.3, 0.07), p + Vector3(0, 0.15, -0.05), Tex.color_mat([Color(0.15, 0.3, 0.55), Color(0.6, 0.12, 0.12), Color(0.2, 0.45, 0.25)][i % 3], 0.7), false)
+				w.box(Vector3(0.24, 0.3, 0.07), p + Vector3(0, 0.15, 0.05), Tex.color_mat([Color(0.85, 0.75, 0.3), Color(0.15, 0.3, 0.55), Color(0.5, 0.5, 0.52)][i % 3], 0.7), false)
+		"sigorta":
+			w.box(Vector3(0.08, 0.28, 0.24), p + Vector3(0, 0.14, 0), Tex.color_mat(Color.from_hsv(0.58 + (i % 3) * 0.05, 0.5, 0.75), 0.8), false)
+		_:
+			w.box(Vector3(0.22, 0.2, 0.22), p + Vector3(0, 0.1, 0), Tex.color_mat(c, 0.7), false)
+
+static func _shoe(w: WorldBuilder, p: Vector3, c: Color, s: float = 1.0) -> void:
+	var m: = Tex.color_mat(c, 0.6)
+	w.box(Vector3(0.11, 0.035, 0.28) * s, p + Vector3(0, 0.018, 0) * s, Tex.color_mat(Color(0.92, 0.92, 0.9), 0.7), false)
+	w.box(Vector3(0.1, 0.07, 0.26) * s, p + Vector3(0, 0.07, 0.01) * s, m, false)
+	w.box(Vector3(0.1, 0.07, 0.12) * s, p + Vector3(0, 0.13, -0.07) * s, m, false)
 
 static func s_hang(w: WorldBuilder, p: Vector3) -> void :
 	if not w.points.has("s_hangouts"):
@@ -671,36 +985,27 @@ static func kavaklik(w: WorldBuilder, r: Rect2) -> void :
 
 	regular(w, r, [[mx - 13.0, mx + 13.0]])
 	var zf: = inner.end.y
-	var stone: = Tex.color_mat(Color(0.88, 0.86, 0.8), 0.85)
+	var stone: Material = CamiTex.world_mat("kesme_tas", Vector3(2.4, 1.2, 2.4), 0.85)   # v0.49.0: kesme taş örgü
 	var dome: = Tex.color_mat(Color(0.42, 0.48, 0.52), 0.5, 0.4)
 	var cz: = zf - 14.0
-	w.box(Vector3(24.0, 0.06, 24.0), Vector3(mx, 0.03, zf - 12.0), Tex.pbr("pavement", Vector3(2.0, 2.0, 2.0), Tex.pavement(), 1.0), false)
-	w.box(Vector3(14.0, 8.0, 14.0), Vector3(mx, 4.0, cz - 3.0), stone)
+	# v0.52.0: avlu taşı caminin altına girmiyor — iç mermer zeminle aynı yükseklikte üst üste binip girişte titriyordu
+	var pav: = Tex.pbr("pavement", Vector3(2.0, 2.0, 2.0), Tex.pavement(), 1.0)
+	var mz0: = cz - 10.0          # cami zn
+	var mz1: = cz + 4.0           # cami zs
+	w.box(Vector3(24.0, 0.06, zf - mz1), Vector3(mx, 0.03, (zf + mz1) * 0.5), pav, false)
+	for sxp in [-1.0, 1.0]:
+		w.box(Vector3(5.0, 0.06, mz1 - (zf - 24.0)), Vector3(mx + sxp * 9.5, 0.03, (mz1 + zf - 24.0) * 0.5), pav, false)
+	if mz0 > zf - 24.0:
+		w.box(Vector3(14.0, 0.06, mz0 - (zf - 24.0)), Vector3(mx, 0.03, (mz0 + zf - 24.0) * 0.5), pav, false)
+	# v0.46.2: cami artık içi dolu bir kutu değil — içine girilebilen, döşenmiş tek kubbeli cami
 	w.building_rects.append(Rect2(mx - 7.0, cz - 10.0, 14.0, 14.0))
-	var dm: = SphereMesh.new()
-	dm.radius = 6.2
-	dm.height = 6.2
-	dm.is_hemisphere = true
-	dm.radial_segments = 24
-	dm.rings = 8
-	w._batch(dm, Transform3D(Basis.IDENTITY, Vector3(mx, 8.0, cz - 3.0)), dome)
-	w.cylinder(0.25, 1.4, Vector3(mx, 14.6, cz - 3.0), _gold)
+	CamiInterior.build(w, mx, cz, stone, dome, _gold)
 
-	var mpos: = Vector3(mx + 9.0, 0, cz + 2.0)
-	w.cylinder(1.0, 22.0, mpos + Vector3(0, 11.0, 0), stone, true, 0.85)
-	w.cylinder(1.35, 0.5, mpos + Vector3(0, 16.0, 0), stone)
-	w.cylinder(0.85, 3.2, mpos + Vector3(0, 23.6, 0), dome, false, 0.02)
-
-	w.box(Vector3(2.4, 3.4, 0.1), Vector3(mx, 1.7, cz + 4.03), w.m_door, false)
-	for k in [-4.5, 4.5]:
-		w.box(Vector3(1.4, 2.4, 0.06), Vector3(mx + k, 3.8, cz + 4.03), w.m_glass, false)
-	w.label("KAVAKLIK CAMİİ", Vector3(mx, 6.2, cz + 4.06), 60, Color(0.25, 0.2, 0.12), 0.0, 0)
+	# v0.48.0: dış görünüş yeniden modellendi (minare, son cemaat yeri, şadırvan, avlu duvarı)
+	CamiExterior.build(w, mx, cz, zf, stone, dome, _gold)
 	w.shop_labels["Cami"] = Vector3(mx, 0, zf)
-
-	w.cylinder(1.6, 0.8, Vector3(mx - 6.0, 0.4, zf - 4.0), stone, true)
-	w.cylinder(1.8, 0.12, Vector3(mx - 6.0, 2.6, zf - 4.0), dome)
 	for k in 3:
-		var bp: = Vector3(mx + 3.0 + k * 2.6, 0, zf - 2.0)
+		var bp: = Vector3(mx + 4.0 + k * 2.6, 0, zf - 2.2)
 		w.box(Vector3(2.0, 0.1, 0.5), bp + Vector3(0, 0.46, 0), w.m_wood)
 		w.seats.append([bp + Vector3(-0.45, 0, 0), PI, "cami"])
 		w.seats.append([bp + Vector3(0.45, 0, 0), PI, "cami"])
@@ -824,6 +1129,10 @@ static func _gym_interior(w: WorldBuilder, x0: float, x1: float, zf: float, dept
 	var st: = func(id: String, stand: Vector3, look: Vector3) -> void:
 		w.points["gym_" + id] = stand
 		w.points["gymy_" + id] = atan2(look.x - stand.x, look.z - stand.z)
+	# v0.28.1: antrenman sırasında aletin ÜSTÜNDEKİ duruş (konum + bakış yönü)
+	var mp: = func(id: String, pos: Vector3, dir: Vector3) -> void:
+		w.points["gymm_" + id] = pos
+		w.points["gymmy_" + id] = atan2(dir.x, dir.z)
 	# zemin: kauçuk paspas alanları, duvar boyunca ayna, kırmızı bant ve yazılar
 	w.box(Vector3(3.6, 0.03, depth - 1.4), Vector3(x0 + 2.1, 0.07, Z.call(depth * 0.5 + 0.3)), rubber, false)
 	w.box(Vector3(3.4, 0.03, depth - 1.4), Vector3(x1 - 2.0, 0.07, Z.call(depth * 0.5 + 0.3)), rubber, false)
@@ -840,6 +1149,7 @@ static func _gym_interior(w: WorldBuilder, x0: float, x1: float, zf: float, dept
 	w.box(Vector3(0.8, 0.3, 0.12), tb + Vector3(0, 1.35, -facing * 0.85), black, false)
 	w.box(Vector3(0.36, 0.16, 0.02), tb + Vector3(0, 1.38, -facing * 0.78), screen, false)
 	st.call("kosu", tb + Vector3(0, 0, facing * 0.4), tb + Vector3(0, 0, -facing * 3.0))
+	mp.call("kosu", tb + Vector3(0, 0.24, facing * 0.1), Vector3(0, 0, -facing))
 	# 2) kondisyon bisikleti
 	var bk: = Vector3(lx2, 0, Z.call(2.3))
 	w.box(Vector3(0.3, 0.1, 1.2), bk + Vector3(0, 0.05, 0), black, false)
@@ -850,6 +1160,7 @@ static func _gym_interior(w: WorldBuilder, x0: float, x1: float, zf: float, dept
 	w.box(Vector3(0.07, 0.44, 0.44), bk + Vector3(0, 0.35, -facing * 0.1), red, false)
 	w.box(Vector3(0.22, 0.14, 0.02), bk + Vector3(0, 1.15, -facing * 0.38), screen, false)
 	st.call("bisiklet", bk + Vector3(0, 0, facing * 0.7), bk + Vector3(0, 0, -facing * 3.0))
+	mp.call("bisiklet", bk + Vector3(0, 0.42, facing * 0.3), Vector3(0, 0, -facing))
 	# 3) kürek makinesi
 	var rw: = Vector3(lx, 0, Z.call(4.9))
 	w.box(Vector3(0.3, 0.18, 2.2), rw + Vector3(0, 0.09, 0), steel, false)
@@ -857,6 +1168,7 @@ static func _gym_interior(w: WorldBuilder, x0: float, x1: float, zf: float, dept
 	w.cylinder(0.3, 0.2, rw + Vector3(0, 0.38, -facing * 1.0), black, false)
 	w.box(Vector3(0.5, 0.04, 0.04), rw + Vector3(0, 0.5, -facing * 0.6), black, false)
 	st.call("kurek", rw + Vector3(0.7, 0, facing * 0.2), rw)
+	mp.call("kurek", rw + Vector3(0, -0.12, facing * 0.45), Vector3(0, 0, -facing))
 	# 4) atlama ipi ve step alanı
 	var ip: = Vector3(lx2, 0, Z.call(4.9))
 	w.box(Vector3(1.0, 0.04, 1.4), ip + Vector3(0, 0.08, 0), Tex.color_mat(Color(0.15, 0.3, 0.6), 0.9), false)
@@ -896,6 +1208,7 @@ static func _gym_interior(w: WorldBuilder, x0: float, x1: float, zf: float, dept
 	w.box(Vector3(1.9, 0.035, 0.035), bp + Vector3(0, 1.05, -facing * 0.55), steel, false)
 	_plates(w, bp + Vector3(0, 1.05, -facing * 0.55), 0.85, black)
 	st.call("bench", bp + Vector3(-1.0, 0, 0), bp)
+	mp.call("bench", bp + Vector3(0, 0, facing * 1.15), Vector3(0, 0, facing))   # kök ayak ucunda: yatınca baş bara gelir
 	# 9) squat kafesi
 	var sq: = Vector3(rx, 0, Z.call(5.0))
 	for sx in [-0.65, 0.65]:
@@ -907,6 +1220,7 @@ static func _gym_interior(w: WorldBuilder, x0: float, x1: float, zf: float, dept
 	_plates(w, sq + Vector3(0, 1.4, 0), 0.9, red)
 	w.box(Vector3(1.3, 0.03, 1.2), sq + Vector3(0, 0.08, 0), Tex.color_mat(Color(0.4, 0.28, 0.16), 0.8), false)
 	st.call("squat", sq + Vector3(-1.1, 0, 0), sq)
+	mp.call("squat", sq + Vector3(0, 0.08, facing * 0.12), Vector3(0, 0, facing))
 	# 10) lat pulldown / kablo istasyonu
 	var lp: = Vector3(rx + 0.2, 0, Z.call(7.4))
 	w.box(Vector3(0.9, 2.3, 0.5), lp + Vector3(0, 1.15, facing * 0.0), black, false)
@@ -915,6 +1229,7 @@ static func _gym_interior(w: WorldBuilder, x0: float, x1: float, zf: float, dept
 	w.box(Vector3(1.1, 0.04, 0.04), lp + Vector3(-0.55, 1.2, 0), steel, false)
 	w.box(Vector3(0.45, 0.08, 0.45), lp + Vector3(-0.65, 0.48, 0), pad, false)
 	st.call("lat", lp + Vector3(-1.2, 0, 0), lp)
+	mp.call("lat", lp + Vector3(-0.68, 0.02, 0), Vector3(1, 0, 0))
 	# 11) leg press (sağ arka)
 	var lg: = Vector3(rx, 0, Z.call(depth - 1.4))
 	w.box(Vector3(0.8, 0.35, 1.8), lg + Vector3(0, 0.18, 0), black, false)
@@ -922,6 +1237,7 @@ static func _gym_interior(w: WorldBuilder, x0: float, x1: float, zf: float, dept
 	w.box(Vector3(0.55, 0.1, 0.7), lg + Vector3(0, 0.45, -facing * 0.4), pad, false)
 	w.box(Vector3(0.55, 0.6, 0.1), lg + Vector3(0, 0.75, -facing * 0.75), pad, false)
 	st.call("leg", lg + Vector3(-1.0, 0, 0), lg)
+	mp.call("leg", lg + Vector3(0, 0.05, -facing * 0.35), Vector3(0, 0, facing))
 	# 12) barfiks barı (orta koridorun üstünde)
 	var pb: = Vector3(cx, 0, Z.call(6.3))
 	for s in [-1.1, 1.1]:
@@ -929,6 +1245,7 @@ static func _gym_interior(w: WorldBuilder, x0: float, x1: float, zf: float, dept
 	w.box(Vector3(2.3, 0.05, 0.05), pb + Vector3(0, 2.4, 0), steel, false)
 	w.label("BARFİKS", pb + Vector3(0, 2.7, 0), 24, Color(1, 1, 1), fy, 4)
 	st.call("barfiks", pb, pb + Vector3(0, 0, -facing * 2.0))
+	mp.call("barfiks", pb, Vector3(0, 0, -facing))
 	# su sebili, havlu askısı, tabure
 	w.box(Vector3(0.35, 1.1, 0.35), Vector3(x1 - 0.6, 0.55, Z.call(0.9)), Tex.color_mat(Color(0.9, 0.92, 0.95), 0.4), false)
 	w.cylinder(0.14, 0.4, Vector3(x1 - 0.6, 1.3, Z.call(0.9)), Tex.color_mat(Color(0.4, 0.7, 0.95), 0.05), false)

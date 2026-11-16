@@ -18,6 +18,63 @@ var lock_target: Node3D = null
 var _pending: = Vector2.ZERO
 var aiming: = false
 var _aim_k: = 0.0
+var _cur_len: = -1.0
+var _drop: = 0.0
+var _hold_t: = 0.0
+var _cast_shape: SphereShape3D
+## v0.58.3: namazda kamera oyuncuyu önden-yukarıdan görür (secdede arkadan görüntü olmasın).
+## focus_yaw NAN değilse etkin; fare/pad ile çevirince bir süre oyuncunun açısı kalır, sonra yavaşça döner.
+var focus_yaw: = NAN
+var focus_pitch: = -0.55
+var focus_dist: = 3.3
+var focus_height: = 1.0
+
+## Kamera kolunun güvenli uzunluğu: küre süpürmesiyle engel bulunur; engel yaklaşırsa hızla içeri girer
+## (duvarın arkası görünmesin), açılınca yavaşça geri çıkar — kapı pervazlarında titreme olmaz.
+func _cam_len(delta: float) -> float:
+	if _cur_len < 0.0:
+		_cur_len = _distance
+	if _cast_shape == null:
+		_cast_shape = SphereShape3D.new()
+		_cast_shape.radius = 0.15
+	var space: = get_world_3d().direct_space_state
+	var dir: = arm.global_transform.basis.z.normalized()
+	var ex: Array[RID] = []
+	if target is CollisionObject3D:
+		ex.append((target as CollisionObject3D).get_rid())
+	# v0.37.2: kapı aralarında kamera öne atlayıp geri açılmasın (dalgalanma): önce kamerayı biraz alçaltmayı
+	# dene — kapı üstü duvarın altından görüş varsa mesafe sabit kalır; yoksa en uzak güvenli mesafeyi seç
+	var best_len: = -1.0
+	var best_drop: = 0.0
+	for drop in [0.0, 0.35, 0.7, 1.0]:
+		if _vehicle and drop > 0.0:
+			break
+		var from: = global_position + Vector3(0, - drop, 0) + global_transform.basis.x * arm.position.x
+		var q: = PhysicsShapeQueryParameters3D.new()
+		q.shape = _cast_shape
+		q.transform = Transform3D(Basis(), from)
+		q.motion = dir * _distance
+		q.collision_mask = 1
+		q.exclude = ex
+		var r: PackedFloat32Array = space.cast_motion(q)
+		var L: = _distance
+		if r.size() > 0 and r[0] < 1.0:
+			L = maxf(0.35, _distance * r[0] - 0.05)
+		if L > best_len + 0.25:
+			best_len = L
+			best_drop = drop
+		if L >= _distance - 0.01:
+			break
+	_drop = lerpf(_drop, best_drop, minf(1.0, delta * 7.0))
+	arm.position.y = - _drop
+	var safe: = best_len
+	_hold_t -= delta
+	if safe < _cur_len - 0.02:
+		_cur_len = safe if _cur_len - safe > 0.6 else lerpf(_cur_len, safe, minf(1.0, delta * 22.0))
+		_hold_t = 0.7   # içeri girdikten sonra hemen geri açılma — dar kapıda ileri geri sallanmasın
+	elif _hold_t <= 0.0:
+		_cur_len = move_toward(_cur_len, safe, delta * 2.4)
+	return _cur_len
 
 
 func kick(up: float, side: float = 0.0) -> void :
@@ -35,7 +92,9 @@ func toggle_mode() -> void :
 
 func _ready() -> void :
 	arm = SpringArm3D.new()
-	arm.collision_mask = 1
+	# v0.37.0: kol çarpışmasını kendimiz hesaplıyoruz (yumuşatılmış); SpringArm'ın anlık zıplaması dar
+	# kapı aralarında kamerayı ileri geri titretiyordu
+	arm.collision_mask = 0
 	arm.margin = 0.25
 	var sh: = SphereShape3D.new()
 	sh.radius = 0.25
@@ -121,7 +180,17 @@ func _process(delta: float) -> void :
 	if lock_target != null and is_instance_valid(lock_target) and not _vehicle and _manual_t <= 0.5:
 		var tl: = lock_target.global_position - target.global_position
 		yaw = lerp_angle(yaw, atan2( - tl.x, - tl.z), minf(1.0, delta * 5.0))
+	var focus_on: = not is_nan(focus_yaw)
+	if focus_on:
+		if _manual_t <= -2.0:
+			yaw = lerp_angle(yaw, focus_yaw, minf(1.0, delta * 1.5))
+			pitch = lerpf(pitch, focus_pitch, minf(1.0, delta * 1.5))
+		height = lerpf(height, focus_height, minf(1.0, delta * 3.0))
+	elif not _vehicle and absf(height - 1.6) > 0.001:
+		height = lerpf(height, 1.6, minf(1.0, delta * 3.0))
 	var base: float = float(Settings.get_v("cam_distance"))
+	if focus_on:
+		base = focus_dist
 	var shoulder: = int(Settings.get_v("camera_mode")) == 1 and not _vehicle
 	if shoulder:
 		base = 2.1
@@ -133,8 +202,8 @@ func _process(delta: float) -> void :
 	var fov_base: float = float(Settings.get_v("fov"))
 	camera.fov = lerpf(fov_base, fov_base * 0.72, _aim_k)
 	_distance = lerpf(_distance, maxf(1.2, want), delta * (12.0 if aiming else 6.0))
-	arm.spring_length = _distance
 	rotation = Vector3(pitch, yaw, 0)
+	arm.spring_length = _cam_len(delta)
 	if _shake > 0.0:
 		_shake = maxf(0.0, _shake - delta * 2.5)
 		camera.h_offset = randf_range(-1, 1) * _shake * 0.08

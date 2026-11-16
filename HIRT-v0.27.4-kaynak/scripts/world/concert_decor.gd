@@ -436,7 +436,7 @@ static func _backstage(w, fx, x1: float, z0: float) -> void:
 		w.box(Vector3(3.0, 0.05, 0.4), Vector3(lx, 4.55, cz), w.bulb_mat, false)
 	# oyun noktaları
 	w.points["konser_vip"] = Vector3(268.0, 0, -210.8)
-	w.points["konser_vip_uzi"] = Vector3(257.0, 0.13, -213.6)
+	w.points["konser_vip_host"] = Vector3(257.0, 0.13, -213.6)
 	w.points["konser_vip_kapi"] = Vector3(277.75, 0, -205.2)
 	w.points["konser_vip_bar"] = Vector3(bar_x + 1.0, 0, cz)
 	w.points["konser_vip_barmen"] = Vector3(px + 1.15, 0, cz)
@@ -669,7 +669,7 @@ static func _interior(w, fx, cx: float, x0: float, x1: float, z0: float, z1: flo
 	var mz := -100.0
 	w.box(Vector3(6.0, 1.0, 1.2), Vector3(mx, 0.65, mz), black)
 	w.box(Vector3(6.2, 0.06, 1.4), Vector3(mx, 1.18, mz), gold, false)
-	w.box(Vector3(6.0, 2.6, 0.2), Vector3(mx, 1.45, mz - 2.2), black, false)
+	w.box(Vector3(6.0, 2.6, 0.2), Vector3(mx, 1.45, mz - 2.2), black)   # v0.42.2: panonun içinden geçiliyordu
 	for k in 6:
 		var shirt := Tex.color_mat(Color(0.92, 0.92, 0.9) if k % 2 == 0 else Color(0.06, 0.06, 0.07), 0.9)
 		w.box(Vector3(0.75, 0.85, 0.05), Vector3(mx - 2.25 + k * 0.9, 1.9, mz - 2.08), shirt, false)

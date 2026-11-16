@@ -96,7 +96,7 @@ func _hint() -> void :
 		4: p = main.world.points["konser_giris"];msg = "Konser günü VIP biletinle Doğu Konser Salonu'na git."
 		5:
 			if not _vip_met():
-				p = main.world.points.get("konser_vip_uzi", main.world.points["konser_giris"]);msg = "Sahnenin arkasındaki VIP salonuna geç. Uzi seni bekliyor."
+				p = main.world.points.get("konser_vip_host", main.world.points["konser_giris"]);msg = "Sahnenin arkasındaki VIP salonuna geç. Uzi seni bekliyor."
 			else:
 				p = main.world.points["konser_giris"];msg = "Konser bitince çıkışa dön."
 		6: p = _street();msg = "Ertesi gün Uzi'nin aramasını bekle."
@@ -231,9 +231,9 @@ func tick(delta: float) -> void :
 				_hint()
 		5:
 			# VIP salonundaki Uzi yalnız oyuncu sahne arkasına girince görünür; yoksa sahnede kalır
-			if not _vip_met() and main.world.points.has("konser_vip_uzi") and main.concert._in_backstage(p):
+			if not _vip_met() and main.world.points.has("konser_vip_host") and main.concert._in_backstage(p):
 				_show_vip_uzi()
-				var up: Vector3 = main.world.points["konser_vip_uzi"]
+				var up: Vector3 = main.world.points["konser_vip_host"]
 				if p.distance_to(up) < 3.6 and not main.hud.dialog_open():
 					main.hud.show_dialog("Uzi · VIP", "Geldin mi kardeşim! Sokakta yanımda durdun, bu gece de benim misafirimsin. Bardan ne istersen benden; konserden sonra çıkışta buluşalım.", [["Eyvallah, iyi konserler.", func():
 						Game.flags["demo_vip_met_day"] = Game.day
@@ -271,7 +271,7 @@ func _show_vip_uzi() -> void :
 		_vip_uzi.setup_appearance(npc.model.look.duplicate(true))
 	else:
 		_vip_uzi.setup_appearance({"top": Color(0.035, 0.035, 0.04), "bottom": Color(0.06, 0.06, 0.07), "hair": "uzi_soft_curls", "beard": true})
-	_vip_uzi.global_position = main.world.points["konser_vip_uzi"]
+	_vip_uzi.global_position = main.world.points["konser_vip_host"]
 	_vip_uzi.rotation.y = PI * 0.5
 	_vip_uzi.set_pose("talk")
 	if main.concert and main.concert._performer:

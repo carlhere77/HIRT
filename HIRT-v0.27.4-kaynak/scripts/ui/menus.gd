@@ -6,7 +6,7 @@ extends CanvasLayer
 signal request(action: String, arg: Variant)
 
 const ACCENT: = Color(1.0, 0.78, 0.25)
-const VERSION: = "v0.27.4 • Windows"
+const VERSION: = "v0.60.1 • Windows"
 const TIPS: = [
 	"Kılık değiştirmek (giyim mağazası ya da berber) aranma seviyeni bir yıldız düşürür.", 
 	"Evin güvenli bölgedir; polis seni orada daha çabuk unutur.", 
@@ -227,6 +227,12 @@ func _show_root() -> void :
 		_menu_btn(v, "Oyun Yükle", func(): _show_slots(false), latest >= 0)
 		_menu_btn(v, "Ayarlar", _show_settings)
 		_menu_btn(v, "Kontroller", _show_controls)
+		# v0.39.0: dil seçimi (seslendirme yalnız Türkçe'de)
+		var lb: = _menu_btn(v, "🌐  " + _lang_label(), func():
+			Settings.set_v("language", "tr" if I18n.is_en() else "en")
+			Settings.save()
+			_show_root(), true, 24)
+		lb.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 		_menu_btn(v, "Masaüstüne Çık", func(): _confirm("Oyundan çıkmak istediğine emin misin?", func(): request.emit("quit", null)))
 		var ver: = _lbl(container, VERSION + (" • DEMO" if DemoGate.enabled() else ""), 16, Color(1, 1, 1, 0.45))
 		HUD.place(ver, 1.0, 1.0, -260, -36, 240, 24)
@@ -399,7 +405,7 @@ func _show_credits() -> void :
 	_clear()
 	var v: = _panel(700, 520)
 	_lbl(v, "Yapımcılar", 36, ACCENT)
-	var t: = _lbl(v, "HIRT: Mahallenin Hâkimi\n\nOyun tasarımı, programlama, prosedürel grafik ve ses:\nClaude (Anthropic) ile birlikte geliştirildi\n\nTüm karakterler, mekânlar ve olaylar kurgusaldır.\nGerçek kişi ve işletmelerle benzerlik tesadüftür.\n\nMüzik: Hicaz makamında, koddan sentezlenmiş saz ve darbuka.", 20)
+	var t: = _lbl(v, "HIRT: Mahallenin Hâkimi\n\nOyun tasarımı, programlama, prosedürel grafik ve ses:\nClaude (Anthropic) ile birlikte geliştirildi\n\nTüm karakterler, mekânlar ve olaylar kurgusaldır.\nGerçek kişi ve işletmelerle benzerlik tesadüftür.\n\nMüzik: Hicaz makamında, koddan sentezlenmiş saz ve darbuka.\n\nYıldırım Konsept araç modeli: \"Car Concept\" — Eric Chadwick, Darmstadt Graphics Group (Khronos glTF örnekleri), CC BY 4.0; oyun için uyarlandı.", 20)
 	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	t.custom_minimum_size = Vector2(650, 0)
 	var sp: = Control.new()
@@ -531,6 +537,9 @@ func _slider(key: String, mn: float, mx: float, stp: float, fmt: Callable) -> HB
 	h.add_child(l)
 	return h
 
+func _lang_label() -> String:
+	return "Language: English  (Türkçe'ye geç)" if I18n.is_en() else "Dil: Türkçe  (Switch to English)"
+
 func _pct(v: float) -> String:
 	return "%d%%" % int(round(v * 100.0))
 
@@ -625,10 +634,21 @@ func _tab_game() -> Control:
 	_row(v, "Mini harita", _check("show_minimap"))
 	_row(v, "Görev ipuçları", _check("show_hints"))
 	_row(v, "Karakter isimleri", _check("show_names"))
-	_row(v, "Gün uzunluğu", _opt(["Kısa (8 dk)", "Normal (12 dk)", "Uzun (24 dk)"], "day_length"))
+	_row(v, "Gün uzunluğu", _opt(["Kısa (12 dk)", "Normal (24 dk)", "Uzun (48 dk)"], "day_length"))
 	_row(v, "Kamera modu", _opt(["Uzak", "Omuz üstü"], "camera_mode"))
 	_row(v, "Kamera mesafesi (uzak mod)", _slider("cam_distance", 3.0, 8.0, 0.1, func(x): return "%.1f m" % x))
 	_row(v, "Kan efektleri", _opt(["Kapalı", "Az", "Normal"], "blood"))
+	var lo: = OptionButton.new()
+	_hover_focus(lo)
+	lo.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	for nm in I18n.LANG_NAMES:
+		lo.add_item(nm)
+	lo.selected = 1 if I18n.is_en() else 0
+	lo.add_theme_font_size_override("font_size", 18)
+	lo.item_selected.connect( func(i):
+		Sfx.ui_click()
+		Settings.set_v("language", I18n.LANGS[i]))
+	_row(v, "Dil / Language", lo)
 	_row(v, "Altyazılar", _check("subtitles"))
 	_row(v, "Yeni oyunda açılış sinematiği", _check("intro_cine"))
 	_row(v, "Altyazı boyutu", _opt(["Küçük", "Orta", "Büyük"], "subtitle_size"))

@@ -58,7 +58,18 @@ func open_menu(npc: NPC) -> void :
 			opener = ["Hoş geldin, mahalle seni konuşuyor.", "Yaptığın iyilikleri unutmadık.", "Çay benden, otur anlat.", "Sen gelince içimiz rahatlıyor."].pick_random()
 		elif mahalle >= 25:
 			opener = ["Hırt, hoş geldin!", "Seni tanıyorum, iyi işler yapıyorsun.", "Mahallede adın güzel anılıyor."].pick_random()
-	var text: = "%s\n\n(%s · %s)" % [opener, npc.mood_text(), npc.role_text()]
+	# v0.45.0: bugünkü ruh hali ve bize bakışı
+	var ac: = npc.attitude_class()
+	if (m.is_empty() or m["w"] <= 0.4) and not npc.is_crew and not npc.no_mood() and randf() < 0.6:
+		match ac:
+			"dusman": opener = ["Ne istiyorsun yine?", "Seninle konuşacak bir şeyim yok.", "Yaptıklarını unuttum mu sandın?"].pick_random()
+			"hayran": opener = ["Ooo, mahallenin aslanı! Gel otur.", "Seni görmek ne güzel evlat!", "Sana bir çay ısmarlamadan bırakmam!"].pick_random()
+	var news: String = main.neighborhood.recent_news() if main.get("neighborhood") != null else ""
+	if news != "" and randf() < 0.35 and not npc.is_crew:
+		opener = tr(opener) + "\n" + tr("Duydun mu? ") + news
+	var text: = "%s\n\n(%s · %s · %s)" % [tr(opener), tr(npc.ruh_text()), tr("Sana bakışı: %s") % tr(npc.attitude_text()), npc.role_text()]
+	if npc.no_mood():
+		text = "%s\n\n(%s)" % [tr(opener), npc.role_text()]
 	var ch: Array = []
 	if npc.story_action != "":
 		ch.append(["İş konuşalım...", func():
@@ -92,6 +103,17 @@ func _talk(npc: NPC) -> void :
 	if Game.rep_mahalle <= -45 and npc.guven < 45.0 and not npc.is_crew:
 		_reply(npc, ["Önce mahalleye verdiğin zararı düzelt, sonra konuşuruz.", "Beni bu işe karıştırma. Güvenmiyorum sana."].pick_random())
 		return
+	if npc.attitude_class() == "dusman" and not npc.is_crew and randf() < 0.7:
+		npc.change(0.0, 2.0, 0.0, 0.0)
+		_reply(npc, ["Seninle sohbet edecek halim yok.", "Git başkasının başını ağrıt.", "Laf atma bana, işim var."].pick_random())
+		return
+	if first_today and npc.attitude_class() == "hayran" and not npc.is_crew and randf() < 0.5:
+		npc.change(-3.0, -4.0, 3.0, 1.0, 3.0)
+		var gift: String = ["simit", "ayran", "cikolata"].pick_random()
+		if Game.can_add(gift):
+			Game.add_item(gift)
+			_reply(npc, tr("Al evlat, bu senin. (%s hediye etti)") % tr(Game.ITEMS[gift]["ad"]))
+			return
 	if first_today:
 		var trust_bonus: = 3.0 if Game.rep_mahalle >= 60 else (1.0 if Game.rep_mahalle >= 25 else 0.0)
 		npc.change(-3.0, -4.0, 4.0 + npc.traits["sosyal"] * 3.0 + trust_bonus, 1.0, 2.0)
@@ -99,7 +121,7 @@ func _talk(npc: NPC) -> void :
 
 
 func _recruit(npc: NPC) -> void :
-	if main.crew_size() >= 4:
+	if main.crew_size() >= 3:
 		_reply(npc, "Abi ekibin dolu ya, yer açılınca çağır.")
 		return
 	var respects: bool = npc.saygi >= 50.0 or Game.rep_sokak >= 15 or npc.guven >= 62.0
@@ -108,7 +130,7 @@ func _recruit(npc: NPC) -> void :
 		npc.ofke = minf(npc.ofke, 20.0)
 		npc.join_crew(main.crew_size())
 		main.on_crew_joined(npc)
-		_hud().show_dialog(npc.npc_name, ["Ooo abi! Sanayi'nin çocukları emrinde. Islık çal, nerede olursan gelirim.", 
+		_hud().show_dialog(npc.npc_name, ["Ooo abi! Köşenin çocukları emrinde. Islık çal, nerede olursan gelirim.", 
 			"Kemal usta duymasın ama tamirden sıkıldım zaten. Gidelim abi!", "Abi çağır yeter. Islığını tanırım artık."].pick_random(), [])
 		return
 	if respects and npc.ofke < 60.0 and npc.korku < 80.0 and not npc.hostile_to_player:

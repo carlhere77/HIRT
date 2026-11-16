@@ -91,6 +91,15 @@ func _draw() -> void :
 				draw_rect(Rect2(c + Vector2(cos(a), sin(a)) * 16 * u - Vector2(4, 4) * u, Vector2(8, 8) * u), W)
 			draw_circle(c, 15 * u, W)
 			draw_circle(c, 6 * u, base)
+		"ezan":
+			# hilal ve yıldız, altta kubbe ile minare
+			draw_circle(c + Vector2(-3, -6) * u, 14 * u, Color(1, 0.86, 0.4))
+			draw_circle(c + Vector2(3, -9) * u, 12 * u, base)
+			draw_circle(c + Vector2(12, -12) * u, 2.6 * u, Color(1, 0.86, 0.4))
+			draw_circle(c + Vector2(-4, 22) * u, 9 * u, W)
+			draw_rect(Rect2(c + Vector2(-13, 21) * u, Vector2(18, 6) * u), W)
+			draw_rect(Rect2(c + Vector2(10, 4) * u, Vector2(4, 23) * u), W)
+			draw_colored_polygon(PackedVector2Array([c + Vector2(9, 4) * u, c + Vector2(15, 4) * u, c + Vector2(12, -2) * u]), W)
 		"hava":
 			draw_circle(c + Vector2(-7, -7) * u, 11 * u, Color(1, 0.85, 0.25))
 			for k in 8:
@@ -104,6 +113,10 @@ func _draw() -> void :
 			draw_arc(c, 18 * u, 0, TAU, 32, W, 3.5 * u)
 			draw_arc(c, 8 * u, 0, TAU, 24, W, 3.5 * u)
 			draw_circle(c + Vector2(11, -11) * u, 2.6 * u, W)
+		"karanlik":
+			draw_circle(c, 18 * u, Color(0.18, 0.9, 0.4))
+			draw_circle(c, 14 * u, base)
+			draw_colored_polygon(PackedVector2Array([c + Vector2(0, -10) * u, c + Vector2(9, 0) * u, c + Vector2(0, 10) * u, c + Vector2(-9, 0) * u]), Color(0.18, 0.9, 0.4))
 		"hesap":
 			_round(Rect2(c + Vector2(-15, -21) * u, Vector2(30, 42) * u), 5 * u, W)
 			draw_rect(Rect2(c + Vector2(-11, -17) * u, Vector2(22, 9) * u), D)
@@ -198,6 +211,19 @@ func _draw() -> void :
 			draw_colored_polygon(PackedVector2Array([c + Vector2(4, -2) * u, c + Vector2(14, -2) * u, c + Vector2(20, 5) * u, c + Vector2(20, 10) * u, c + Vector2(4, 10) * u]), W)
 			draw_circle(c + Vector2(-12, 13) * u, 4.5 * u, D)
 			draw_circle(c + Vector2(13, 13) * u, 4.5 * u, D)
+		"fener":
+			_round(Rect2(c + Vector2(-7, -4) * u, Vector2(14, 24) * u), 3 * u, W)
+			draw_colored_polygon(PackedVector2Array([c + Vector2(-12, -14) * u, c + Vector2(12, -14) * u, c + Vector2(7, -4) * u, c + Vector2(-7, -4) * u]), W)
+			for k in 3:
+				draw_line(c + Vector2(-10 + k * 10, -18) * u, c + Vector2(-14 + k * 14, -26) * u, W, 2.0 * u)
+		"navi":
+			draw_colored_polygon(PackedVector2Array([c + Vector2(0, -20) * u, c + Vector2(15, 18) * u, c + Vector2(0, 9) * u, c + Vector2(-15, 18) * u]), W)
+		"uydu":
+			draw_circle(c, 17 * u, Color(0.35, 0.6, 0.95))
+			draw_arc(c, 17 * u, 0, TAU, 32, W, 2.0 * u)
+			draw_line(c + Vector2(-17, 0) * u, c + Vector2(17, 0) * u, Color(1, 1, 1, 0.6), 1.5 * u)
+			draw_arc(c, 9 * u, -PI * 0.5, PI * 0.5, 16, Color(1, 1, 1, 0.6), 1.5 * u)
+			draw_arc(c, 9 * u, PI * 0.5, PI * 1.5, 16, Color(1, 1, 1, 0.6), 1.5 * u)
 		_:
 			draw_circle(c, 14 * u, W)
 	if badge > 0:

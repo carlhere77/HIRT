@@ -343,11 +343,31 @@ func _show_detail(id: String) -> void :
 		"tuketim":
 			_btn(acts, "Kullan (E)", func(): Game.use_item(id))
 		"hediye":
-			_lbl(detail, "Hırtiye'yle konuşurken hediye edebilirsin.", 14, Color(1, 0.7, 0.8))
+			if id in ["okul_defteri", "kursun_kalem"]:
+				_lbl(detail, "Çınaraltı İlkokulu'ndaki öğrencilerle konuşunca hediye edebilirsin.", 14, Color(1, 0.7, 0.8))
+			else:
+				_lbl(detail, "Hırtiye'yle konuşurken hediye edebilirsin.", 14, Color(1, 0.7, 0.8))
 		"aile":
-			_lbl(detail, "Evde annenle konuşunca verebilirsin.", 14, Color(1, 0.8, 0.55))
+			_lbl(detail, "Evde babanla konuşunca verebilirsin." if id == "et" else "Evde annenle konuşunca verebilirsin.", 14, Color(1, 0.8, 0.55))
 	if tur not in ["gorev", "pasif"]:
 		_btn(acts, "At (X)", func(): _drop(id), Color(1, 0.6, 0.55))
+	# v0.31.0: ana ekrandaki 5 kutucuktan birine ata
+	if Game.hot_ok(id):
+		var cur: = Game.hotbar.find(id)
+		_lbl(detail, "Hızlı kutucuk: " + ("%d. kutucukta" % (cur + 1) if cur >= 0 else "atanmamış") + "  (oyunda 1-5 tuşları)", 14, Color(1, 0.85, 0.4))
+		var hb: = HBoxContainer.new()
+		hb.add_theme_constant_override("separation", 6)
+		detail.add_child(hb)
+		for k in 5:
+			var occ: String = Game.hotbar[k]
+			var t: = str(k + 1) + (" ✓" if occ == id else ("" if occ == "" else " •"))
+			_btn(hb, t, func():
+				Game.hot_assign(k, id)
+				_show_detail(id), Color(1.0, 0.85, 0.4) if occ == id else Color(1, 1, 1))
+		if cur >= 0:
+			_btn(hb, "Çıkar", func():
+				Game.hot_assign(cur, "")
+				_show_detail(id), Color(1, 0.6, 0.55))
 
 func _drop(id: String) -> void :
 	if not Game.ITEMS.has(id) or Game.ITEMS[id]["tur"] in ["gorev", "pasif"]:
@@ -407,7 +427,7 @@ func _fill_status() -> void :
 		zs += "%s %s   " % ["●" if o == "biz" else ("◆" if o == "kartal" else "○"), z]
 	_lbl(status_body, zs, 16, Color(0.85, 0.85, 0.85))
 	_lbl(status_body, "● bizim   ○ Çakallar   ◆ Bulvar Kartalları", 13, Color(0.65, 0.65, 0.7))
-	_lbl(status_body, "Ekip: %d/4  —  %s ıslık çalar, G dağıtır." % [Game.crew_ids.size(), Settings.key_name("whistle")], 16, Color(0.85, 0.85, 0.85))
+	_lbl(status_body, "Ekip: %d/3  —  %s ıslık çalar, G dağıtır." % [Game.crew_ids.size(), Settings.key_name("whistle")], 16, Color(0.85, 0.85, 0.85))
 	if not DemoGate.enabled():
 		_lbl(status_body, "Antrenman — Kondisyon: %d/5   Güç: %d/5  (Demir Spor Salonu, Çarşıbaşı)" % [int(Game.flags.get("kondisyon", 0)), int(Game.flags.get("guc", 0))], 16, Color(0.7, 0.85, 1.0))
 	var mn = get_tree().current_scene
@@ -418,7 +438,7 @@ func _fill_status() -> void :
 			"bugün" if fam.days_to_rent() <= 0 else "%d gün kaldı" % fam.days_to_rent(), 
 			"  •  Ev sahibine borç: %d ₺" % debt if debt > 0 else ""], 16, Color(1.0, 0.85, 0.6))
 	if mn and mn.get("hirtiye") != null and not DemoGate.enabled():
-		_lbl(status_body, "Hırtiye: %s%s" % [mn.hirtiye.love_text(), "  (nişanlı)" if Game.flags.get("nisanli", false) else ""], 16, Color(1.0, 0.6, 0.75))
+		_lbl(status_body, "Hırtiye: %s\n%s" % [mn.hirtiye.love_text(), mn.hirtiye.love_bar()], 16, Color(1.0, 0.6, 0.75))
 	var em: Array = Game.flags.get("emanet", [])
 	if not em.is_empty():
 		_lbl(status_body, "Emniyette emanette: " + ", ".join(em.map( func(i): return Game.ITEMS[i]["ad"])), 16, Color(0.7, 0.8, 1.0))

@@ -27,6 +27,7 @@ var rng: = RandomNumberGenerator.new()
 var roads: Array = []
 var park_rect: = Rect2()
 var building_rects: Array = []
+var walkin_rects: Array = []   # v0.42.2: içine girilen binalar (çeteler içeride doğabilir)
 var sidewalk_loops: Array = []
 var points: Dictionary = {}
 var parking_spots: Array = []
@@ -48,10 +49,12 @@ var light_mats: Dictionary = {}
 var fire_lights: Array = []
 var ped_chains: Array = []
 var gate_node: Node3D
+var hole_node: Node3D
+var hole_open: = false
 var gate_body: StaticBody3D
 var gate_open: = false
 var _light_t: = 0.0
-const SHOP_HOURS: = {"bakkal": [7.0, 22.0], "berber": [9.0, 20.0], "cay": [7.0, 23.5], "giyim": [9.5, 21.0], "carsi_firin": [6.0, 21.5]}
+const SHOP_HOURS: = {"bakkal": [8.0, 22.0], "berber": [8.0, 22.0], "cay": [8.0, 22.0], "giyim": [8.0, 22.0], "carsi_firin": [8.0, 22.0]}   # v0.60.1: esnaf 08–22
 
 var _batches: Dictionary = {}
 var _box_cache: Dictionary = {}
@@ -425,14 +428,37 @@ var grass_mmi: MultiMeshInstance3D
 
 
 
-func set_gate_open(open: bool) -> void :
+## v0.59.1: demir sürgülü kapı — açılınca sağdaki duvarın önüne kayar
+var _gate_tw: Tween
+func set_gate_open(open: bool, instant: bool = false) -> void :
 	gate_open = open
 	if gate_node == null:
 		return
-	gate_node.rotation.z = PI * 0.47 if open else 0.0
+	var bx: float = float(gate_node.get_meta("base_x", gate_node.position.x))
+	var tx: = bx + (12.2 if open else 0.0)
+	if _gate_tw != null and _gate_tw.is_valid():
+		_gate_tw.kill()
+	if instant or not gate_node.is_inside_tree():
+		gate_node.position.x = tx
+	elif absf(gate_node.position.x - tx) > 0.01:
+		_gate_tw = gate_node.create_tween()
+		_gate_tw.tween_property(gate_node, "position:x", tx, 3.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		Sfx.play_at("skid", gate_node.global_position + Vector3(6, 1, 0), gate_node.get_parent(), -12.0, 0.35)
 	for c in gate_body.get_children():
 		if c is CollisionShape3D:
-			c.disabled = open
+			c.set_deferred("disabled", open)
+
+func gate_moving() -> bool:
+	return _gate_tw != null and _gate_tw.is_valid() and _gate_tw.is_running()
+
+## v0.59.1: duvardaki delik (çöp konteynerlerinin arkası) — yalnız defter görevinde açık
+func set_hole_open(open: bool) -> void:
+	if hole_node == null or hole_open == open:
+		return
+	hole_open = open
+	hole_node.visible = not open
+	for c in hole_node.find_children("*", "CollisionShape3D", true, false):
+		(c as CollisionShape3D).set_deferred("disabled", open)
 
 func in_district(p: Vector3) -> bool:
 	return DistrictBuilder.RECT.has_point(Vector2(p.x, p.z))
@@ -447,6 +473,10 @@ func set_detail_quality(q: int) -> void :
 
 
 
+## v0.29.0: ağaç çizim mesafesi görüş ayarına bağlı (düşük 120 / orta 165 / yüksek 230 m)
+func tree_range() -> float:
+	return [120.0, 165.0, 230.0][clampi(int(Settings.get_v("view_distance")), 0, 2)]
+
 func tree(p: Vector3, sc: float, species: String = "") -> void :
 	var was: = _flip
 	p = fp(p)
@@ -460,7 +490,7 @@ func _tree_impl(p: Vector3, sc: float, species: String = "") -> void :
 	var v: = rng.randi() % 3
 	var mesh: = Flora.tree(sp, v)
 	var b: = Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * sc)
-	inst("tree_%s_%d" % [sp, v], mesh, Transform3D(b, p), 260.0, true, Color.WHITE, 100.0)
+	inst("tree_%s_%d" % [sp, v], mesh, Transform3D(b, p), tree_range(), true, Color.WHITE, 100.0)
 
 	var cs: = CollisionShape3D.new()
 	var sh: = CylinderShape3D.new()
@@ -645,6 +675,63 @@ func finalize() -> void :
 	_finalize_inst()
 
 
+## v0.29.0: dünya parça parça kurulur; her parçadan sonra yükleme ekranı güncellenir (pencere donmaz, çubuk akıcı ilerler)
+func build_async(step: Callable) -> void:
+	var stages: Array = [
+		["_st_roads", "Yollar ve kaldırımlar"], ["_st_shops", "Çarşı dükkânları ve ev"], ["_st_blocks", "Apartmanlar"],
+		["_st_street", "Sokak eşyaları"], ["_st_east", "Doğu yakası"], ["_st_west", "Bulvar ve batı mahallesi"],
+		["_st_houses", "Evler ve villalar"], ["_st_station", "Emniyet müdürlüğü"], ["_st_places", "Hastane ve Hırtiye'nin evi"],
+		["_st_sanayi", "Sanayi sitesi"], ["_st_details", "Detaylar ve trafik ışıkları"], ["_st_district", "Yokuşbaşı"],
+		["_st_interiors", "Dükkân içleri"], ["finalize", "Modeller birleştiriliyor"]]
+	for i in stages.size():
+		call(str(stages[i][0]))
+		if step.is_valid():
+			await step.call(float(i + 1) / stages.size(), "Mahalle kuruluyor: " + str(stages[i][1]))
+
+func _st_roads() -> void:
+	_build_ground_and_roads()
+	_build_graph()
+func _st_shops() -> void:
+	_build_shops()
+	_build_home()
+	InteriorBuilder.build_station_exterior(self)
+func _st_blocks() -> void:
+	_build_park()
+	_build_blocks()
+func _st_street() -> void:
+	_build_street_furniture()
+	_build_boundary()
+func _st_east() -> void:
+	EastExpansion.build(self)
+func _st_west() -> void:
+	load("res://scripts/world/west_district.gd").build(self)
+func _st_houses() -> void:
+	InteriorBuilder.build_home(self)
+	HouseBuilder.build_all(self)
+	VillaBuilder.build_all(self)
+func _st_station() -> void:
+	InteriorBuilder.build_station_interior(self)
+	StationFloors.build_all(self)   # v0.44.0: 4 katlı emniyet
+	InteriorBuilder.build_kose(self)
+func _st_places() -> void:
+	PlacesBuilder.build_hospital_exterior(self)
+	PlacesBuilder.build_hospital_interior(self)
+	PlacesBuilder.build_hirtiye_exterior(self)
+	PlacesBuilder.build_hirtiye_interior(self)
+func _st_sanayi() -> void:
+	PlacesBuilder.build_sanayi_kose(self)
+	SanayiBuilder.build(self)
+	points["bedri"] = points["hurdaci"] + Vector3(0, 0, -0.2)
+	PlacesBuilder.bedri_kit(self)
+func _st_details() -> void:
+	_build_details()
+	_build_traffic_lights()
+func _st_district() -> void:
+	DistrictBuilder.build(self)
+	PlacesBuilder.build_district_shops(self)
+func _st_interiors() -> void:
+	load("res://scripts/world/shop_interiors.gd").build(self)
+
 func build() -> void :
 	_build_ground_and_roads()
 	_build_graph()
@@ -661,6 +748,7 @@ func build() -> void :
 	HouseBuilder.build_all(self)
 	VillaBuilder.build_all(self)
 	InteriorBuilder.build_station_interior(self)
+	StationFloors.build_all(self)   # v0.44.0: 4 katlı emniyet
 	InteriorBuilder.build_kose(self)
 	PlacesBuilder.build_hospital_exterior(self)
 	PlacesBuilder.build_hospital_interior(self)
@@ -671,6 +759,7 @@ func build() -> void :
 	SanayiBuilder.build(self)
 
 	points["bedri"] = points["hurdaci"] + Vector3(0, 0, -0.2)
+	PlacesBuilder.bedri_kit(self)
 	_build_details()
 	_build_traffic_lights()
 	DistrictBuilder.build(self)
@@ -693,19 +782,45 @@ func _blocks() -> Array:
 			out.append({"i": i, "j": j, "rect": Rect2(xs[i][0], zs[j][0], xs[i][1] - xs[i][0], zs[j][1] - zs[j][0])})
 	return out
 
+## v0.44.1: zeminde açık bırakılan dikdörtgenler (yeraltı rampası)
+const GROUND_HOLES: = [Rect2(77.05, 9.5, 6.8, 19.8)]
+static func _minus_holes(r: Rect2) -> Array:
+	var out: Array = [r]
+	for h in GROUND_HOLES:
+		var nxt: Array = []
+		for a in out:
+			var ra: Rect2 = a
+			if not ra.intersects(h):
+				nxt.append(ra)
+				continue
+			var i: = ra.intersection(h)
+			if i.position.x > ra.position.x:
+				nxt.append(Rect2(ra.position.x, ra.position.y, i.position.x - ra.position.x, ra.size.y))
+			if i.end.x < ra.end.x:
+				nxt.append(Rect2(i.end.x, ra.position.y, ra.end.x - i.end.x, ra.size.y))
+			if i.position.y > ra.position.y:
+				nxt.append(Rect2(i.position.x, ra.position.y, i.size.x, i.position.y - ra.position.y))
+			if i.end.y < ra.end.y:
+				nxt.append(Rect2(i.position.x, i.end.y, i.size.x, ra.end.y - i.end.y))
+		out = nxt
+	return out
+
 func _build_ground_and_roads() -> void :
 
 	var ground: = Vector3(MAP_HALF * 2 + 40, 1.0, MAP_Z1 - MAP_Z0 + 40)
 	for cx in range(-2, 2):
 		for cz in range(int(MAP_Z0 / CHUNK), 2):
-			var c: = Vector3((cx + 0.5) * CHUNK, -0.5, (cz + 0.5) * CHUNK)
-			box(Vector3(CHUNK, 1.0, CHUNK), c, m_pave, false)
-	var cs: = CollisionShape3D.new()
-	var sh: = BoxShape3D.new()
-	sh.size = ground
-	cs.shape = sh
-	cs.position = Vector3(0, -0.5, (MAP_Z0 + MAP_Z1) * 0.5)
-	_static_body.add_child(cs)
+			# v0.44.1: zemindeki boşluklar (emniyet otoparkı rampası) parçalara bölünerek atlanır
+			for r in _minus_holes(Rect2(cx * CHUNK, cz * CHUNK, CHUNK, CHUNK)):
+				box(Vector3(r.size.x, 1.0, r.size.y), Vector3(r.get_center().x, -0.5, r.get_center().y), m_pave, false)
+	var gr: = Rect2(- ground.x * 0.5, (MAP_Z0 + MAP_Z1) * 0.5 - ground.z * 0.5, ground.x, ground.z)
+	for r in _minus_holes(gr):
+		var cs: = CollisionShape3D.new()
+		var sh: = BoxShape3D.new()
+		sh.size = Vector3(r.size.x, 1.0, r.size.y)
+		cs.shape = sh
+		cs.position = Vector3(r.get_center().x, -0.5, r.get_center().y)
+		_static_body.add_child(cs)
 
 
 	for z in Z_ROADS:
@@ -834,7 +949,7 @@ func road_path(from: Vector3, to: Vector3) -> PackedVector3Array:
 	return graph.get_point_path(a, b)
 
 
-const LOD_NEAR: = 55.0
+const LOD_NEAR: = 40.0   # v0.29.0: 55 → 40 (ayrıntılı pencere/balkon modelleri daha yakında devreye girer)
 func apartment(x0: float, x1: float, z_front: float, depth: float, floors: int, facing: float, variant: int, door: bool = true, shop: bool = false) -> void :
 
 
@@ -894,7 +1009,7 @@ func apartment(x0: float, x1: float, z_front: float, depth: float, floors: int, 
 				if has_balc and f >= 1 and (b == 0 or b == nb - 1) and (side == 0 or (f + b) % 2 == 0):
 					var ex: int = [0, 1, 2, 3][rng.randi() % 4] if balc_kind != 2 else [0, 1][rng.randi() % 2]
 					var bl: = Color(1, 1, 1, 1.0 if rng.randf() < 0.45 else 0.0)
-					inst("balc_%d" % balc_kind, Bldg.balcony(balc_kind), Transform3D(bas, wall), LOD_NEAR, true, bl, 50.0, 0.0, tint)
+					inst("balc_%d" % balc_kind, Bldg.balcony(balc_kind), Transform3D(bas, wall), LOD_NEAR, false, bl, 50.0, 0.0, tint)
 					inst("balcx_%d" % ex, Bldg.balcony_extra(ex), Transform3D(bas, wall), LOD_NEAR - 10.0, false, Color.WHITE, 50.0)
 					inst("balcf_%d" % balc_kind, Bldg.balcony_far(balc_kind), Transform3D(bas, wall), 180.0, false, bl, 200.0, LOD_NEAR, tint)
 					continue
@@ -1165,8 +1280,18 @@ func update_shops(hour: float, instant: bool = false) -> Array:
 			(d["shutter_shape"] as CollisionShape3D).set_deferred("disabled", open)
 	return changed
 
-func is_inside_interior(p: Vector3) -> bool:
+## v0.58.4: x > 200 her yer iç mekân sayılıyordu; oysa doğu bölgesi (Şahin/Tuncay'ın ötesi, dükkân sırası, pist)
+## açık hava. Gerçek uzak iç mekânlar: x > 400 (ev, evler, dükkân içleri) ve x 200–400 arasında karakol + z > 110
+## (hastane, Hırtiye içi).
+static func is_far_interior(p: Vector3) -> bool:
+	if p.x > 400.0:
+		return true
 	if p.x > 200.0:
+		return p.z > 110.0 or Rect2(273.0, 68.0, 53.0, 24.0).has_point(Vector2(p.x, p.z))   # karakol (EastDistrict.PD_ZONE)
+	return false
+
+func is_inside_interior(p: Vector3) -> bool:
+	if is_far_interior(p):
 		return true
 	for r in interiors:
 		if r.has_point(Vector2(p.x, p.z)):
@@ -1191,24 +1316,24 @@ func _interior(kind: String, x0: float, x1: float, zf: float, zb: float, cx: flo
 	r.seed = int(cx * 10)
 	match kind:
 		"bakkal":
-			_shelf(x0 + 0.65, cz, zb - zf - 3.0, false, r)
-			_shelf(x1 - 0.65, cz, zb - zf - 3.0, false, r)
-			_shelf(cx, cz + 0.5, 3.0, true, r)
-			box(Vector3(3.0, 1.0, 0.8), Vector3(cx + 1.5, 0.5, zb - 1.6), m_wood)
-			box(Vector3(0.4, 0.3, 0.3), Vector3(cx + 2.2, 1.15, zb - 1.6), Tex.color_mat(Color(0.15, 0.15, 0.15)), false)
-			box(Vector3(1.0, 2.0, 0.7), Vector3(x0 + 1.0, 1.0, zb - 0.8), Tex.emissive_mat(Color(0.6, 0.85, 1.0), 0.6))
+			# v0.30.0: dolu dolu mahalle bakkalı (BakkalDecor) — gıda rafı, reyon, şarküteri, dolaplar, çuvallar, manav
+			BakkalDecor.bakkal_hasan(self, x0, x1, zf, zb)
 			points["bakkal"] = Vector3(cx + 1.5, 0, zb - 2.6)
 		"berber":
-			for k in 2:
-				var px: = x0 + 2.0 + k * 3.0
-				box(Vector3(0.9, 0.5, 0.9), Vector3(px, 0.55, zb - 1.6), Tex.color_mat(Color(0.6, 0.1, 0.1), 0.4))
-				box(Vector3(0.9, 0.9, 0.15), Vector3(px, 1.15, zb - 1.1), Tex.color_mat(Color(0.6, 0.1, 0.1), 0.4), false)
-				box(Vector3(0.2, 0.3, 0.2), Vector3(px, 0.15, zb - 1.6), m_metal, false)
-				box(Vector3(1.4, 1.2, 0.05), Vector3(px, 1.7, zb - 0.35), Tex.color_mat(Color(0.75, 0.85, 0.9), 0.05, 0.8), false)
-			box(Vector3(0.6, 1.8, 0.6), Vector3(x1 - 1.0, 0.9, zf + 1.2), Tex.color_mat(Color(0.95, 0.95, 0.95)), true)
-
-			cylinder(0.12, 1.2, Vector3(x0 + 0.5, 2.2, zf - 0.2), Tex.color_mat(Color(0.85, 0.15, 0.15)))
-			points["berber"] = Vector3(cx + 1.5, 0, zb - 2.5)
+			# v0.28.1: Berber Rıza'nın dükkânı birebir: aynalı mermer tezgâh, iki hidrolik koltuk, lavabo, bekleme sedirleri,
+			# fiyat panosu, kolonyalar (ShopInteriors._berber, dükkân arkası +z'de olduğu için 180° çevrilerek)
+			# v0.60.1: dükkânın gerçek ölçüsüne göre yeniden döşendi (BerberDecor)
+			var riza: = BerberDecor.build(self, x0, x1, zf, zb)
+			# v0.58.0: kapı yanındaki berber direği: beyaz gövde, kırmızı-mavi spiral bantlar, krom başlıklar, duvar kolu
+			cylinder(0.12, 1.2, Vector3(x0 + 0.5, 2.2, zf - 0.2), Tex.color_mat(Color(0.96, 0.96, 0.96), 0.3))
+			for kb in 4:
+				box(Vector3(0.26, 0.09, 0.26), Vector3(x0 + 0.5, 1.75 + kb * 0.3, zf - 0.2), Tex.color_mat(Color(0.85, 0.1, 0.1) if kb % 2 == 0 else Color(0.1, 0.25, 0.8), 0.4), false, PI * 0.25 + kb * 0.4)
+			for yb in [1.58, 2.82]:
+				cylinder(0.15, 0.06, Vector3(x0 + 0.5, yb, zf - 0.2), Tex.color_mat(Color(0.82, 0.83, 0.86), 0.18, 0.95), false)
+			box(Vector3(0.06, 0.06, 0.3), Vector3(x0 + 0.5, 2.2, zf - 0.05), m_metal, false)
+			# Rıza ilk koltuğun arkasında, koltuğa (doğuya) dönük durur
+			points["berber"] = riza
+			points["berber_yaw"] = PI * 0.5
 		"cay":
 			_hirt_cay_interior(x0, x1, zf, zb, cx, cz, r)
 		"carsi_firin":
@@ -1475,7 +1600,10 @@ func _firin_interior(x0: float, x1: float, zf: float, zb: float, cx: float, cz: 
 
 	box(Vector3(3.0, 2.2, 1.6), Vector3(x0 + 2.0, 1.1, zb - 1.1), brick)
 	box(Vector3(1.2, 0.6, 0.05), Vector3(x0 + 2.0, 1.0, zb - 1.92), Tex.emissive_mat(Color(1.0, 0.45, 0.1), 2.0), false)
-	box(Vector3(0.12, 0.05, 2.0), Vector3(x0 + 3.9, 1.0, zb - 2.2), m_wood, false)
+	# v0.58.0: havada duran ekmek küreği yerine fırın ağzının önünde ekmek tezgâhı
+	box(Vector3(1.4, 0.85, 0.5), Vector3(x0 + 2.0, 0.42, zb - 2.15), m_wood)
+	for k in 4:
+		box(Vector3(0.28, 0.12, 0.16), Vector3(x0 + 1.5 + k * 0.33, 0.92, zb - 2.15), Tex.color_mat(Color(0.78, 0.5, 0.22), 0.8), false)
 
 	box(Vector3(0.5, 2.0, 4.0), Vector3(x1 - 0.6, 1.0, cz), m_wood)
 	for row in 4:
@@ -1485,9 +1613,31 @@ func _firin_interior(x0: float, x1: float, zf: float, zb: float, cx: float, cz: 
 	box(Vector3(3.0, 1.0, 0.7), Vector3(cx + 1.0, 0.5, zb - 1.3), m_wood)
 	for k in 5:
 		cylinder(0.12, 0.04, Vector3(cx - 0.1 + k * 0.45, 1.03, zb - 1.3), simit, false)
-	box(Vector3(2.4, 0.9, 0.6), Vector3(cx - 1.0, 0.45, zf + 1.4), Tex.color_mat(Color(0.85, 0.85, 0.82), 0.4))
-	box(Vector3(2.4, 0.4, 0.55), Vector3(cx - 1.0, 1.1, zf + 1.4), Tex.color_mat(Color(0.85, 0.92, 0.95, 0.4), 0.05, 0.4), false)
+	# v0.58.0: camlı vitrin kapının önünü kapatıyordu — tezgâhın yanına, aynı hizaya alındı; içinde simit ve poğaçalar
+	var vx: = cx - 1.3
+	box(Vector3(1.5, 0.9, 0.7), Vector3(vx, 0.45, zb - 1.3), Tex.color_mat(Color(0.85, 0.85, 0.82), 0.4))
+	box(Vector3(1.5, 0.45, 0.65), Vector3(vx, 1.13, zb - 1.3), Tex.color_mat(Color(0.85, 0.92, 0.95, 0.35), 0.05, 0.4), false)
+	for k in 4:
+		cylinder(0.1, 0.035, Vector3(vx - 0.5 + k * 0.33, 0.95, zb - 1.35), simit, false)
+		box(Vector3(0.14, 0.07, 0.1), Vector3(vx - 0.5 + k * 0.33, 1.15, zb - 1.3), crust, false)
 	label("SICAK SİMİT · POĞAÇA · EKMEK", Vector3(cx, 3.3, zb - 0.18), 30, Color(0.95, 0.75, 0.35), PI, 6)
+	# v0.59.0: fırının ortası boştu — çay-simit masaları, un çuvalları, simit sepeti, fiyat panosu
+	for k in 2:
+		var tp: = Vector3(cx - 1.6 + k * 2.6, 0, cz + 0.6)
+		cylinder(0.42, 0.05, tp + Vector3(0, 0.74, 0), m_wood, false)
+		cylinder(0.05, 0.72, tp + Vector3(0, 0.36, 0), Tex.color_mat(Color(0.15, 0.15, 0.16), 0.5), true)
+		cylinder(0.035, 0.11, tp + Vector3(0.12, 0.82, 0.05), Tex.color_mat(Color(0.7, 0.2, 0.05, 0.85), 0.1), false)
+		cylinder(0.1, 0.03, tp + Vector3(-0.12, 0.79, -0.05), simit, false)
+		for a in [0.0, PI]:
+			var c: = tp + Vector3(cos(a) * 0.68, 0, 0)
+			box(Vector3(0.38, 0.05, 0.38), c + Vector3(0, 0.45, 0), m_wood, false)
+			box(Vector3(0.05, 0.45, 0.05), c + Vector3(0, 0.22, 0), Tex.color_mat(Color(0.15, 0.15, 0.16), 0.5), false)
+			box(Vector3(0.05, 0.42, 0.36), c + Vector3(cos(a) * 0.18, 0.68, 0), m_wood, false)
+	for k in 3:
+		box(Vector3(0.5, 0.62, 0.36), Vector3(x0 + 0.65, 0.31, cz - 1.0 + k * 0.5), Tex.color_mat(Color(0.93, 0.9, 0.82), 0.95), false)
+	label("UN", Vector3(x0 + 0.65, 0.4, cz + 0.32), 20, Color(0.4, 0.3, 0.2), PI, 1)
+	box(Vector3(1.4, 0.8, 0.04), Vector3(cx + 1.0, 2.25, zb - 0.2), Tex.color_mat(Color(0.12, 0.1, 0.08), 0.6), false)
+	label("SİMİT 10 ₺\nPOĞAÇA 12 ₺\nEKMEK 6 ₺\nKURABİYE 20 ₺", Vector3(cx + 1.0, 2.25, zb - 0.23), 18, Color(1, 0.88, 0.5), PI, 1)
 	points["carsi_firin"] = Vector3(cx + 1.0, 0, zb - 2.3)
 
 func _build_shops() -> void :
@@ -1644,7 +1794,8 @@ func _build_boundary() -> void :
 	cs_b.position = Vector3((MAP_HALF + 2 + 4.5) * 0.5, 10, MAP_Z0 - 0.5)
 	_static_body.add_child(cs_b)
 	for s in [-1.0, 1.0]:
-		var segments: Array = [[MAP_Z0 - 2.0, -208.5], [-191.5, -8.5], [8.5, MAP_Z1 + 2.0]] if s < 0.0 else [[MAP_Z0 - 2.0, -8.5], [8.5, MAP_Z1 + 2.0]]
+		# v0.60.0: batı duvarında z=-50 yolunun ucunda okul kapısı (z -56..-44)
+		var segments: Array = [[MAP_Z0 - 2.0, -208.5], [-191.5, -56.0], [-44.0, -8.5], [8.5, MAP_Z1 + 2.0]] if s < 0.0 else [[MAP_Z0 - 2.0, -8.5], [8.5, MAP_Z1 + 2.0]]
 		for seg in segments:
 			var cs2: = CollisionShape3D.new()
 			var sh2: = BoxShape3D.new()
@@ -1654,7 +1805,8 @@ func _build_boundary() -> void :
 			_static_body.add_child(cs2)
 
 	var outer: = Tex.pbr("dirt", Vector3(10, 10, 10), null, 1.0)
-	box(Vector3(640, 1.0, 1000), Vector3(0, -0.58, -20), outer, false)
+	for r in _minus_holes(Rect2(-320, -520, 640, 1000)):   # v0.44.1: rampa boşluğu açık kalsın
+		box(Vector3(r.size.x, 1.0, r.size.y), Vector3(r.get_center().x, -0.58, r.get_center().y), outer, false)
 
 	var m_bri: = Tex.pbr("briket", Vector3(2, 2, 2), null, 1.0)
 	var m_cap: = Tex.color_mat(Color(0.55, 0.55, 0.53), 0.9)
@@ -1664,7 +1816,7 @@ func _build_boundary() -> void :
 	var zc: = (100.5 + MAP_Z0 - 1.0) * 0.5
 	for sx in [-1.0, 1.0]:
 		var x0: float = sx * (MAP_HALF + 0.75)
-		var segments: Array = [[MAP_Z0 - 1.0, -208.5], [-191.5, -8.5], [8.5, 100.5]] if sx < 0.0 else [[MAP_Z0 - 1.0, -8.5], [8.5, 100.5]]
+		var segments: Array = [[MAP_Z0 - 1.0, -208.5], [-191.5, -56.0], [-44.0, -8.5], [8.5, 100.5]] if sx < 0.0 else [[MAP_Z0 - 1.0, -8.5], [8.5, 100.5]]
 		for seg in segments:
 			var length: float = seg[1] - seg[0]
 			var mid: float = (seg[0] + seg[1]) * 0.5
@@ -1709,6 +1861,8 @@ func _build_boundary() -> void :
 				continue
 			if sx2 < 0.0 and (rz == 0.0 or rz == -200.0):
 				continue   # v0.24: batıya yol devam ediyor (Batı Tepesi)
+			if sx2 < 0.0 and rz == -50.0:
+				continue   # v0.60.0: yol Çınaraltı İlkokulu'nun kapısına çıkar
 			ends.append([Vector3(sx2 * (MAP_HALF - 1.6), 0, rz), PI * 0.5, road_hw(rz) * 2.0, sx2 * (MAP_HALF + 0.45), - sx2 * PI * 0.5])
 	for rx in X_ROADS:
 		if rx == 0.0:
@@ -1732,8 +1886,8 @@ func _build_boundary() -> void :
 	var z: = MAP_Z0 - 84.0
 	while z < 262.0:
 		for sx in [-1.0, 1.0]:
-			if sx > 0.0 and z > -110.0 and z < 110.0:
-				continue
+			if sx > 0.0 and z > -228.0 and z < 118.0:
+				continue   # v0.42.2: Doğu bölgesi (x≥100, z −220…115) — dolgu binalar parkın ve yolların içinde duruyordu
 			if sx < 0.0 and z > -275.0 and z < 75.0:
 				continue   # v0.24: Batı Tepesi bölgesi
 			var hh: = rng.randf_range(12, 30)
@@ -1909,12 +2063,8 @@ func shopfront(x0: float, x1: float, zf: float, facing: float, title: String, co
 	box(Vector3(wd - 0.3, 0.05, 0.05), Vector3(cx, 2.48, zf + o * 0.3), Tex.emissive_mat(Color(1.0, 0.95, 0.85), 1.6), false)
 	label(title, Vector3(cx, 2.82, zf + o * 0.31), 64, Color(1, 1, 1), yaw, 10)
 	# tente (dükkân kısmı boyunca)
-	var stripe: = [col.lightened(0.25), Color(0.96, 0.95, 0.92)]
-	var na: = int(gw / 0.8)
-	for k in na:
-		var ax: = gx0 + (k + 0.5) * gw / na
-		box(Vector3(gw / na, 0.05, 1.2), Vector3(ax, 2.3, zf + o * 0.85), Tex.color_mat(stripe[k % 2], 0.8), false)
-	box(Vector3(gw, 0.22, 0.03), Vector3(gc, 2.18, zf + o * 1.45), Tex.color_mat(col, 0.8), false)
+	# v0.43.0: eğimli kumaş tente (eskiden yatay şerit kutular)
+	Awning.build(self, gx0, gx1, zf + o * 0.24, facing, 2.47, 1.15, 0.42, col.lightened(0.18), Color(0.96, 0.95, 0.92))
 	# apartman girişi: ahşap kapı, saçak, numara, zil paneli
 	box(Vector3(1.25, 2.35, 0.12), Vector3(rdx, 1.17 + 0.3, zf + o * 0.1), Tex.color_mat(Color(0.82, 0.8, 0.76), 0.6), false)
 	box(Vector3(1.0, 2.1, 0.05), Vector3(rdx, 1.35, zf + o * 0.17), Tex.color_mat(Color(0.35, 0.22, 0.12), 0.6), false)

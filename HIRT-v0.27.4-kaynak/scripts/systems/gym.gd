@@ -53,12 +53,32 @@ func progress_text() -> String:
 			free += 1
 	return "%s\n%s\nBugün kullanabileceğin alet: %d/%d" % [_bar("kondisyon"), _bar("guc"), free, STATIONS.size()]
 
+## v0.28.1: her alette gerçek antrenman: karakter aletin üstünde hareketi yapar, altta ritim çubuğu çıkar.
+## İmleç yeşil bölgedeyken [E]'ye basınca tekrar sayılır. 8 denemede 5 isabet = antrenman tamam.
+const REPS_NEED: = 5
+const TRIES: = 8
+var sess: = ""
+var _t: = 0.0
+var _cur: = 0.0
+var _dir: = 1.0
+var _zone: = Vector2(0.4, 0.55)
+var _hits: = 0
+var _tries: = 0
+var _flash: = 0.0
+var _flash_ok: = false
+var _rep_kick: = 0.0
+var _end_t: = -1.0
+var _ui: CanvasLayer
+var _bar_ui: Control
+
+func session_active() -> bool:
+	return sess != ""
+
 func use(id: String) -> void:
-	if not STATIONS.has(id):
+	if not STATIONS.has(id) or sess != "":
 		return
 	var s: Array = STATIONS[id]
 	var hud: HUD = main.hud
-	var key: String = s[1]
 	if used_today(id):
 		hud.show_notify("%s bugün tamam. Kas dinlenince büyür; yarın yine gel." % s[0])
 		return
@@ -66,25 +86,274 @@ func use(id: String) -> void:
 		hud.show_dialog("Hoca Tarık", "Nefesin kesilmiş evlat. Biraz otur, su iç, bir şey ye; sonra devam.", [["Tamam", Callable()]])
 		return
 	var P: Dictionary = main.world.points
+	var pos: Vector3 = P.get("gymm_" + id, P.get("gym_" + id, main.player.global_position))
+	var yaw: float = float(P.get("gymmy_" + id, P.get("gymy_" + id, 0.0)))
+	main.player.teleport(pos + Vector3(0, 0.02, 0), yaw)
+	main.player.velocity = Vector3.ZERO
+	main.player.model.rotation.y = yaw
+	sess = id
+	_t = 0.0
+	_cur = 0.0
+	_dir = 1.0
+	_hits = 0
+	_tries = 0
+	_end_t = -1.0
+	_new_zone()
+	var m: HumanModel = main.player.model
+	m.set_pose("sit" if id in ["bisiklet", "kurek", "lat", "leg"] else "")
+	_show_ui(true)
+	hud.show_notify("%s: imleç YEŞİL bölgedeyken [%s] — %d tekrar" % [s[0], Settings.key_name("interact"), REPS_NEED])
+
+func _new_zone() -> void:
+	# seviye arttıkça bölge daralır, imleç hızlanır
+	var lvl: = level(STATIONS[sess][1]) if sess != "" else 0
+	var w: = clampf(0.2 - lvl * 0.025, 0.08, 0.2)
+	var c: = randf_range(0.18, 0.82)
+	_zone = Vector2(c - w * 0.5, c + w * 0.5)
+
+func _speed() -> float:
+	return 0.75 + level(STATIONS[sess][1]) * 0.12 + _tries * 0.03
+
+## [E] basıldı
+func press() -> void:
+	if sess == "" or _end_t >= 0.0:
+		return
+	_tries += 1
+	var ok: = _cur >= _zone.x and _cur <= _zone.y
+	_flash = 0.35
+	_flash_ok = ok
+	if ok:
+		_hits += 1
+		_rep_kick = 1.0
+		Sfx.play("punch" if sess in ["torba", "hiztopu"] else "click", -8.0, randf_range(0.9, 1.1))
+	else:
+		Sfx.play("dry", -10.0, 0.8)
+	if _hits >= REPS_NEED or _tries >= TRIES or (TRIES - _tries) < (REPS_NEED - _hits):
+		_end_t = 0.7
+	else:
+		_new_zone()
+
+func _process(delta: float) -> void:
+	if sess == "":
+		return
+	_t += delta
+	_flash = maxf(0.0, _flash - delta)
+	_rep_kick = maxf(0.0, _rep_kick - delta * 2.2)
+	if _end_t >= 0.0:
+		_end_t -= delta
+		if _end_t < 0.0:
+			_finish()
+			return
+	else:
+		_cur += _dir * _speed() * delta
+		if _cur > 1.0:
+			_cur = 1.0
+			_dir = -1.0
+		elif _cur < 0.0:
+			_cur = 0.0
+			_dir = 1.0
+	if _bar_ui:
+		_bar_ui.queue_redraw()
+
+## oyuncunun fiziği yerine çağrılır: aletteki hareketi oynatır
+func physics(delta: float) -> void:
+	var m: HumanModel = main.player.model
+	var id: = sess
+	var p: = _t * TAU / 1.6      # tekrar ritmi
+	var c: = (1.0 - cos(p)) * 0.5   # 0..1..0
+	var kick: = _rep_kick
+	m.position = Vector3.ZERO
+	match id:
+		"kosu":
+			m.animate(3.6, delta)
+		"ip":
+			m.animate(0.0, delta)
+			var hop: = absf(sin(_t * TAU * 1.4))
+			m.position.y = hop * 0.11
+			for side in [[m._sh_l, 1.0], [m._sh_r, -1.0]]:
+				(side[0] as Node3D).rotation = Vector3(-0.35 + 0.25 * sin(_t * TAU * 1.4), 0, 0.55 * side[1])
+			m._el_l.rotation = Vector3(-0.9, 0, 0)
+			m._el_r.rotation = Vector3(-0.9, 0, 0)
+			m._kn_l.rotation = Vector3(0.25 * hop, 0, 0)
+			m._kn_r.rotation = Vector3(0.25 * hop, 0, 0)
+		"torba":
+			m.animate(0.0, delta)
+			if m.action() == "":
+				m.play_action(["jab", "hook", "jab", "uppercut", "body"][int(_t * 2.0) % 5], 0.5, 0.0, int(_t * 2.0) % 2 == 1)
+		"hiztopu":
+			m.animate(0.0, delta)
+			var a: = sin(_t * TAU * 3.0)
+			m._sh_l.rotation = Vector3(-1.95 + 0.22 * a, 0, 0.35)
+			m._sh_r.rotation = Vector3(-1.95 - 0.22 * a, 0, -0.35)
+			m._el_l.rotation = Vector3(-1.5 + 0.3 * a, 0, 0)
+			m._el_r.rotation = Vector3(-1.5 - 0.3 * a, 0, 0)
+		"dambil":
+			m.animate(0.0, delta)
+			var cl: = (1.0 - cos(p)) * 0.5
+			var cr: = (1.0 - cos(p + PI)) * 0.5
+			m._sh_l.rotation = Vector3(-0.15 - 0.2 * cl, 0, 0.12)
+			m._sh_r.rotation = Vector3(-0.15 - 0.2 * cr, 0, -0.12)
+			m._el_l.rotation = Vector3(-0.15 - 2.0 * cl, 0, 0)
+			m._el_r.rotation = Vector3(-0.15 - 2.0 * cr, 0, 0)
+		"squat":
+			m.animate(0.0, delta)
+			var q: = c
+			m._hip_l.rotation = Vector3(-1.45 * q, 0, 0)
+			m._hip_r.rotation = Vector3(-1.45 * q, 0, 0)
+			m._kn_l.rotation = Vector3(2.1 * q, 0, 0)
+			m._kn_r.rotation = Vector3(2.1 * q, 0, 0)
+			m._torso.rotation = Vector3(0.45 * q, 0, 0)
+			m.position.y = -0.42 * q
+			m._sh_l.rotation = Vector3(-2.7, 0, 0.9)
+			m._sh_r.rotation = Vector3(-2.7, 0, -0.9)
+			m._el_l.rotation = Vector3(-1.9, 0, 0)
+			m._el_r.rotation = Vector3(-1.9, 0, 0)
+		"barfiks":
+			m.animate(0.0, delta)
+			var u: = c
+			m.position.y = 0.42 + 0.42 * u
+			m._sh_l.rotation = Vector3(-2.95 + 0.6 * u, 0, 0.18)
+			m._sh_r.rotation = Vector3(-2.95 + 0.6 * u, 0, -0.18)
+			m._el_l.rotation = Vector3(-0.15 - 1.9 * u, 0, 0)
+			m._el_r.rotation = Vector3(-0.15 - 1.9 * u, 0, 0)
+			m._kn_l.rotation = Vector3(0.6, 0, 0)
+			m._kn_r.rotation = Vector3(0.6, 0, 0)
+			m._hip_l.rotation = Vector3(-0.15, 0, 0)
+			m._hip_r.rotation = Vector3(-0.15, 0, 0)
+		"bench":
+			m.animate(0.0, delta)
+			m.rotation.x = - PI * 0.5
+			m.position.y = 0.52
+			var pr: = c
+			m._sh_l.rotation = Vector3(-1.55, 0, 0.35 - 0.25 * pr)
+			m._sh_r.rotation = Vector3(-1.55, 0, -0.35 + 0.25 * pr)
+			m._el_l.rotation = Vector3(-1.7 + 1.6 * pr, 0, 0)
+			m._el_r.rotation = Vector3(-1.7 + 1.6 * pr, 0, 0)
+			m._hip_l.rotation = Vector3(-1.4, 0, 0.2)
+			m._hip_r.rotation = Vector3(-1.4, 0, -0.2)
+			m._kn_l.rotation = Vector3(1.5, 0, 0)
+			m._kn_r.rotation = Vector3(1.5, 0, 0)
+		"bisiklet":
+			m.animate(0.0, delta)
+			m.position.y = 0.4
+			var ph: = _t * TAU * 1.3
+			m._hip_l.rotation = Vector3(-1.2 + 0.38 * sin(ph), 0, 0)
+			m._hip_r.rotation = Vector3(-1.2 + 0.38 * sin(ph + PI), 0, 0)
+			m._kn_l.rotation = Vector3(1.0 - 0.5 * sin(ph), 0, 0)
+			m._kn_r.rotation = Vector3(1.0 - 0.5 * sin(ph + PI), 0, 0)
+			m._torso.rotation = Vector3(0.35, 0, 0)
+			m._sh_l.rotation = Vector3(-1.2, 0, 0.1)
+			m._sh_r.rotation = Vector3(-1.2, 0, -0.1)
+		"kurek":
+			m.animate(0.0, delta)
+			m.position.y = -0.18
+			var pl: = c
+			m._torso.rotation = Vector3(0.45 - 0.7 * pl, 0, 0)
+			m._hip_l.rotation = Vector3(-1.5 + 0.9 * pl, 0, 0)
+			m._hip_r.rotation = Vector3(-1.5 + 0.9 * pl, 0, 0)
+			m._kn_l.rotation = Vector3(1.9 - 1.6 * pl, 0, 0)
+			m._kn_r.rotation = Vector3(1.9 - 1.6 * pl, 0, 0)
+			m._sh_l.rotation = Vector3(-1.45 + 0.9 * pl, 0, 0.08)
+			m._sh_r.rotation = Vector3(-1.45 + 0.9 * pl, 0, -0.08)
+			m._el_l.rotation = Vector3(-0.1 - 1.7 * pl, 0, 0)
+			m._el_r.rotation = Vector3(-0.1 - 1.7 * pl, 0, 0)
+		"lat":
+			m.animate(0.0, delta)
+			var lp: = c
+			m._sh_l.rotation = Vector3(-2.95 + 1.1 * lp, 0, 0.35 + 0.3 * lp)
+			m._sh_r.rotation = Vector3(-2.95 + 1.1 * lp, 0, -0.35 - 0.3 * lp)
+			m._el_l.rotation = Vector3(-0.2 - 1.5 * lp, 0, 0)
+			m._el_r.rotation = Vector3(-0.2 - 1.5 * lp, 0, 0)
+		"leg":
+			m.animate(0.0, delta)
+			var lg: = c
+			m._torso.rotation = Vector3(-0.45, 0, 0)
+			m._hip_l.rotation = Vector3(-1.75 + 0.55 * lg, 0, 0.12)
+			m._hip_r.rotation = Vector3(-1.75 + 0.55 * lg, 0, -0.12)
+			m._kn_l.rotation = Vector3(1.9 - 1.6 * lg, 0, 0)
+			m._kn_r.rotation = Vector3(1.9 - 1.6 * lg, 0, 0)
+			m._sh_l.rotation = Vector3(-0.3, 0, 0.35)
+			m._sh_r.rotation = Vector3(-0.3, 0, -0.35)
+		_:
+			m.animate(0.0, delta)
+	if kick > 0.0 and m._head:
+		m._head.rotation.x = -0.18 * kick
+
+func _finish() -> void:
+	var id: = sess
+	var s: Array = STATIONS[id]
+	var key: String = s[1]
+	var hud: HUD = main.hud
+	sess = ""
+	_show_ui(false)
+	var m: HumanModel = main.player.model
+	m.position = Vector3.ZERO
+	m.rotation.x = 0.0
+	m.set_pose("")
+	var P: Dictionary = main.world.points
 	if P.has("gym_" + id):
 		main.player.teleport(P["gym_" + id] + Vector3(0, 0.1, 0), float(P.get("gymy_" + id, 0.0)))
+	if _hits < REPS_NEED:
+		Game.stamina = maxf(0.0, Game.stamina - STAMINA_COST * 0.4)
+		Game.stamina_changed.emit(Game.stamina)
+		hud.show_dialog("Hoca Tarık", "%d/%d tekrar. Ritmi tutturamadın evlat; acele etme, çubuğa bak, yeşile gelince bas. Bir daha dene." % [_hits, REPS_NEED], [["Tamam hocam", Callable()]])
+		return
 	Game.flags["gym_" + id + "_gun"] = Game.day
 	Game.stamina = maxf(0.0, Game.stamina - STAMINA_COST)
 	Game.stamina_changed.emit(Game.stamina)
 	Game.day_time = minf(Game.day_time + float(s[2]) / 60.0, 23.95)
-	var msg: String = s[3]
+	var msg: String = s[3] + "\n(%d/%d isabet)" % [_hits, _tries]
 	if level(key) < 5:
-		var p: = points(key) + 1
-		if p >= PER_LEVEL:
+		var pnt: = points(key) + 1
+		if pnt >= PER_LEVEL:
 			Game.flags[key] = level(key) + 1
 			Game.flags[key + "_xp"] = 0
 			msg += "\n\nSEVİYE ATLADIN! %s artık %d/5. %s" % ["Kondisyon" if key == "kondisyon" else "Güç", level(key), "Koşarken ve vururken daha az yorulursun." if key == "kondisyon" else "Yumrukların ve sopan daha sert iner."]
-			Sfx.play("coin", -4.0)
+			Sfx.play("cash", -4.0)
 		else:
-			Game.flags[key + "_xp"] = p
+			Game.flags[key + "_xp"] = pnt
 	else:
 		msg += "\n\n(Bu alanda zirvedesin; antrenman formunu korur.)"
 	hud.show_dialog("%s · %d dk" % [s[0], int(s[2])], msg + "\n\n" + progress_text(), [["Devam", Callable()]])
+
+func _show_ui(on: bool) -> void:
+	if on and _ui == null:
+		_ui = CanvasLayer.new()
+		_ui.layer = 20
+		_bar_ui = RhythmBar.new()
+		_bar_ui.gym = self
+		_bar_ui.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_bar_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_ui.add_child(_bar_ui)
+		add_child(_ui)
+	if _ui:
+		_ui.visible = on
+
+class RhythmBar extends Control:
+	var gym
+	func _draw() -> void:
+		if gym == null or gym.sess == "":
+			return
+		var vs: = get_viewport_rect().size
+		var w: = minf(vs.x * 0.5, 720.0)
+		var h: = 34.0
+		var x0: = (vs.x - w) * 0.5
+		var y0: = vs.y - 150.0
+		var f: Font = ThemeDB.fallback_font
+		var title: String = gym.STATIONS[gym.sess][0]
+		draw_string(f, Vector2(x0, y0 - 14), "%s   tekrar %d/%d   deneme %d/%d" % [title, gym._hits, gym.REPS_NEED, gym._tries, gym.TRIES], HORIZONTAL_ALIGNMENT_LEFT, w, 20, Color(1, 1, 1))
+		draw_rect(Rect2(x0 - 4, y0 - 4, w + 8, h + 8), Color(0, 0, 0, 0.65))
+		draw_rect(Rect2(x0, y0, w, h), Color(0.18, 0.18, 0.2))
+		var z: Vector2 = gym._zone
+		draw_rect(Rect2(x0 + z.x * w, y0, (z.y - z.x) * w, h), Color(0.15, 0.78, 0.3))
+		var cx: float = x0 + float(gym._cur) * w
+		var col: = Color(1, 1, 1)
+		if gym._flash > 0.0:
+			col = Color(0.3, 1, 0.4) if gym._flash_ok else Color(1, 0.25, 0.2)
+		draw_rect(Rect2(cx - 4, y0 - 8, 8, h + 16), col)
+		for k in gym.REPS_NEED:
+			var c: = Color(0.15, 0.78, 0.3) if k < gym._hits else Color(0.35, 0.35, 0.38)
+			draw_circle(Vector2(x0 + w * 0.5 + (k - (gym.REPS_NEED - 1) * 0.5) * 26.0, y0 + h + 24), 8.0, c)
 
 func keeper_talk() -> void:
 	main.hud.show_dialog("Hoca Tarık", "Burada üyelik yok, para yok evlat. Mahallenin çocuğu ücretsiz çalışır. Koşu bandı, bisiklet, kürek, ip, hız topu kondisyonu; kum torbası, bench, squat, dambıl, lat, leg press, barfiks gücü geliştirir. Aletin başına geç, etkileşime bas. Her aleti günde bir kez kullan, fazlası sakatlar.\n\n" + progress_text(), [["Eyvallah hocam.", Callable()]])

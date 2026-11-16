@@ -101,6 +101,8 @@ func hint() -> bool:
 		27:
 			if f("a27_won"):
 				mm._set_target(Vector3(309.0, 0, -20.0), "Selim'i yendin! Paddock'ta Drift Selim'le konuş.")
+			elif f("a27_talked") and main.get("_race_armed"):
+				mm._set_target(main.RACE_GATES[mini(int(main._race_checkpoint), main.RACE_GATES.size() - 1)], "Yarıştasın! Sarı oku ve ışık sütununu takip et; dört kapıdan geçip start çizgisine dön. Selim'in süresi: %d sn." % int(RACE_LIMIT))
 			elif f("a27_talked"):
 				mm._set_target(_P("drift_alan"), "Bir araçla paddock'taki yarış noktasından tura katıl. Selim'in süresi: %d sn — daha hızlı bitir." % int(RACE_LIMIT))
 			else:
@@ -424,7 +426,8 @@ func _spawn_necmi2() -> void:
 	# Necmi'nin etrafına kıraathane önünde Yokuşbaşı kalıntıları: hepsi birlikte dalga 1
 	if not f("a49_crowd"):
 		Game.flags["a49_crowd"] = true
-	main.territory.spawn_story_squad("Yokuşbaşı", hq + Vector3(0, 0, -9.0), 5, "kiraathane", 1, "cakal", false, false)
+	# v0.42.2: grup binanın arkasında (duvarın öbür yanında) doğuyordu; yorumda yazdığı gibi kıraathanenin önüne alındı
+	main.territory.spawn_story_squad("Yokuşbaşı", hq + Vector3(0, 0, 9.0), 5, "kiraathane", 1, "cakal", false, false)
 	main.territory.final_zone = "Yokuşbaşı"
 	main.territory.final_left = maxi(0, main.territory.FINAL_MAX - main.territory.zone_alive("Yokuşbaşı").size())
 	if b != null:

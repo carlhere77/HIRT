@@ -45,6 +45,7 @@ func _ready() -> void :
 
 	if not _load_baked():
 		_make_sounds()
+	_make_dog_sounds()
 	music_player = _player("Music")
 	ambient_player = _player("Ambient")
 	ambient_player.stream = streams["ambient"]
@@ -286,6 +287,50 @@ func _buf(sec: float) -> PackedFloat32Array:
 	var b: = PackedFloat32Array()
 	b.resize(int(sec * SR))
 	return b
+
+## v0.50.0: Rüzgar'ın sesleri — havlama, koklama, çiş (koddan üretilir)
+func _make_dog_sounds() -> void:
+	var rng: = RandomNumberGenerator.new()
+	rng.seed = 99
+	# "hav hav": iki kısa havlama, perde düşen ses + boğuk gürültü
+	var b: = _buf(0.62)
+	var ph: = 0.0
+	var lp: = 0.0
+	for i in b.size():
+		var t: = float(i) / SR
+		var v: = 0.0
+		for st in [0.0, 0.3]:
+			var u: float = t - st
+			if u >= 0.0 and u < 0.2:
+				var f: = 520.0 - u * 1300.0
+				ph += f / SR
+				lp += (rng.randf_range(-1, 1) - lp) * 0.35
+				var env: = minf(1.0, u * 60.0) * exp(-u * 14.0)
+				v += (sin(TAU * ph) * 0.6 + sin(TAU * ph * 2.0) * 0.3 + sin(TAU * ph * 3.0) * 0.15 + lp * 0.35) * env
+		b[i] = clampf(v, -1.0, 1.0) * 0.7
+	streams["bark"] = _wav(b)
+	# koklama: üç hızlı burun çekişi
+	b = _buf(0.5)
+	lp = 0.0
+	for i in b.size():
+		var t: = float(i) / SR
+		lp += (rng.randf_range(-1, 1) - lp) * 0.55
+		var env: = 0.0
+		for st in [0.0, 0.14, 0.28]:
+			var u: float = t - st
+			if u >= 0.0 and u < 0.1:
+				env += sin(PI * u / 0.1)
+		b[i] = lp * env * 0.45
+	streams["sniff"] = _wav(b)
+	# çiş: yumuşak şırıltı
+	b = _buf(2.8)
+	lp = 0.0
+	for i in b.size():
+		var t: = float(i) / SR
+		lp += (rng.randf_range(-1, 1) - lp) * 0.25
+		var env: = minf(1.0, t * 8.0) * minf(1.0, (2.8 - t) * 3.0)
+		b[i] = lp * env * (0.3 + 0.08 * sin(TAU * 7.0 * t))
+	streams["pee"] = _wav(b)
 
 func _make_sounds() -> void :
 

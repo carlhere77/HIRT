@@ -10,7 +10,7 @@ extends RefCounted
 ## Oyunun iç mekânları dünyada bu alanlarda kurulu (InteriorBuilder): ev (HOME_O) ve karakol (PD_O).
 ## Pist, çimen, yollar ve süslemeler bu alanlara girmez; dışlarına birer bina kabuğu konur.
 const HOME_ZONE := Rect2(288.6, -6.0, 18.8, 12.0)
-const PD_ZONE := Rect2(287.0, 70.0, 37.0, 20.0)
+const PD_ZONE := Rect2(275.0, 70.0, 49.0, 20.0)   # v0.28.1: batı halk kanadı için genişledi
 const CTRL := [
 	Vector2(320, 40), Vector2(320, -20), Vector2(320, -80), Vector2(320, -130), Vector2(326, -172), Vector2(344, -196),
 	Vector2(368, -196), Vector2(382, -176), Vector2(380, -134), Vector2(366, -108), Vector2(380, -82), Vector2(384, -30),
@@ -211,7 +211,7 @@ static func build_track(w, asphalt: Material, paint: Material, dark: Material) -
 		w.box(Vector3(8.0, 4.0, 0.3), Vector3(306.0, 2.0, gz - 3.35), conc)
 		w.box(Vector3(0.3, 4.0, 7.0), Vector3(302.15, 2.0, gz), conc)
 		w.box(Vector3(8.2, 0.3, 7.2), Vector3(306.0, 4.15, gz), Tex.color_mat(Color(0.2, 0.22, 0.25), 0.5), false)
-		w.box(Vector3(0.06, 3.2, 6.0), Vector3(310.1, 1.6, gz), Tex.color_mat(Color(0.55, 0.57, 0.6), 0.5, 0.5), false)
+		w.box(Vector3(0.06, 3.2, 6.0), Vector3(310.1, 1.6, gz), Tex.color_mat(Color(0.55, 0.57, 0.6), 0.5, 0.5))   # v0.42.2: kepenkten geçiliyordu
 		w.box(Vector3(0.08, 0.5, 3.0), Vector3(310.15, 3.6, gz), Tex.emissive_mat(Color(0.95, 0.75, 0.2), 1.0), false)
 		w.label("PIT %d" % (g + 1), Vector3(310.22, 3.6, gz), 34, Color(0.05, 0.05, 0.05), PI * 0.5, 0)
 	w.box(Vector3(8.0, 4.0, 0.3), Vector3(306.0, 2.0, 40.65), conc)
@@ -258,15 +258,16 @@ static func build_track(w, asphalt: Material, paint: Material, dark: Material) -
 	w.shop_labels["Yarış ve Drift Alanı"] = w.points["drift_alan"]
 
 # ---------------------------------------------------------------- çevre: binalar, dükkânlar, park, ağaçlar
-const SHOPS_N := [["DÖNERCİ HALİL", Color(0.75, 0.2, 0.08)], ["BÜFE 24", Color(0.12, 0.4, 0.75)], ["ECZANE", Color(0.75, 0.08, 0.1)],
-	["KAFE DOĞU", Color(0.35, 0.22, 0.12)], ["BERBER CEMAL", Color(0.1, 0.5, 0.45)], ["TEKEL BAYİ", Color(0.15, 0.15, 0.18)], ["KUAFÖR NUR", Color(0.7, 0.2, 0.5)]]
-const SHOPS_S := [["PİDE SALONU", Color(0.7, 0.35, 0.05)], ["KIRTASİYE", Color(0.2, 0.45, 0.7)], ["OTO YIKAMA", Color(0.1, 0.55, 0.75)],
-	["MANAV", Color(0.25, 0.55, 0.15)], ["SPOR SALONU", Color(0.12, 0.12, 0.14)], ["ÇİÇEKÇİ", Color(0.75, 0.25, 0.45)], ["EMLAK", Color(0.2, 0.3, 0.55)], ["PASTANE", Color(0.75, 0.55, 0.3)]]
+# v0.36.0: mahallede zaten olan dükkânların kopyaları (eczane, berber, tekel, oto yıkama, çiçekçi, emlak) boş dükkâna çevrildi
+const SHOPS_N := [["DÖNERCİ HALİL", Color(0.75, 0.2, 0.08)], ["BÜFE 24", Color(0.12, 0.4, 0.75)], ["KİRALIK", Color(0.5, 0.5, 0.5)],
+	["KAFE DOĞU", Color(0.35, 0.22, 0.12)], ["DEVREN KİRALIK", Color(0.5, 0.5, 0.5)], ["SATILIK", Color(0.5, 0.5, 0.5)], ["KUAFÖR NUR", Color(0.7, 0.2, 0.5)]]
+const SHOPS_S := [["PİDE SALONU", Color(0.7, 0.35, 0.05)], ["KIRTASİYE", Color(0.2, 0.45, 0.7)], ["KİRALIK", Color(0.5, 0.5, 0.5)],
+	["MANAV", Color(0.25, 0.55, 0.15)], ["SPOR SALONU", Color(0.12, 0.12, 0.14)], ["DEVREN KİRALIK", Color(0.5, 0.5, 0.5)], ["KİRALIK", Color(0.5, 0.5, 0.5)], ["PASTANE", Color(0.75, 0.55, 0.3)]]
 
 static func _storefront(w, x0: float, x1: float, z_front: float, facing: float, title: String, col: Color) -> void:
 	# v0.27.4: temiz dükkân cephesi (WorldBuilder.shopfront); apartmanın zemin kat penceresi yok
-	w.shopfront(x0, x1, z_front, facing, title, col)
-	w.street_shops.append({"title": title, "pos": Vector3((x0 + x1) * 0.5, 0, z_front + facing * 1.0)})
+	# v0.27.6: apartman altı değil, bağımsız ve içine yürüyerek girilen dükkân
+	ShopInteriors.build_street(w, x0, x1, z_front, facing, title, col)
 
 static func _row(w, x0: float, x1: float, z_front: float, depth: float, facing: float, shops: Array, floors_min: int, floors_max: int, rng: RandomNumberGenerator) -> void:
 	var gap := 3.0
@@ -276,8 +277,11 @@ static func _row(w, x0: float, x1: float, z_front: float, depth: float, facing: 
 	for i in n:
 		var bx0 := x0 + i * (bw + gap)
 		var bx1 := bx0 + bw
-		w.apartment(bx0, bx1, z_front, depth, rng.randi_range(floors_min, floors_max), facing, rng.randi() % 6, true, not shops.is_empty())
-		if not shops.is_empty():
+		var fl_n: = rng.randi_range(floors_min, floors_max)
+		var var_n: = rng.randi() % 6
+		if shops.is_empty():
+			w.apartment(bx0, bx1, z_front, depth, fl_n, facing, var_n, true, false)
+		else:
 			var s: Array = shops[k % shops.size()]
 			_storefront(w, bx0 + 0.4, bx1 - 0.4, z_front, facing, s[0], s[1])
 			k += 1
@@ -319,26 +323,33 @@ static func build_surroundings(w) -> void:
 		w.sphere(0.22, lp + Vector3(0, 3.7, 0), w.bulb_mat)
 	w.label("DOĞU PARKI", Vector3(fc.x, 3.6, pk.end.y + 0.05), 50, Color(0.95, 0.9, 0.6), 0.0, 6)
 	# güney: yola bakan dükkânlı sıra + arkada iki apartman sırası
-	_row(w, 166.0, 284.0, 10.5, 12.0, -1.0, SHOPS_S, 4, 6, rng)
+	# v0.58.0: sıranın ilk iki yeri (salon yolunun ağzı) Şahin Motors ve Tuncay Modifiye
+	_row(w, 198.5, 284.0, 10.5, 12.0, -1.0, SHOPS_S, 4, 6, rng)
 	_row(w, 166.0, 284.0, 44.0, 12.0, -1.0, [], 5, 7, rng)
 	_row(w, 166.0, 284.0, 84.0, 12.0, -1.0, [], 5, 8, rng)
 	# sıralar arası: otopark çizgili asfalt, avlu çimenleri, ağaçlar, çocuk parkı
 	w.box(Vector3(118.0, 0.03, 9.0), Vector3(225.0, 0.015, 28.0), w.m_asphalt, false)
 	for k in 26:
 		w.box(Vector3(0.12, 0.012, 4.5), Vector3(168.0 + k * 4.4, 0.04, 28.0), Tex.color_mat(Color(0.92, 0.92, 0.88), 0.7), false)
-	w.box(Vector3(118.0, 0.03, 26.0), Vector3(225.0, 0.015, 70.0), w.m_grass, false)
+	w.box(Vector3(108.0, 0.03, 26.0), Vector3(220.0, 0.015, 70.0), w.m_grass, false)   # v0.44.5: x 274 ötesi emniyet iç mekânı (çim ve ağaç girmesin)
 	for k in 26:
-		var tp := Vector3(rng.randf_range(168.0, 282.0), 0.02, rng.randf_range(60.0, 81.0))
+		var tp := Vector3(rng.randf_range(168.0, 271.0), 0.02, rng.randf_range(60.0, 81.0))
 		if tp.x > 222.0 and tp.x < 242.0:
 			continue
 		w.tree(tp, rng.randf_range(0.8, 1.2))
 	_playground(w, Vector3(232.0, 0, 70.0))
 	# açık artırma salonunun arkası: yeşil alan ve ağaçlar
 	# v0.26: yeşil alanın yerine Şahin Motors galeri + Tuncay Modifiye (bkz. gallery_builder.gd)
-	load("res://scripts/world/gallery_builder.gd").build(w)
+	# v0.58.0: galeri yol ağzına taşındı (build_compact); buradaki alan yine yeşil alan ve ağaçlar
+	load("res://scripts/world/gallery_builder.gd").build_compact(w)
+	w.box(Vector3(58.0, 0.03, 40.0), Vector3(137.0, 0.015, 92.0), w.m_grass, false)
+	for k in 34:
+		w.tree(Vector3(rng.randf_range(110.0, 164.0), 0.02, rng.randf_range(74.0, 110.0)), rng.randf_range(0.8, 1.25))
 	# sokak ağaçları (ana yolun iki yanı)
 	for x in range(168, 280, 13):
 		for z in [-8.2, 8.4]:
+			if z > 0 and x < 198:
+				continue   # v0.58.0: Şahin Motors ve Tuncay Modifiye cepheleri
 			if z < 0 and x < 194:
 				continue   # konser salonu yolu ve yaya güzergâhı
 			w.tree(Vector3(float(x), 0.02, z), 0.75)

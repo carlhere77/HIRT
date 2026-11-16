@@ -202,7 +202,7 @@ func open(n: NPC) -> void :
 		opener = (p["selam"] as Array).pick_random()
 	var info: = "%s · %s · ekipte %s · %d rakip indirdi · can %d\nMoral: %s (%d) · Cebinde: %d ₺ · Silahı: %s" % [p["ad"], ("bekliyor" if n.crew_hold != Vector3.INF else "seni takip ediyor"), 
 		("bugün katıldı" if days == 0 else "%d gündür" % days), int(r["dov"]), int(n.health), 
-		moral_text(mo), mo, int(r["para"]), "Çakı" if n.weapon == "bicak" else ("Sopa" if n.weapon == "sopa" else "Yumruk")]
+		moral_text(mo), mo, int(r["para"]), (str(Game.ITEMS.get(n.crew_gun, {}).get("ad", n.crew_gun)) if n.crew_gun != "" else ("Çakı" if n.weapon == "bicak" else ("Sopa" if n.weapon == "sopa" else "Yumruk")))]
 	var ch: Array = []
 	ch.append(["Sohbet et  ▸", func(): _talk_menu(n)])
 	ch.append(["Ona bir şey ver  ▸", func(): _give_menu(n)])
@@ -222,13 +222,30 @@ func open(n: NPC) -> void :
 		ch.append(["Gözünü dört aç: gördüğün Çakal'a dal", func():
 			n.crew_stance = "saldir"
 			_end(n, "Anlaşıldı. Gördüğüm her Çakal benim.")])
+	# v0.28.0: sağ kol + emanet silah
+	if not n.sag_kol:
+		ch.append(["Sağ kolum ol  ★", func():
+			main.set_sag_kol(n)
+			_end(n, ["Abi... Başımın üstünde. Sırtını bana ver.", "Sağ kolun benim artık. Sözüm söz.", "Bu güveni boşa çıkarmam reis."].pick_random())])
+	else:
+		if n.crew_gun == "":
+			for gid in Game.ITEMS.keys():
+				if str(Game.ITEMS[gid].get("tur", "")) == "ates" and Game.has_item(gid):
+					var g2: String = gid
+					ch.append(["Silahımı ona ver: %s" % Game.ITEMS[gid]["ad"], func():
+						main.give_sag_kol_gun(n, g2)
+						_end(n, "Emanetin bende abi. Gerekmedikçe çekmem.")])
+		else:
+			ch.append(["Silahı geri al (%s)" % Game.ITEMS.get(n.crew_gun, {}).get("ad", n.crew_gun), func():
+				main.take_sag_kol_gun(n)
+				_end(n, "Al abi, emanetin.")])
 	ch.append(["Ekipten çıkar: \"Eve git, dinlen.\"", func():
 		_close(n)
 		n.leave_crew()
 		main._update_crew_ids()
 		main.hud.show_notify("%s ekipten ayrıldı. Islık çalınca yine gelir." % n.npc_name)])
 	ch.append(["Kapat", func(): _close(n)])
-	main.hud.show_dialog(n.npc_name, "%s\n\n(%s)" % [opener, info], ch)
+	main.hud.show_dialog(n.npc_name + ("  ★ Sağ Kol" if n.sag_kol else ""), "%s\n\n(%s)" % [opener, info], ch)
 
 func _heal_item() -> String:
 	for id in ["ilk_yardim", "bandaj", "agri_kesici", "durum", "simit", "pogaca", "ekmek", "ayran", "elma"]:

@@ -32,6 +32,9 @@ var gave_money_day: = -1
 var asked_today: = 0
 var last_social_day: = -1
 var hostile_to_player: = false
+# v0.45.0: günlük ruh hali (her gün yeniden belirlenir, Neighborhood atar) ve bize bakış
+var ruh: = "huzurlu"
+var base_speed: = -1.0
 var recent_lines: Array = []
 
 
@@ -70,6 +73,9 @@ var _seated: = false
 var weapon: = ""
 var is_crew: = false
 var crew_gun: = ""   # ekip üyesine verilen silah (Necmi çatışması)
+var crew_ammo: = -1
+var riding: Node3D = null   # v0.28.0: oyuncunun arabasında yolcu
+var sag_kol: = false  # v0.27.9: -1 sınırsız; Yokuşbaşı kapısında 100 mermi
 var _cg_aim: = -1.0
 var _cg_cd: = 0.5
 var dormant: = false
@@ -95,6 +101,20 @@ var _was_blocking: = false
 var _flee_planned: = false
 var _cower_t: = 0.0
 var _rage: = false
+# v0.46.1: dövüş derinliği — denge (poise), sersemleme, seri vuruş, aldatma, ceza, savunma okuma
+var poise: = 100.0
+var _poise_t: = 0.0
+var stun_t: = 0.0
+var _stun_lbl: Label3D = null
+var _chain_left: = 0
+var _feint: = false
+var _heavy_next: = false
+var _watch_block: = 0.0
+var _punish_cd: = 0.0
+var _read: = 0.0
+var _retreat_t: = 0.0
+var _retarget_c: = 0.0
+var _chain_n: = 0
 var _car_check: = 0.0
 var _point_cd: = 0.0
 var _crime_seen_day: = -10
@@ -184,6 +204,40 @@ func mood_text() -> String:
 		"tedirgin": return "Tedirgin görünüyor"
 		"dostane": return "Samimi davranıyor"
 	return "Mesafeli"
+
+const RUH_TEXT: = {"neseli": "Neşeli", "huzurlu": "Huzurlu", "keyifsiz": "Keyifsiz", "yorgun": "Yorgun", "endiseli": "Endişeli",
+	"sinirli": "Sinirli", "huzunlu": "Hüzünlü", "heyecanli": "Heyecanlı"}
+
+func ruh_text() -> String:
+	return RUH_TEXT.get(ruh, "Huzurlu")
+
+## Oyuncuya bakış puanı (0…100): güven ve saygı artırır, öfke ve korku düşürür, mahalle itibarı az etkiler
+func attitude_score() -> float:
+	var a: = guven * 0.55 + saygi * 0.45 - ofke * 0.6 - korku * 0.12 + float(Game.rep_mahalle) * 0.12
+	if hostile_to_player:
+		a -= 25.0
+	return clampf(a, 0.0, 100.0)
+
+## v0.47.0: hikâyenin ana karakterleri (Kara Cemil, Çakal Necmi) ruh hali/bakış sistemine girmez
+func no_mood() -> bool:
+	return npc_id in ["cemil", "necmi"] or npc_name in ["Kara Cemil", "Çakal Necmi"]
+
+func attitude_class() -> String:
+	if no_mood():
+		return "mesafeli"
+	var a: = attitude_score()
+	if a < 18.0:
+		return "dusman"
+	if a < 34.0:
+		return "soguk"
+	if a < 52.0:
+		return "mesafeli"
+	if a < 68.0:
+		return "sicak"
+	return "hayran"
+
+func attitude_text() -> String:
+	return {"dusman": "Düşmanca", "soguk": "Soğuk", "mesafeli": "Mesafeli", "sicak": "Sıcak", "hayran": "Hayran"}[attitude_class()]
 
 func role_text() -> String:
 	return {"esnaf": "Esnaf", "emekli": "Emekli", "genc": "Genç", "isci": "İşçi", "ogrenci": "Öğrenci", 
@@ -276,6 +330,8 @@ func look_female() -> bool:
 
 
 func set_state(s: int) -> void :
+	if riding != null and s != S.FOLLOW:
+		_get_out()
 	if crew_hosp >= 0.0 and s != S.DOWN:
 
 		crew_hosp = -1.0
@@ -402,6 +458,17 @@ func _place_target(place: String) -> Vector3:
 
 			return main.world.shops["cay"]["inside"] + Vector3(randf_range(-1.6, 1.6), 0, randf_range(-1.2, 1.2))
 		"bakkal": return main.world.shops["bakkal"]["inside"] + Vector3(randf_range(-1.5, 1.5), 0, 1.0)
+	# v0.45.0: günlük işler — arkadaş ziyareti ve dükkân önü
+	if place.begins_with("visit:") and main:
+		var f: NPC = main.npc_by_id(place.substr(6))
+		if f != null and is_instance_valid(f) and f.visible:
+			return f.global_position + Vector3(randf_range(-1.2, 1.2), 0, randf_range(-1.2, 1.2))
+		return home
+	if place.begins_with("door:") and main:
+		var k: = place.substr(5)
+		if main.world.shops.has(k):
+			return main.world.shops[k]["door_out"] + Vector3(randf_range(-1.5, 1.5), 0, randf_range(-0.4, 0.4))
+		return home
 	return home
 
 func go_to(p: Vector3) -> void :
@@ -414,7 +481,21 @@ func go_to(p: Vector3) -> void :
 func update_routine(force: bool = false) -> void :
 	if state not in [S.ROUTINE, S.AT_PLACE, S.HOME] and not force:
 		return
+	if has_meta("nb_busy") and not force:
+		return   # v0.45.0: mahalle olayında (kavga/iyilik), programı bekler
 	var place: = current_place()
+	# v0.60.1: esnaf mesai saatinde dükkânından uzak kaldıysa (kavga, kaçış, yolda takılma) oyuncu
+	# görmüyorken tezgâhına döner — dükkân açıkken esnaf hep yerinde olur
+	if role == "esnaf" and work != Vector3.INF and place == "work" and not force and state in [S.ROUTINE, S.AT_PLACE] \
+			and global_position.distance_to(work) > 2.5 and player != null \
+			and player.global_position.distance_to(global_position) > 40.0 and player.global_position.distance_to(work) > 22.0:
+		_place = "work"
+		_release_seat()
+		_path = PackedVector3Array()
+		global_position = work + Vector3(0, 0.1, 0)
+		_show(true)
+		_arrive()
+		return
 	if place == _place and not force:
 		return
 	_place = place
@@ -480,6 +561,16 @@ func _physics_process(delta: float) -> void :
 	_ip_last = global_position
 	if state == S.HOME:
 		return
+	if has_meta("cami_bekle"):
+		# v0.58.3: ekipteki kadın oyuncu camideyken kapının dışında bekler
+		velocity = Vector3.ZERO
+		model.animate(0.0, delta)
+		return
+	if has_meta("namaz"):
+		# v0.48.0: imama uymuş ekip üyesi — yerinden kıpırdamaz, pozu CamiSystem verir
+		velocity = Vector3.ZERO
+		model.animate(0.0, delta)
+		return
 
 
 	if (lod >= 2 or (lod >= 1 and not visible_on_screen)) and state not in [S.FIGHT, S.FLEE, S.ALERT, S.DOWN, S.FOLLOW]:
@@ -501,6 +592,7 @@ func _physics_process(delta: float) -> void :
 			main.remove_npc(self)
 		return
 	state_t += delta
+	_combat_tick(delta)
 	_chat_cd -= delta
 	_greet_cd -= delta
 	_attack_cd -= delta
@@ -583,6 +675,8 @@ func _brain(delta: float) -> Vector3:
 				return Vector3.ZERO
 			_face(_chat_with.global_position, delta)
 			model.look_at_point(_chat_with.global_position + Vector3(0, 1.6, 0))
+			if has_meta("ev_chat"):
+				return Vector3.ZERO
 			if fmod(state_t, 3.4) < delta and npc_id < _chat_with.npc_id:
 				var talker: NPC = self if int(state_t / 3.4) % 2 == 0 else _chat_with
 				talker.say(DialogueDB.line("npc_sohbet", talker), 2.6)
@@ -1038,6 +1132,28 @@ func _fight(delta: float) -> Vector3:
 	if d > (26.0 if is_crew else 14.0) or state_t > 40.0:
 		_resume()
 		return Vector3.ZERO
+	# v0.46.1: sersemlemişken saldıramaz, savunamaz; sendeler
+	if stun_t > 0.0:
+		_windup = -1.0
+		_block_t = 0.0
+		if model.pose != "stagger":
+			model.set_pose("stagger", stun_t)
+		return to.normalized().rotated(Vector3.UP, PI * 0.5) * sin(state_t * 5.0) * 0.6 - to.normalized() * 0.3
+	if is_crew:
+		# ağır yaralanan ekip üyesi geri çekilir, toparlanınca döner
+		if health < 28.0 and _retreat_t <= 0.0:
+			_retreat_t = 7.0
+			say(["Abi yaralandım, bir nefes alayım!", "Geri çekiliyorum, kollayın beni!", "Biraz toparlanayım abi!"].pick_random(), 2.2)
+			_resume()
+			return Vector3.ZERO
+		# patrona saldıran varsa önce ona dön
+		_retarget_c -= delta
+		if _retarget_c <= 0.0 and main:
+			_retarget_c = 1.2
+			var e: Node3D = main.find_enemy_for(self)
+			if e != null and e != t and e.get("_fight_target") == player and t.get("_fight_target") != player:
+				_fight_target = e
+				return Vector3.ZERO
 
 	if is_crew and crew_gun != "" and t != player and d > 3.0 and d < 24.0:
 		_cg_cd -= delta
@@ -1053,6 +1169,13 @@ func _fight(delta: float) -> Vector3:
 					_cg_aim = -1.0
 					_cg_cd = randf_range(1.0, 1.8)
 					npc_fire(t, crew_gun, 0.75, float(Game.ITEMS[crew_gun]["hasar"]) * 0.6)
+					if crew_ammo > 0:
+						crew_ammo -= 1
+						if crew_ammo == 0:
+							crew_gun = ""
+							set_meta("gun_spent", true)
+							model.set_weapon(weapon)
+							say("Mermim bitti abi!", 2.0)
 				return Vector3.ZERO
 			return to.normalized().rotated(Vector3.UP, PI * 0.5) * 1.0 * sin(state_t)
 		_cg_aim = -1.0
@@ -1069,8 +1192,18 @@ func _fight(delta: float) -> Vector3:
 
 	var threat_wind: bool = t.has_method("is_winding_up") and t.is_winding_up()
 	if threat_wind and d < 2.3 and _block_t <= 0.0 and _windup < 0.0:
-		var defend: float = traits["cesaret"] * 0.5 + (0.25 if health < 50.0 else 0.0) + (0.15 if traits["sabir"] > 0.5 else 0.0)
+		# v0.46.1: uzun dövüşte rakibini okur (_read) — hep aynı şekilde vuran oyuncuya karşı daha çok savunur
+		var defend: float = traits["cesaret"] * 0.5 + (0.25 if health < 50.0 else 0.0) + (0.15 if traits["sabir"] > 0.5 else 0.0) + _read * 0.3
+		var heavy_in: bool = t == player and (player.get("_charge_t") >= 0.16 or player.get("_punch_heavy"))
 		var r: = randf()
+		if heavy_in and r < defend:
+			# ağır vuruş geliyor: bloklamak yerine geri kaçar, sonra karşılık verir
+			var back0: = - to.normalized()
+			_dodge_dir = (back0 + back0.cross(Vector3.UP) * _strafe).normalized() * 5.8
+			_dodge_t = 0.34
+			_attack_cd = minf(_attack_cd, 0.2)
+			model.play_action("hit_side", 0.3, 0.0, _strafe < 0.0)
+			return _dodge_dir
 		if r < defend * 0.55:
 			_block_t = 0.6
 			model.set_pose("block", 0.6)
@@ -1079,8 +1212,19 @@ func _fight(delta: float) -> Vector3:
 			var back: = - to.normalized()
 			_dodge_dir = (back + back.cross(Vector3.UP) * _strafe * 0.8).normalized() * 5.5
 			_dodge_t = 0.32
+			_attack_cd = minf(_attack_cd, 0.18)   # kaçtıktan hemen sonra karşı saldırı
 			model.play_action("hit_side", 0.3, 0.0, _strafe < 0.0)
 			return _dodge_dir
+	# v0.46.1: rakip boşa vurup toparlanırken ya da nefesi tükenmişken cezalandır
+	if t == player and d < 1.9 and _windup < 0.0 and _punish_cd <= 0.0 and _block_t <= 0.0:
+		if (float(player.get("_attack_cd")) > 0.28 and float(player.get("_windup")) < 0.0) or Game.stamina < 12.0:
+			_attack_cd = 0.0
+			_punish_cd = 2.6
+	# sürekli bloklayan rakibe ağır, savunma sarsan vuruş
+	if t.get("blocking") == true or (t is NPC and t.is_blocking()):
+		_watch_block += delta
+	else:
+		_watch_block = maxf(0.0, _watch_block - delta * 2.0)
 
 	if _was_blocking and _block_t <= 0.0:
 		_attack_cd = minf(_attack_cd, 0.12)
@@ -1093,28 +1237,58 @@ func _fight(delta: float) -> Vector3:
 	if _windup >= 0.0:
 		var before: = _windup
 		_windup += delta
-
-		if before < 0.27 and _windup >= 0.27:
+		if _feint and _windup >= 0.2:
+			# aldatma: savurur gibi yapıp vazgeçer, hemen ardından gerçek vuruş
+			_feint = false
+			_windup = -1.0
+			model.set_pose("guard")
+			_attack_cd = 0.22
+			return - to.normalized() * 0.8
+		var hit_at: = 0.62 if _heavy_next else 0.45
+		var anim_at: = 0.42 if _heavy_next else 0.27
+		if _heavy_next and before < anim_at and _windup >= anim_at:
+			model.set_pose("")
+			model.play_action("haymaker" if weapon == "" else ("bat_power" if weapon == "sopa" else "lunge_stab"), 0.45, 0.3)
+		elif not _heavy_next and before < anim_at and _windup >= anim_at:
 			model.set_pose("")
 			match weapon:
-				"bicak": model.play_action("stab", 0.4)
-				"sopa": model.play_action("swing", 0.34)
+				"bicak":
+					_punch_i = (_punch_i + 1) % 3
+					model.play_action(["slash", "backslash", "thrust"][_punch_i], 0.4)
+				"sopa":
+					_punch_i = (_punch_i + 1) % 3
+					model.play_action(["swing", "swing_back", "bat_chop"][_punch_i], 0.42)
 				_:
 
 					_punch_i = (_punch_i + 1) % 4
-					model.play_action(["jab", "jab", "hook", "uppercut"][_punch_i], 0.38, 0.0, _punch_i % 2 == 0)
-		if _windup > 0.45:
+					model.play_action(["jab", "cross", "hook", "uppercut"][_punch_i], 0.38, 0.0, _punch_i % 2 == 0)
+		if _windup > hit_at:
 			_windup = -1.0
-			var reach: = 1.7 if weapon != "sopa" else 2.1
+			var heavy_hit: = _heavy_next
+			_heavy_next = false
+			var reach: = (1.7 if weapon != "sopa" else 2.1) + (0.25 if heavy_hit else 0.0)
 			if d < reach and to.normalized().dot(Vector3(sin(model.rotation.y), 0, cos(model.rotation.y))) > 0.5:
 				var dmg: float = randf_range(7.0, 12.0) * (0.75 + traits["saldirganlik"] * 0.5)
 				if weapon == "bicak":
 					dmg = randf_range(15.0, 22.0)
 				elif weapon == "sopa":
-					dmg = randf_range(12.0, 17.0)
+					dmg = randf_range(15.0, 22.0)
+				if _chain_left < _chain_n:
+					dmg *= 0.7   # seri vuruşun devamı daha hafif
+				if heavy_hit:
+					dmg *= 1.3
 				if t.has_method("take_hit"):
-					t.take_hit(self, dmg, weapon == "sopa", weapon != "")
-			_attack_cd = randf_range(0.9, 1.7) * (1.3 - traits["saldirganlik"] * 0.5) * (0.7 if _rage else 1.0)
+					t.take_hit(self, dmg, weapon == "sopa" or heavy_hit, weapon != "")
+			else:
+				_chain_left = 0   # ıskaladı, seri bozulur
+			if _chain_left > 0 and stun_t <= 0.0:
+				# v0.46.1: seri vuruş — kısa aralıkla devam eder
+				_chain_left -= 1
+				_windup = 0.12
+				return to.normalized() * 1.2
+			_attack_cd = randf_range(0.9, 1.7) * (1.3 - traits["saldirganlik"] * 0.5) * (0.7 if _rage else 1.0) * (1.0 + 0.25 * _chain_n)
+			if t == player and Game.stamina < 15.0:
+				_attack_cd *= 0.7   # nefesi kesilen oyuncuya yüklenir
 			if is_crew and main and main.get("crew_talk") != null:
 				_attack_cd *= main.crew_talk.attack_mult(self)
 
@@ -1122,7 +1296,7 @@ func _fight(delta: float) -> Vector3:
 				_attack_cd = 0.22
 		return Vector3.ZERO
 	if model.pose == "" or model.pose == "talk":
-		model.set_pose("guard")
+		model.set_pose("knife_guard" if weapon == "bicak" else ("bat_guard" if weapon == "sopa" else "guard"))
 	if d > 1.35:
 		var app: = to.normalized() * (3.8 if d > 3.0 else 2.2)
 		return _avoid(app) if is_crew else app
@@ -1130,7 +1304,12 @@ func _fight(delta: float) -> Vector3:
 		return - to.normalized() * 1.5
 	if _attack_cd <= 0.0 and _block_t <= 0.0:
 		_windup = 0.0
-		model.set_pose("swing_up" if weapon == "sopa" else "windup", 0.5)
+		_heavy_next = _watch_block > 0.9 and randf() < 0.75
+		_feint = not is_crew and not _heavy_next and t == player and randf() < 0.1 + traits["sabir"] * 0.15
+		var mx: int = 1 if is_crew else (1 + int(traits["saldirganlik"] > 0.55) + int(_rage))
+		_chain_n = 0 if (_heavy_next or randf() < 0.45) else randi_range(1, mini(2, mx))
+		_chain_left = _chain_n
+		model.set_pose("swing_up" if weapon == "sopa" else ("windup" if not _heavy_next else "swing_up"), 0.7 if _heavy_next else 0.5)
 
 	var side_v: = to.normalized().rotated(Vector3.UP, PI * 0.5) * _strafe * 1.1
 	if health < 40.0 and not is_crew:
@@ -1148,7 +1327,69 @@ func blocked_by_target() -> void :
 	_dodge_t = 0.18
 
 func is_blocking() -> bool:
-	return _block_t > 0.0
+	return _block_t > 0.0 and stun_t <= 0.0
+
+func is_stunned() -> bool:
+	return stun_t > 0.0
+
+## v0.46.1: her karede — denge yenilenir, sersemleme ve sayaçlar azalır
+func _combat_tick(delta: float) -> void:
+	_poise_t += delta
+	if _poise_t > 1.3 and poise < 100.0:
+		poise = minf(100.0, poise + delta * 32.0)
+	_punish_cd -= delta
+	_read = maxf(0.0, _read - delta * 0.02)
+	if _retreat_t > 0.0:
+		_retreat_t -= delta
+	if stun_t > 0.0:
+		stun_t -= delta
+		if _stun_lbl:
+			_stun_lbl.rotation.y += delta * 4.0
+		if stun_t <= 0.0:
+			stun_t = 0.0
+			if _stun_lbl:
+				_stun_lbl.visible = false
+			if model.pose == "stagger":
+				model.set_pose("")
+
+## v0.46.1: denge — darbeler dengeyi bozar; ağır vuruş savunmayı daha çabuk kırar (hasar uygulandıktan sonra çağrılır)
+func _poise_hit(attacker: Node3D, dmg: float, heavy: bool, was_block: bool) -> void:
+	_poise_t = 0.0
+	if attacker == player:
+		_read = minf(1.0, _read + 0.07)
+	var pd: = dmg * (2.4 if heavy else 1.6) / (0.3 if was_block else 1.0) * (0.9 if was_block else 1.0)
+	if was_block and not heavy:
+		pd *= 0.55
+	poise -= pd
+	if poise <= 0.0 and stun_t <= 0.0 and health > 0.0 and state != S.SURRENDER:
+		_stun(attacker)
+		if was_block and attacker == player and main:
+			main.hud.show_notify(tr("Savunmasını kırdın!"))
+
+## v0.46.1: denge bitti — sersemler (savunması kırılır), bitirici darbeye açık kalır
+func _stun(attacker: Node3D) -> void:
+	stun_t = 1.0 if is_crew else 1.6
+	poise = 100.0
+	_windup = -1.0
+	_block_t = 0.0
+	_chain_left = 0
+	_attack_cd = maxf(_attack_cd, 0.6)
+	model.set_pose("stagger", stun_t)
+	if _stun_lbl == null:
+		_stun_lbl = Label3D.new()
+		_stun_lbl.text = "* * *"
+		_stun_lbl.font_size = 64
+		_stun_lbl.pixel_size = 0.004
+		_stun_lbl.modulate = Color(1.0, 0.86, 0.2)
+		_stun_lbl.outline_size = 10
+		_stun_lbl.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+		_stun_lbl.position = Vector3(0, 2.15, 0)
+		_stun_lbl.no_depth_test = false
+		add_child(_stun_lbl)
+	_stun_lbl.visible = true
+	if attacker == player and main and not Game.flags.get("tip_stun", false):
+		Game.flags["tip_stun"] = true
+		main.hud.show_notify(tr("Rakibin sersemledi! Hemen vur: bitirici darbe."))
 
 func is_winding_up() -> bool:
 	return _windup >= 0.0
@@ -1227,9 +1468,11 @@ func hear(_pos: Vector3, _source: Node3D, _loud: float, _kind: String = "ses") -
 func take_hit(attacker: Node3D, dmg: float, heavy: bool, lethal: bool = false) -> void :
 	if state == S.DOWN or state == S.HOME or state == S.DEAD:
 		return
-	if is_blocking():
+	var was_block: = is_blocking()
+	if was_block:
 		dmg *= 0.3
 	health -= dmg
+	_poise_hit(attacker, dmg, heavy, was_block)
 	Sfx.play_at("stab" if lethal and dmg > 14.0 else "punch", global_position + Vector3(0, 1.4, 0), get_parent(), -2.0, randf_range(0.85, 1.15))
 	_hit_fx(attacker, dmg, heavy, lethal)
 	_knock = ((global_position - attacker.global_position) * Vector3(1, 0, 1)).normalized() * (4.0 if heavy else 2.0)
@@ -1417,7 +1660,44 @@ func join_crew(slot: int) -> void :
 	if main and main.get("crew_talk") != null:
 		main.crew_talk.on_join(self)
 
+func _get_in(car: Node3D) -> void:
+	riding = car
+	visible = false
+	# v0.46.0: boş koltuk varsa camdan görünür şekilde oturur
+	var si: = CarSeats.free_seat(car)
+	if si > 0:
+		CarSeats.seat(car, model, si)
+	collision_layer = 0
+	collision_mask = 0
+	if interact:
+		interact.enabled = false
+
+func _get_out() -> void:
+	var car: = riding
+	riding = null
+	CarSeats.unseat(model)
+	visible = true
+	collision_layer = 1 << 3
+	collision_mask = 1 | (1 << 1) | (1 << 3)
+	if interact:
+		interact.enabled = true
+	if is_instance_valid(car):
+		var side: Vector3 = car.global_transform.basis.x * (2.0 if _crew_slot % 2 == 0 else -2.0)
+		global_position = car.global_position + side - car.global_transform.basis.z * (0.6 * float(_crew_slot / 2)) + Vector3(0, 0.15, 0)
+
 func leave_crew() -> void :
+	if riding != null:
+		_get_out()
+	if sag_kol:
+		# v0.28.0: sağ kol ekipten çıkınca emanet silahı sahibine döner
+		var g: = str(Game.flags.get("sag_kol_gun", ""))
+		if g != "":
+			Game.add_item(g, 1, true)
+			Game.flags.erase("sag_kol_gun")
+		Game.flags.erase("sag_kol")
+		sag_kol = false
+		crew_gun = ""
+		model.set_weapon(weapon)
 	if crew_hosp >= 0.0:
 
 		crew_hosp = -1.0
@@ -1444,7 +1724,7 @@ func _crew_follow(delta: float) -> Vector3:
 	model.set_pose("")
 
 	_enemy_scan -= delta
-	if main and _enemy_scan <= 0.0 and health > 30.0:
+	if main and riding == null and _enemy_scan <= 0.0 and health > 30.0:
 		_enemy_scan = 0.4
 		var enemy: Node3D = main.find_enemy_for(self)
 		if enemy != null and crew_stance == "savun":
@@ -1460,7 +1740,37 @@ func _crew_follow(delta: float) -> Vector3:
 				say(main.crew_talk.fight_line(self) if main.get("crew_talk") else "Abi arkandayım!", 1.8)
 			return Vector3.ZERO
 	if health < 100.0:
-		health = minf(100.0, health + delta * 1.5)
+		health = minf(100.0, health + delta * (6.0 if _retreat_t > 0.0 else 1.5))   # v0.46.1: geri çekilen hızlı toparlanır
+	# v0.28.0: oyuncu arabaya binince yakındaki ekip de biner, inince iner
+	if riding != null:
+		if not is_instance_valid(riding) or player.vehicle != riding:
+			_get_out()
+		else:
+			global_position = riding.global_position + Vector3(0, 0.3, 0)
+			velocity = Vector3.ZERO
+			if CarSeats.is_seated(model):
+				if model.pose != "ride":
+					model.set_pose("ride")
+				model.animate(0.0, delta)
+			return Vector3.ZERO
+	elif player.vehicle != null and crew_hold == Vector3.INF and global_position.distance_to(player.vehicle.global_position) < 22.0:
+		_get_in(player.vehicle)
+		return Vector3.ZERO
+	# v0.35.0: oyuncu evde / özel bir iç mekândaysa ekip içeri girmez, kapının önünde bekler
+	if crew_hold == Vector3.INF and main and main.has_method("private_door"):
+		var pdoor: Vector3 = main.private_door()
+		if pdoor != Vector3.INF:
+			var spot: = pdoor + Vector3(-1.2 + (_crew_slot % 3) * 1.2, 0, 0) + Vector3(0, 0, 0.9 * float(_crew_slot / 3))
+			var tw: = spot - global_position
+			tw.y = 0
+			if tw.length() > 30.0:
+				global_position = spot + Vector3(0, 0.1, 0)
+				_path = PackedVector3Array()
+				velocity = Vector3.ZERO
+				return Vector3.ZERO
+			if tw.length() < 0.7:
+				return Vector3.ZERO
+			return _avoid(tw.normalized() * (4.0 if tw.length() > 3.0 else 2.0))
 	var anchor: Vector3 = player.global_position
 	if crew_hold != Vector3.INF:
 

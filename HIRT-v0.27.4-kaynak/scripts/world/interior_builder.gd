@@ -42,7 +42,39 @@ static func wall(w: WorldBuilder, a: Vector3, b: Vector3, h: float, mat: Materia
 			var lh: = h - 2.15
 			if lh > 0.05:
 				var sz: = Vector3(gl, lh, t) if along_x else Vector3(t, lh, gl)
-				w.box(sz, Vector3(gm.x, 2.15 + lh * 0.5, gm.z), mat, false)
+				# v0.37.1: kapı üstü duvar artık çarpışır — kamera içinden geçip duvarın öbür yüzünde kalıyor,
+				# oyuncu kapıdan geçerken duvarın arkasında kayboluyordu
+				w.box(sz, Vector3(gm.x, 2.15 + lh * 0.5, gm.z), mat, true)
+
+## v0.32.0: kapı kasası — duvar boşluğunun iki yanına söve, üstüne başlık. leaf_sign != 0 ise
+## açık duran ahşap kapı kanadı da eklenir (+1 / -1: hangi tarafa açıldığı).
+static func door_frame(w: WorldBuilder, a: Vector3, b: Vector3, s0: float, s1: float, t: float, trim: Material,
+		leaf_mat: Material = null, leaf_sign: float = 0.0, h: float = 2.15) -> void:
+	var along_x: = absf(b.x - a.x) > absf(b.z - a.z)
+	var dir: = (b - a).normalized()
+	var dep: = t + 0.07
+	for sv in [s0 + 0.05, s1 - 0.05]:
+		var c: Vector3 = a + dir * sv
+		w.box(Vector3(0.1, h, dep) if along_x else Vector3(dep, h, 0.1), Vector3(c.x, h * 0.5, c.z), trim, false)
+	var m: Vector3 = a + dir * ((s0 + s1) * 0.5)
+	var gl: = s1 - s0
+	w.box(Vector3(gl, 0.12, dep) if along_x else Vector3(dep, 0.12, gl), Vector3(m.x, h - 0.06, m.z), trim, false)
+	# eşik
+	w.box(Vector3(gl - 0.2, 0.02, t + 0.02) if along_x else Vector3(t + 0.02, 0.02, gl - 0.2), Vector3(m.x, 0.01, m.z), trim, false)
+	if leaf_mat != null and leaf_sign != 0.0:
+		var hinge: Vector3 = a + dir * (s1 - 0.1)
+		var yaw: = 0.0 if along_x else - PI * 0.5
+		if (b - a).dot(Vector3(1, 0, 1)) < 0.0:
+			yaw += PI
+		var leaf: = PlacesBuilder.door_leaf(w, Vector3(hinge.x, 0.02, hinge.z), yaw, gl - 0.2, h - 0.14, 0.045, leaf_mat, leaf_sign)
+		leaf.rotation.y = yaw + leaf_sign * deg_to_rad(95.0)
+
+## Duvarsız (cam bölme vb.) boşluğun üstüne duvar rengi başlık.
+static func lintel_box(w: WorldBuilder, a: Vector3, b: Vector3, s0: float, s1: float, H: float, t: float, mat: Material) -> void:
+	var along_x: = absf(b.x - a.x) > absf(b.z - a.z)
+	var m: Vector3 = a + (b - a).normalized() * ((s0 + s1) * 0.5)
+	var lh: = H - 2.15
+	w.box(Vector3(s1 - s0, lh, t) if along_x else Vector3(t, lh, s1 - s0), Vector3(m.x, 2.15 + lh * 0.5, m.z), mat, true)
 
 static func rot_x_disc(w: WorldBuilder, r: float, pos: Vector3, mat: Material, thick: float = 0.012) -> void :
 	var c: = CylinderMesh.new()
@@ -268,10 +300,9 @@ static func build_home(w: WorldBuilder) -> void :
 	w.box(Vector3(1.2, 0.05, 0.6), o + Vector3(-4.3, 0.75, 4.62), wood, true)
 	w.box(Vector3(0.05, 0.73, 0.55), o + Vector3(-4.85, 0.37, 4.62), wood, false)
 	w.box(Vector3(0.05, 0.73, 0.55), o + Vector3(-3.75, 0.37, 4.62), wood, false)
-	w.box(Vector3(0.55, 0.4, 0.06), o + Vector3(-4.3, 1.02, 4.72), Tex.color_mat(Color(0.08, 0.08, 0.09), 0.3), false)
-	w.box(Vector3(0.5, 0.33, 0.01), o + Vector3(-4.3, 1.02, 4.685), Tex.emissive_mat(Color(0.2, 0.45, 0.3), 0.5), false)
-	w.box(Vector3(0.45, 0.02, 0.15), o + Vector3(-4.3, 0.785, 4.45), Tex.color_mat(Color(0.12, 0.12, 0.12)), false)
-	w.box(Vector3(0.45, 0.05, 0.45), o + Vector3(-4.3, 0.47, 4.0), Tex.color_mat(Color(0.12, 0.12, 0.14)), false)
+	# v0.42.0: gerçekçi bilgisayar masası ve oyuncu koltuğu
+	DeskSetup.build(w, o + Vector3(-4.3, 0.775, 4.62), 0.0, 0.6, 1.2, false)
+	DeskSetup.chair(w, o + Vector3(-4.3, 0.0, 4.0), 0.0, Color(0.55, 0.08, 0.06))
 	w.box(Vector3(1.2, 1.0, 0.04), o + Vector3(-4.3, 1.75, 4.97), window_mat, false)
 	w.box(Vector3(1.3, 1.2, 0.02), o + Vector3(-4.3, 1.7, 4.88), tul, false)
 
@@ -332,7 +363,11 @@ static func _home_extra_rooms(w: WorldBuilder, o: Vector3, H: float, paint: Mate
 	for nx in [2.15, 4.25]:
 		w.box(Vector3(0.45, 0.5, 0.4), o + Vector3(nx, 0.25, 4.6), dark_wood)
 		w.cylinder(0.08, 0.3, o + Vector3(nx, 0.65, 4.6), Tex.color_mat(Color(0.95, 0.85, 0.6), 0.6))
-	w.box(Vector3(0.6, 2.1, 1.3), o + Vector3(4.25, 1.05, 2.0), dark_wood)
+	# v0.28.0: gardırop yatağın sol tarafına geçişi kapatıyordu; kapı yanındaki duvara yaslandı
+	w.box(Vector3(0.9, 2.1, 0.52), o + Vector3(4.1, 1.05, 1.3), dark_wood)
+	for hx in [3.98, 4.22]:
+		w.box(Vector3(0.03, 0.22, 0.03), o + Vector3(hx, 1.05, 1.575), metal, false)
+	w.box(Vector3(0.01, 2.0, 0.01), o + Vector3(4.1, 1.05, 1.565), Tex.color_mat(Color(0.12, 0.08, 0.05)), false)
 	# v0.27.3: şifonyer kapının önünü kapatıyordu; batı duvarına alındı
 	w.box(Vector3(0.45, 0.8, 1.0), o + Vector3(2.07, 0.4, 2.55), dark_wood)
 	w.box(Vector3(0.03, 0.8, 0.6), o + Vector3(1.86, 1.35, 2.55), Tex.color_mat(Color(0.8, 0.88, 0.92), 0.04, 0.9), false)
@@ -389,6 +424,10 @@ static func _home_extra_rooms(w: WorldBuilder, o: Vector3, H: float, paint: Mate
 	omni(w, room_o + Vector3(0.2, H - 0.6, 0), 6.0, 1.0)
 
 
+## v0.44.0: Emniyet Müdürlüğü 4 katlı yeni bina. Zemin katta iki araç bölmesi (içinde ekip otosu ve Özel
+## Harekât zırhlısı), ortada iki kat yüksekliğinde cam giriş holü ve saçak, üstte taş çerçeveli cam bantlı
+## müdürlük, en üstte panjurlu operasyon katı; çatıda helipad, telsiz direği ve çanaklar; köşede nöbetçi
+## kulübesi ve bayraklar. Kurum amblemi yerine genel yıldız rozeti kullanıldı.
 static func build_station_exterior(w: WorldBuilder) -> void :
 	var zf: = WorldBuilder.MAIN_HALF + WorldBuilder.WALK
 	var x0: = 76.5
@@ -397,353 +436,281 @@ static func build_station_exterior(w: WorldBuilder) -> void :
 	var cx: = (x0 + x1) * 0.5
 	var zc: = zf + depth * 0.5
 	var wdt: = x1 - x0
-	var white: = Tex.color_mat(Color(0.93, 0.93, 0.92), 0.6)
-	var blue: = Tex.color_mat(Color(0.08, 0.2, 0.55), 0.45)
-	var dark_glass: = Tex.color_mat(Color(0.1, 0.14, 0.2, 0.92), 0.05, 0.4)
+	var G: = 4.2          # zemin kat yüksekliği
+	var FH: = 4.0         # üst kat yüksekliği
+	var top: = G + FH * 3.0   # 16.2
+	var gx1: = 84.4       # araç bölmeleri x 76.5…84.4
+	var ax0: = cx - 2.6   # giriş holü
+	var ax1: = cx + 2.6
+	var stone: = Tex.color_mat(Color(0.87, 0.86, 0.83), 0.65)
+	var stone_d: = Tex.color_mat(Color(0.62, 0.62, 0.62), 0.7)
+	var navy: = Tex.color_mat(Color(0.06, 0.15, 0.4), 0.45)
+	var glass: = Tex.color_mat(Color(0.08, 0.13, 0.22, 0.95), 0.05, 0.6)
+	var atrium_g: = Tex.color_mat(Color(0.35, 0.5, 0.65, 0.5), 0.04, 0.4)
+	var mull: = Tex.color_mat(Color(0.2, 0.22, 0.25), 0.35, 0.7)
+	var steel: = Tex.color_mat(Color(0.7, 0.72, 0.75), 0.25, 0.85)
+	var louvre: = Tex.color_mat(Color(0.22, 0.24, 0.27), 0.4, 0.6)
+	var blue_led: = Tex.emissive_mat(Color(0.15, 0.4, 1.0), 2.0)
+	var warm: = Tex.emissive_mat(Color(1.0, 0.94, 0.82), 0.45)
+	var led: = Tex.emissive_mat(Color(1.0, 0.98, 0.92), 1.8)
+	var conc: Material = w.m_concrete
 	var metal: Material = w.m_metal
-
-	w.box(Vector3(wdt, 4.0, depth), Vector3(cx, 2.0, zc), white)
-	w.box(Vector3(wdt, 9.0, depth), Vector3(cx, 4.0 + 4.5, zc), w.m_facades[2])
-	w.box(Vector3(wdt + 0.4, 0.5, depth + 0.4), Vector3(cx, 13.25, zc), w.m_roof, false)
-	for fy in [4.0, 7.0, 10.0]:
-		w.box(Vector3(wdt + 0.05, 0.35, 0.06), Vector3(cx, fy, zf - 0.03), blue, false)
+	# --- gövde
+	w.box(Vector3(wdt, top - G, depth), Vector3(cx, (G + top) * 0.5, zc), stone)
+	w.box(Vector3(x1 - gx1, G, depth), Vector3((gx1 + x1) * 0.5, G * 0.5, zc), stone)
+	w.building_rects.append(Rect2(x0, zf, wdt, depth))
 	var occ: = OccluderInstance3D.new()
 	var bo: = BoxOccluder3D.new()
-	bo.size = Vector3(wdt - 0.3, 12.8, depth - 0.3)
+	bo.size = Vector3(wdt - 0.3, top - G - 0.3, depth - 0.3)
 	occ.occluder = bo
-	occ.position = Vector3(cx, 6.5, zc)
+	occ.position = Vector3(cx, (G + top) * 0.5, zc)
 	w.geo_root.add_child(occ)
-	w.building_rects.append(Rect2(x0, zf, wdt, depth))
-
-	for seg in [[x0 + 0.6, cx - 2.2], [cx + 2.2, x1 - 0.6]]:
-		var sw: float = seg[1] - seg[0]
-		w.box(Vector3(sw, 2.2, 0.05), Vector3((seg[0] + seg[1]) * 0.5, 1.9, zf - 0.03), dark_glass, false)
-
+	# --- zemin kat: v0.44.1 — araç bölmeleri kaldırıldı; yerine yeraltı otoparkına inen rampa ağzı
+	# (rampa, duvarları ve zemin boşluğu StationFloors.build_ramp'te)
+	for px in [x0 + 0.25, gx1 - 0.25]:
+		w.box(Vector3(0.5, G, 0.6), Vector3(px, G * 0.5, zf + 0.3), stone)
+		for k in 3:
+			w.box(Vector3(0.52, 0.18, 0.62), Vector3(px, 0.1 + k * 0.36, zf + 0.3), Tex.color_mat(Color(0.95, 0.75, 0.1), 0.6) if k % 2 == 0 else Tex.color_mat(Color(0.06, 0.06, 0.07), 0.6), false)
+	w.box(Vector3(gx1 - x0, 0.6, 0.3), Vector3((x0 + gx1) * 0.5, G - 0.3, zf + 0.15), navy, false)
+	w.label("OTOPARK GİRİŞ · ÇIKIŞ  ↓", Vector3((x0 + gx1) * 0.5, G - 0.3, zf - 0.02), 40, Color(1, 1, 1), PI, 3)
+	# yükseklik barı (kaldırımın üstünde, saçaktan zincirle asılı)
+	w.box(Vector3(6.0, 0.22, 0.08), Vector3((x0 + gx1) * 0.5, 3.25, zf - 0.6), Tex.color_mat(Color(0.95, 0.75, 0.1), 0.6), false)
+	w.label("MAKS. YÜKSEKLİK 3,4 m", Vector3((x0 + gx1) * 0.5, 3.25, zf - 0.65), 18, Color(0.08, 0.08, 0.09), PI, 0)
+	for sx in [-2.6, 2.6]:
+		w.box(Vector3(0.02, 0.4, 0.02), Vector3((x0 + gx1) * 0.5 + sx, 3.55, zf - 0.6), Tex.color_mat(Color(0.2, 0.2, 0.22), 0.4, 0.8), false)
+	w.box(Vector3(6.2, 0.06, 0.65), Vector3((x0 + gx1) * 0.5, 3.75, zf - 0.33), navy, false)
+	w.box(Vector3(0.7, 0.7, 0.05), Vector3(gx1 - 0.25, 2.2, zf - 0.03), Tex.color_mat(Color(0.1, 0.25, 0.7), 0.5), false)
+	w.label("P\n−1", Vector3(gx1 - 0.25, 2.2, zf - 0.06), 40, Color(1, 1, 1), PI, 0)
+	# kaldırımda araç çıkışı işareti (sarı-siyah)
+	for k in 9:
+		w.box(Vector3(0.35, 0.01, 2.3), Vector3(77.2 + k * 0.85, 0.035, zf - 1.2), Tex.color_mat(Color(0.95, 0.75, 0.1) if k % 2 == 0 else Color(0.08, 0.08, 0.09), 0.6), false)
+	w.label("ARAÇ ÇIKIŞI", Vector3(80.45, 0.05, zf - 1.2), 60, Color(0.95, 0.95, 0.95), PI, 0).rotation.x = - PI * 0.5
+	# --- giriş holü: iki kat yüksekliğinde cam (zemin + 1. kat), taş portal, saçak
+	var ah: = G + FH   # 8.2
+	w.box(Vector3(ax1 - ax0, ah - 0.2, 0.06), Vector3(cx, (ah - 0.2) * 0.5 + 0.1, zf - 0.04), atrium_g, false)
+	w.box(Vector3(ax1 - ax0 - 0.2, ah - 0.6, 0.02), Vector3(cx, ah * 0.5, zf + 0.25), warm, false)
+	for k in 5:
+		var mx: = ax0 + k * (ax1 - ax0) / 4.0
+		if absf(mx - cx) < 0.5:
+			continue
+		w.box(Vector3(0.07, ah - 0.2, 0.14), Vector3(mx, (ah - 0.2) * 0.5 + 0.1, zf - 0.08), mull, false)
+	for hy in [2.9, G, 6.2]:
+		w.box(Vector3(ax1 - ax0, 0.08, 0.14), Vector3(cx, hy, zf - 0.08), mull, false)
+	# holün içinde görünen kat döşemesi kenarı ve danışma
+	w.box(Vector3(ax1 - ax0 - 0.2, 0.3, 0.3), Vector3(cx, G, zf + 0.2), stone, false)
+	w.box(Vector3(2.0, 1.0, 0.4), Vector3(cx + 1.4, G + 0.5, zf + 0.35), navy, false)
+	# taş portal
+	for ex in [ax0 - 0.35, ax1 + 0.35]:
+		w.box(Vector3(0.7, ah + 0.6, 0.9), Vector3(ex, (ah + 0.6) * 0.5, zf - 0.3), stone, true)
+	w.box(Vector3(ax1 - ax0 + 1.4, 1.2, 0.9), Vector3(cx, ah + 0.6, zf - 0.3), stone, false)
+	# rozet: lacivert disk, altın halka, yıldız
+	var bc: = Vector3(cx, ah + 0.6, zf - 0.78)
+	InteriorBuilder.rot_x_disc(w, 0.58, bc, Tex.color_mat(Color(0.8, 0.65, 0.28), 0.3, 0.85), 0.04)
+	InteriorBuilder.rot_x_disc(w, 0.5, bc + Vector3(0, 0, -0.025), navy, 0.03)
+	w.label("★", bc + Vector3(0, 0.04, -0.05), 90, Color(0.92, 0.78, 0.4), PI, 0)
+	for sx in [-1.0, 1.0]:
+		w.label("EMNİYET" if sx < 0 else "MÜDÜRLÜĞÜ", Vector3(cx + sx * 2.0, ah + 0.6, zf - 0.77), 44, Color(0.08, 0.15, 0.4), PI, 0)
+	# kapı ve saçak
+	w.box(Vector3(2.8, 2.7, 0.12), Vector3(cx, 1.35, zf - 0.07), mull, false)
+	for sx in [-0.62, 0.62]:
+		w.box(Vector3(1.15, 2.55, 0.04), Vector3(cx + sx * 1.15, 1.3, zf - 0.15), Tex.color_mat(Color(0.5, 0.65, 0.78, 0.45), 0.05, 0.3), false)
 	for k in 3:
-		w.box(Vector3(6.0 - k * 0.6, 0.15, 1.2 - k * 0.3), Vector3(cx, 0.075 + k * 0.15, zf - 0.6 + k * 0.15), w.m_concrete, k < 1)
-	w.box(Vector3(8.0, 0.35, 2.3), Vector3(cx, 3.9, zf - 1.15), white, false)
-	w.box(Vector3(8.05, 0.12, 2.35), Vector3(cx, 3.68, zf - 1.15), blue, false)
-	for sx in [-3.6, 3.6]:
-		w.cylinder(0.16, 3.7, Vector3(cx + sx, 1.85, zf - 2.0), white, true)
-	w.box(Vector3(2.8, 2.6, 0.08), Vector3(cx, 1.3, zf - 0.04), dark_glass, false)
-	w.box(Vector3(0.05, 2.6, 0.1), Vector3(cx, 1.3, zf - 0.09), metal, false)
-
-	w.box(Vector3(7.4, 0.8, 0.1), Vector3(cx, 4.55, zf - 2.28), blue, false)
-	w.label("İLÇE EMNİYET MÜDÜRLÜĞÜ", Vector3(cx, 4.55, zf - 2.35), 64, Color(1, 1, 1), PI, 6)
-	w.label("POLİS", Vector3(cx, 11.6, zf - 0.08), 220, Color(0.1, 0.25, 0.65), PI, 10)
-	w.label("155", Vector3(cx + 5.5, 2.8, zf - 0.08), 60, Color(0.1, 0.25, 0.65), PI, 6)
-
+		w.box(Vector3(6.0 - k * 0.6, 0.15, 1.2 - k * 0.3), Vector3(cx, 0.075 + k * 0.15, zf - 0.6 + k * 0.15), conc, k < 1)
+	w.box(Vector3(6.6, 0.28, 2.2), Vector3(cx, 3.55, zf - 1.1), stone, false)
+	w.box(Vector3(6.65, 0.06, 2.25), Vector3(cx, 3.39, zf - 1.1), steel, false)
+	w.box(Vector3(6.66, 0.34, 0.08), Vector3(cx, 3.55, zf - 2.22), navy, false)
+	w.label("GİRİŞ · DANIŞMA · İHBAR · KAYIP", Vector3(cx, 3.55, zf - 2.27), 26, Color(1, 1, 1), PI, 0)
+	for lx in [-2.4, -0.8, 0.8, 2.4]:
+		w.box(Vector3(0.35, 0.02, 0.35), Vector3(cx + lx, 3.35, zf - 1.1), led, false)
+	for sx in [-1.0, 1.0]:
+		StationFloors._seg(w, Vector3(cx + sx * 3.0, 3.55, zf - 2.1), Vector3(cx + sx * 2.6, 5.4, zf - 0.05), 0.03, steel)
+	w.label("155", Vector3(cx + 4.3, 2.4, zf - 0.04), 70, Color(0.08, 0.2, 0.55), PI, 4)
+	# sağ zemin: halk hizmetleri vitrinleri (aydınlık) ve nöbetçi kulübesi
+	for k in 3:
+		var wx: = ax1 + 1.6 + k * 2.6
+		if wx > x1 - 2.2:
+			break
+		w.box(Vector3(1.9, 2.6, 0.05), Vector3(wx, 1.85, zf - 0.03), glass, false)
+		w.box(Vector3(1.8, 2.5, 0.02), Vector3(wx, 1.85, zf + 0.02), warm, false)
+		w.box(Vector3(2.1, 0.12, 0.25), Vector3(wx, 0.5, zf - 0.12), stone_d, false)
+	w.box(Vector3(1.6, 2.4, 1.6), Vector3(x1 - 0.3, 1.2, zf - 1.1), stone)
+	w.box(Vector3(1.62, 0.7, 1.62), Vector3(x1 - 0.3, 1.65, zf - 1.1), glass, false)
+	w.box(Vector3(1.8, 0.15, 1.8), Vector3(x1 - 0.3, 2.47, zf - 1.1), navy, false)
+	w.label("NÖBETÇİ", Vector3(x1 - 0.3, 2.2, zf - 1.92), 18, Color(1, 1, 1), PI, 0)
+	# --- üst katlar: cam bantlar, taş dikey kanatlar (ön ve batı cephe)
+	for f in 3:
+		var y0: = G + f * FH
+		var ops: = f == 2
+		for seg in [[x0 + 0.5, ax0 - 0.7], [ax1 + 0.7, x1 - 0.5]] if f == 0 else [[x0 + 0.5, x1 - 0.5]]:
+			var s0: float = seg[0]
+			var s1: float = seg[1]
+			w.box(Vector3(s1 - s0, 2.5, 0.06), Vector3((s0 + s1) * 0.5, y0 + 1.55, zf - 0.03), glass, false)
+			w.box(Vector3(s1 - s0, 0.08, 0.16), Vector3((s0 + s1) * 0.5, y0 + 0.3, zf - 0.08), mull, false)
+			# aydınlık ofis pencereleri
+			var nwin: = int((s1 - s0) / 1.75)
+			for k in nwin:
+				if (k * 5 + f * 3) % 4 == 0:
+					w.box(Vector3(1.4, 2.3, 0.02), Vector3(s0 + 0.875 + k * 1.75, y0 + 1.55, zf + 0.0), warm, false)
+		# batı cephe (köşe)
+		w.box(Vector3(0.06, 2.5, depth - 1.0), Vector3(x0 - 0.03, y0 + 1.55, zc), glass, false)
+		if ops:
+			for k in 4:
+				w.box(Vector3(wdt - 0.8, 0.12, 0.42), Vector3(cx, y0 + 0.75 + k * 0.55, zf - 0.32), louvre, false)
+				w.box(Vector3(0.42, 0.12, depth - 1.0), Vector3(x0 - 0.32, y0 + 0.75 + k * 0.55, zc), louvre, false)
+	# 2. kat (müdürlük): çıkma balkon, cam korkuluk
+	var by: = G + FH
+	w.box(Vector3(10.0, 0.25, 1.3), Vector3(cx, by + 0.05, zf - 0.65), stone, false)
+	w.box(Vector3(10.0, 1.0, 0.04), Vector3(cx, by + 0.7, zf - 1.28), Tex.color_mat(Color(0.7, 0.82, 0.9, 0.3), 0.05, 0.3), false)
+	w.box(Vector3(10.05, 0.06, 0.08), Vector3(cx, by + 1.22, zf - 1.28), steel, false)
+	# dikey taş kanatlar
+	var fx: = x0 + 0.35
+	while fx < x1:
+		if not (fx > ax0 - 0.8 and fx < ax1 + 0.8):
+			w.box(Vector3(0.24, top - G, 0.6), Vector3(fx, (G + top) * 0.5, zf - 0.3), stone, false)
+		else:
+			w.box(Vector3(0.24, top - ah - 1.2, 0.6), Vector3(fx, (ah + 1.2 + top) * 0.5, zf - 0.3), stone, false)
+		fx += 1.75
+	var fz: = zf + 0.6
+	while fz < zf + depth:
+		w.box(Vector3(0.6, top - G, 0.24), Vector3(x0 - 0.3, (G + top) * 0.5, fz), stone, false)
+		fz += 1.75
+	# kat ayrım bantları ve LED şeritler
+	for y in [G, G + FH, G + FH * 2.0]:
+		w.box(Vector3(wdt + 0.1, 0.3, 0.12), Vector3(cx, y + 0.05, zf - 0.62), stone, false)
+	w.box(Vector3(wdt + 0.1, 0.06, 0.06), Vector3(cx, G + FH * 2.0 + 0.24, zf - 0.7), blue_led, false)
+	w.box(Vector3(0.06, 0.06, depth), Vector3(x0 - 0.7, G + FH * 2.0 + 0.24, zc), blue_led, false)
+	# --- taç / parapet: "POLİS" ve kurum adı
+	w.box(Vector3(wdt + 0.6, 1.1, depth + 0.6), Vector3(cx, top + 0.55, zc), navy, false)
+	w.box(Vector3(wdt + 0.62, 0.06, 0.06), Vector3(cx, top + 1.08, zf - 0.32), blue_led, false)
+	w.label("POLİS", Vector3(cx - 5.2, top + 0.55, zf - 0.32), 150, Color(1, 1, 1), PI, 0)
+	w.label("EMNİYET MÜDÜRLÜĞÜ", Vector3(cx + 3.4, top + 0.55, zf - 0.32), 80, Color(0.92, 0.82, 0.5), PI, 0)
+	w.label("POLİS", Vector3(x0 - 0.32, top + 0.55, zc), 150, Color(1, 1, 1), - PI * 0.5, 0)
+	# --- çatı: helipad, telsiz direği, çanaklar, klima
+	var hp: = Vector3(cx + 2.0, top + 1.12, zc + 3.0)
+	w.box(Vector3(wdt - 0.4, 0.05, depth - 0.4), Vector3(cx, top + 1.08, zc), w.m_roof, false)
+	w.cylinder(4.2, 0.05, hp, Tex.color_mat(Color(0.25, 0.26, 0.28), 0.9))
+	w.cylinder(3.85, 0.02, hp + Vector3(0, 0.035, 0), Tex.color_mat(Color(0.95, 0.95, 0.95), 0.7))
+	w.cylinder(3.7, 0.025, hp + Vector3(0, 0.045, 0), Tex.color_mat(Color(0.25, 0.26, 0.28), 0.9))
+	w.label("H", hp + Vector3(0, 0.08, 0), 520, Color(1, 1, 1), 0.0, 0).rotation.x = - PI * 0.5
+	w.cylinder(0.14, 10.0, Vector3(x1 - 2.0, top + 6.0, zc + 7.5), metal)
+	for k in 4:
+		w.box(Vector3(1.8 - k * 0.35, 0.05, 0.05), Vector3(x1 - 2.0, top + 3.0 + k * 2.0, zc + 7.5), metal, false)
+	w.sphere(0.16, Vector3(x1 - 2.0, top + 11.1, zc + 7.5), Tex.emissive_mat(Color(1.0, 0.1, 0.1), 2.5))
+	for k in 2:
+		w.prop(Bldg.sat_dish(), Transform3D(Basis(Vector3.UP, PI * 0.8), Vector3(x0 + 2.5 + k * 1.6, top + 1.1, zc + 7.0)).scaled_local(Vector3(2.2, 2.2, 2.2)))
+	for k in 4:
+		w.prop(Bldg.ac_unit(), Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(x0 + 1.5, top + 1.1, zc - 6.0 + k * 1.2)))
+	# --- bayraklar (kaldırımın arkası, giriş iki yanında)
 	var red: = Tex.color_mat(Color(0.82, 0.05, 0.08), 0.8)
 	var wht: = Tex.color_mat(Color(0.98, 0.98, 0.98), 0.8)
-	for px in [x0 + 2.0, x1 - 2.0]:
-		var base: = Vector3(px, 0, zf - 1.6)
-		w.cylinder(0.07, 8.0, base + Vector3(0, 4.0, 0), metal, true)
-		w.sphere(0.1, base + Vector3(0, 8.05, 0), Tex.color_mat(Color(0.85, 0.7, 0.2), 0.3, 0.8))
-		var fc: = base + Vector3(0.95, 7.2, 0)
+	for pk in [[ax0 - 1.6, true], [ax1 + 1.6, true]]:
+		var base: = Vector3(pk[0], 0, zf - 1.9)
+		w.cylinder(0.07, 9.0, base + Vector3(0, 4.5, 0), metal, true)
+		w.sphere(0.1, base + Vector3(0, 9.05, 0), Tex.color_mat(Color(0.85, 0.7, 0.2), 0.3, 0.8))
+		var fc: = base + Vector3(0.95, 8.2, 0)
 		w.box(Vector3(1.8, 1.2, 0.02), fc, red, false)
 		for sz in [-1.0, 1.0]:
 			rot_x_disc(w, 0.3, fc + Vector3(-0.25, 0, sz * 0.012), wht, 0.004)
 			rot_x_disc(w, 0.24, fc + Vector3(-0.18, 0, sz * 0.016), red, 0.004)
 			w.label("★", fc + Vector3(0.18, 0, sz * 0.02), 40, Color(1, 1, 1), 0.0 if sz > 0 else PI, 0)
-
-	w.box(Vector3(1.6, 2.4, 1.6), Vector3(x1 - 0.3, 1.2, zf - 1.1), white)
-	w.box(Vector3(1.62, 0.6, 1.62), Vector3(x1 - 0.3, 1.6, zf - 1.1), dark_glass, false)
-	w.box(Vector3(1.8, 0.15, 1.8), Vector3(x1 - 0.3, 2.47, zf - 1.1), blue, false)
+	# kaldırım kenarı babaları
 	var x: = x0 + 1.0
 	while x < x1 - 1.5:
-		if absf(x - cx) > 3.4:
+		if absf(x - cx) > 3.4 and x > gx1 + 0.4:
 			w.cylinder(0.12, 0.8, Vector3(x, 0.4, WorldBuilder.MAIN_HALF + 0.45), Tex.color_mat(Color(0.15, 0.15, 0.17), 0.5, 0.4), true)
 		x += 2.2
+	for px in [x0 + 0.4, x1 - 0.4]:
+		w.box(Vector3(0.18, 0.15, 0.35), Vector3(px, G - 0.2, zf - 0.25), Tex.color_mat(Color(0.95, 0.95, 0.95), 0.4), false)
 	var l: = OmniLight3D.new()
-	l.position = Vector3(cx, 3.4, zf - 1.2)
-	l.omni_range = 7.0
-	l.light_energy = 0.9
+	l.position = Vector3(cx, 3.2, zf - 1.2)
+	l.omni_range = 8.0
+	l.light_energy = 1.0
 	l.light_color = Color(0.85, 0.92, 1.0)
 	w.geo_root.add_child(l)
-	# v0.26: çatıda telsiz anteni ve çanaklar, cephede mavi LED şerit ve kameralar, kapı önünde X-ray turnike işareti
-	w.cylinder(0.12, 9.0, Vector3(x1 - 3.0, 18.0, zc + 4.0), metal)
-	for k in 4:
-		w.box(Vector3(1.6 - k * 0.3, 0.05, 0.05), Vector3(x1 - 3.0, 15.0 + k * 2.0, zc + 4.0), metal, false)
-	w.sphere(0.15, Vector3(x1 - 3.0, 22.6, zc + 4.0), Tex.emissive_mat(Color(1.0, 0.1, 0.1), 2.5))
-	for k in 2:
-		w.cylinder(0.7, 0.12, Vector3(x0 + 4.0 + k * 2.2, 14.2, zc + 3.0), Tex.color_mat(Color(0.9, 0.9, 0.92), 0.4), false)
-		w.box(Vector3(0.1, 0.8, 0.1), Vector3(x0 + 4.0 + k * 2.2, 13.8, zc + 3.0), metal, false)
-	w.box(Vector3(wdt + 0.1, 0.08, 0.06), Vector3(cx, 12.9, zf - 0.05), Tex.emissive_mat(Color(0.15, 0.4, 1.0), 2.0), false)
-	for px in [x0 + 0.4, x1 - 0.4]:
-		w.box(Vector3(0.18, 0.15, 0.35), Vector3(px, 3.7, zf - 0.25), Tex.color_mat(Color(0.95, 0.95, 0.95), 0.4), false)
-	w.label("7/24 AÇIK · İHBAR 155 · KAYIP EŞYA · RUHSAT", Vector3(cx, 3.3, zf - 2.33), 26, Color(0.85, 0.9, 1.0), PI, 3)
+	var l2: = OmniLight3D.new()
+	l2.position = Vector3((x0 + gx1) * 0.5, 3.4, zf + 2.5)
+	l2.omni_range = 7.0
+	l2.light_energy = 0.8
+	l2.light_color = Color(0.95, 0.97, 1.0)
+	w.geo_root.add_child(l2)
 	w.points["karakol"] = Vector3(cx, 0.3, 5.0)
 	w.points["pd_door_out"] = Vector3(cx, 0, zf - 1.3)
 	w.points["pd_parking"] = [[Vector3(91.0, 0.3, 5.6), PI * 0.5, "polis"], [Vector3(96.2, 0.3, 5.6), PI * 0.5, "zirhli"]]
 	w.shop_labels["Karakol"] = Vector3(cx, 0, zf)
 
 
+## v0.44.5: giriş katı baştan tasarlandı (StationGround): geniş danışma salonu, ferah bekleme salonu girişi,
+## büyütülmüş nezarethane, girişte X-ray ve emanet odası; eski cephanelik kaldırıldı.
 static func build_station_interior(w: WorldBuilder) -> void :
-	var o: = PD_O
-	var H: = 3.2
-	var floor_m: = Tex.pbr("tiles", Vector3(0.8, 0.8, 0.8), Tex.tiles(Color(0.82, 0.83, 0.84), Color(0.66, 0.68, 0.7)), 1.0)
-	var upper: = Tex.color_mat(Color(0.93, 0.93, 0.9), 0.9)
-	var lower: = Tex.color_mat(Color(0.55, 0.66, 0.78), 0.7)
-	var blue: = Tex.color_mat(Color(0.08, 0.2, 0.55), 0.45)
-	var wood: = Tex.color_mat(Color(0.45, 0.32, 0.2), 0.6)
-	var metal: = Tex.color_mat(Color(0.6, 0.62, 0.65), 0.3, 0.8)
-	var dark: = Tex.color_mat(Color(0.08, 0.08, 0.09), 0.4)
-	var glass: = Tex.color_mat(Color(0.65, 0.8, 0.9, 0.25), 0.03)
-	var bars: = Tex.color_mat(Color(0.25, 0.27, 0.3), 0.35, 0.85)
-	var concrete: Material = w.m_concrete
-	w.box(Vector3(24.4, 0.2, 18.4), o + Vector3(0, -0.1, 0), floor_m)
-	w.box(Vector3(24.4, 0.6, 18.4), o + Vector3(0, H + 0.3, 0), upper, true)
+	StationGround.build(w)
 
-	for seg in [[Vector3(-12, 0, -9), Vector3(12, 0, -9)], [Vector3(-12, 0, 9), Vector3(12, 0, 9)], [Vector3(-12, 0, -9), Vector3(-12, 0, 9)], [Vector3(12, 0, -9), Vector3(12, 0, 9)]]:
-		# v0.26: doğu duvarında ek bina (operasyon kanadı) kapısı
-		wall(w, o + seg[0], o + seg[1], H, upper, [[7.4, 9.6]] if seg[0].x == 12 else [], 0.3)
-		var a: Vector3 = seg[0]
-		var b: Vector3 = seg[1]
-		var mid: = (a + b) * 0.5
-		var inward: = - mid.normalized() * 0.16
-		var along_x: = absf(b.x - a.x) > 0.1
-		var sz: = Vector3(absf(b.x - a.x), 1.2, 0.02) if along_x else Vector3(0.02, 1.2, absf(b.z - a.z))
-		w.box(sz, o + mid + Vector3(inward.x if not along_x else 0.0, 0.6, inward.z if along_x else 0.0), lower, false)
 
-	w.box(Vector3(1.8, 2.4, 0.05), o + Vector3(-4, 1.2, 8.83), Tex.color_mat(Color(0.15, 0.2, 0.25, 0.9), 0.05), false)
-
-	for sx in [-0.55, 0.55]:
-		w.box(Vector3(0.12, 2.1, 0.45), o + Vector3(-4 + sx, 1.05, 7.6), Tex.color_mat(Color(0.75, 0.75, 0.72), 0.5), false)
-	w.box(Vector3(1.22, 0.15, 0.45), o + Vector3(-4, 2.15, 7.6), Tex.color_mat(Color(0.75, 0.75, 0.72), 0.5), false)
-	w.box(Vector3(0.3, 0.05, 0.05), o + Vector3(-4, 2.1, 7.37), Tex.emissive_mat(Color(0.2, 1.0, 0.3), 1.5), false)
-
-	w.box(Vector3(13.0, 1.1, 0.7), o + Vector3(-5.5, 0.55, 2.0), Tex.color_mat(Color(0.85, 0.85, 0.83), 0.4))
-	w.box(Vector3(13.0, 0.05, 0.8), o + Vector3(-5.5, 1.12, 2.0), wood, false)
-	w.box(Vector3(13.0, 1.0, 0.03), o + Vector3(-5.5, 1.75, 2.15), glass, false)
-	w.box(Vector3(13.0, 0.2, 0.7), o + Vector3(-5.5, 0.1, 2.0), blue, false)
-	w.box(Vector3(5.0, 0.45, 0.06), o + Vector3(-3.0, 2.65, 2.3), blue, false)
-	w.label("DANIŞMA — NÖBETÇİ AMİRLİĞİ", o + Vector3(-3.0, 2.65, 2.34), 34, Color(1, 1, 1), 0.0, 4)
-
-	w.box(Vector3(0.3, 1.0, 0.3), o + Vector3(1.4, 0.5, 2.0), metal)
-	w.box(Vector3(0.3, 1.0, 0.3), o + Vector3(3.7, 0.5, 2.0), metal)
-	w.box(Vector3(2.0, 0.05, 0.05), o + Vector3(2.55, 0.95, 2.0), Tex.color_mat(Color(0.85, 0.1, 0.1)), false)
-	w.label("PERSONEL DIŞINDA\nGİRİLMEZ", o + Vector3(2.55, 1.55, 2.12), 26, Color(0.95, 0.2, 0.15), 0.0, 5)
-
-	wall(w, o + Vector3(4, 0, 0), o + Vector3(4, 0, 9), H, upper)
-	wall(w, o + Vector3(4, 0, -9), o + Vector3(4, 0, -3), H, upper)
-
-	w.box(Vector3(1.0, H, 0.12), o + Vector3(4.5, H * 0.5, -3), upper)
-	w.box(Vector3(6.0, H, 0.06), o + Vector3(9.0, H * 0.5, -3), glass)
-	w.box(Vector3(6.0, 0.08, 0.1), o + Vector3(9.0, 1.0, -3), metal, false)
-	w.label("KOMİSER", o + Vector3(5.5, 2.4, -2.94), 26, Color(0.1, 0.2, 0.5), 0.0, 3)
-
-	wall(w, o + Vector3(-7, 0, -9), o + Vector3(-7, 0, -4), H, upper, [[3.8, 4.8]])
-	wall(w, o + Vector3(-12, 0, -4), o + Vector3(-7, 0, -4), H, upper)
-	w.label("EMANET", o + Vector3(-6.92, 2.4, -4.7), 26, Color(0.1, 0.2, 0.5), PI * 0.5, 3)
-	w.box(Vector3(0.5, 2.2, 3.6), o + Vector3(-11.6, 1.1, -6.6), metal)
-	for k in 1:
-		for lvl in 4:
-			for b in 4:
-				w.box(Vector3(0.4, 0.3, 0.45), o + Vector3(-11.6, 0.35 + lvl * 0.55, -8.0 + b * 0.9), Tex.color_mat(Color(0.7, 0.58, 0.4) if (lvl + b) % 3 else Color(0.55, 0.45, 0.32)), false)
-
-	for xw in [6.8, 9.4]:
-		wall(w, o + Vector3(xw, 0, 3.5), o + Vector3(xw, 0, 9), H, concrete, [], 0.2)
-	var bx: = 4.25
-	while bx < 11.95:
-		var in_door: = bx > 4.85 and bx < 6.15
-		if not in_door:
-			w.cylinder(0.025, H, o + Vector3(bx, H * 0.5, 3.5), bars)
-		bx += 0.16
-	w.box(Vector3(7.8, 0.08, 0.08), o + Vector3(8.1, 2.2, 3.5), bars, false)
-	w.box(Vector3(7.8, 0.08, 0.08), o + Vector3(8.1, 0.15, 3.5), bars, false)
-
-	w.box(Vector3(0.62, H, 0.1), o + Vector3(4.53, H * 0.5, 3.5), bars, false)
-	_collider(w, Vector3(0.62, H, 0.1), o + Vector3(4.53, H * 0.5, 3.5))
-	_collider(w, Vector3(5.85, H, 0.1), o + Vector3(9.075, H * 0.5, 3.5))
-	for cxk in [5.5, 8.1, 10.7]:
-		w.box(Vector3(2.3, 0.45, 0.6), o + Vector3(cxk, 0.225, 8.6), concrete)
-		w.box(Vector3(0.5, 0.06, 0.3), o + Vector3(cxk - 0.6, 0.48, 8.6), Tex.color_mat(Color(0.35, 0.33, 0.3)), false)
-	w.label("NEZARETHANE", o + Vector3(8.1, 2.75, 3.42), 30, Color(0.95, 0.85, 0.3), PI, 5)
-
-	var door: = StaticBody3D.new()
-	door.name = "HucreKapisi"
-	door.collision_layer = 1
-	var dcs: = CollisionShape3D.new()
-	var dsh: = BoxShape3D.new()
-	dsh.size = Vector3(1.3, H, 0.12)
-	dcs.shape = dsh
-	door.add_child(dcs)
-	var k2: = 0.0
-	while k2 < 1.25:
-		var mi: = MeshInstance3D.new()
-		var cm: = CylinderMesh.new()
-		cm.top_radius = 0.025
-		cm.bottom_radius = 0.025
-		cm.height = H
-		cm.radial_segments = 6
-		mi.mesh = cm
-		mi.material_override = bars
-		mi.position = Vector3(-0.6 + k2, 0, 0)
-		door.add_child(mi)
-		k2 += 0.16
-	var lock: = MeshInstance3D.new()
-	var lb: = BoxMesh.new()
-	lb.size = Vector3(0.18, 0.25, 0.12)
-	lock.mesh = lb
-	lock.material_override = metal
-	lock.position = Vector3(0.5, -0.4, 0)
-	door.add_child(lock)
-	door.position = o + Vector3(5.5, H * 0.5, 3.5)
-	w.geo_root.add_child(door)
-	w.set_meta("cell_door", door)
-
-	for dp in [Vector3(-4.0, 0, -1.2), Vector3(-0.6, 0, -1.2), Vector3(-4.0, 0, -6.0), Vector3(-0.6, 0, -6.0)]:
-		w.box(Vector3(1.6, 0.05, 0.8), o + dp + Vector3(0, 0.75, 0), wood, true)
-		w.box(Vector3(1.55, 0.72, 0.04), o + dp + Vector3(0, 0.37, -0.36), wood, false)
-		w.box(Vector3(0.55, 0.38, 0.05), o + dp + Vector3(0, 1.0, -0.2), dark, false)
-		w.box(Vector3(0.5, 0.32, 0.01), o + dp + Vector3(0, 1.0, -0.17), Tex.emissive_mat(Color(0.3, 0.55, 0.9), 0.7), false)
-		w.box(Vector3(0.45, 0.02, 0.15), o + dp + Vector3(0, 0.785, 0.1), dark, false)
-		w.box(Vector3(0.3, 0.06, 0.22), o + dp + Vector3(0.55, 0.8, 0.0), Tex.color_mat(Color(0.95, 0.95, 0.9)), false)
-		w.box(Vector3(0.48, 0.05, 0.48), o + dp + Vector3(0, 0.47, 0.75), Tex.color_mat(Color(0.12, 0.12, 0.14)), false)
-		w.box(Vector3(0.48, 0.55, 0.05), o + dp + Vector3(0, 0.78, 0.98), Tex.color_mat(Color(0.12, 0.12, 0.14)), false)
-	for k in 4:
-		w.box(Vector3(0.5, 1.35, 0.6), o + Vector3(-5.5 + k * 0.55, 0.675, -8.6), Tex.color_mat(Color(0.55, 0.57, 0.6), 0.4, 0.6))
-
-	w.box(Vector3(0.04, 1.4, 3.2), o + Vector3(3.88, 1.75, -6.0), Tex.color_mat(Color(0.97, 0.97, 0.95), 0.3), false)
-	w.label("ÇAKALLAR\nYokuşbaşı", o + Vector3(3.85, 2.25, -6.0), 26, Color(0.75, 0.1, 0.1), - PI * 0.5, 0)
-	for p in [Vector3(0, 1.75, -6.0), Vector3(0, 1.35, -7.0), Vector3(0, 1.35, -5.0), Vector3(0, 1.35, -6.0)]:
-		w.box(Vector3(0.02, 0.28, 0.22), o + Vector3(3.86, 0, 0) + p, Tex.color_mat(Color(0.55, 0.5, 0.45)), false)
-	w.label("NECMİ?", o + Vector3(3.84, 1.55, -6.0), 16, Color(0.1, 0.1, 0.1), - PI * 0.5, 0)
-
-	w.box(Vector3(2.0, 0.06, 0.95), o + Vector3(8.0, 0.78, -6.6), Tex.color_mat(Color(0.3, 0.18, 0.1), 0.4), true)
-	w.box(Vector3(1.95, 0.74, 0.05), o + Vector3(8.0, 0.39, -6.2), Tex.color_mat(Color(0.3, 0.18, 0.1), 0.4), false)
-	w.box(Vector3(0.6, 0.1, 0.6), o + Vector3(8.0, 0.5, -7.5), Tex.color_mat(Color(0.1, 0.06, 0.04), 0.5), false)
-	w.box(Vector3(0.6, 0.85, 0.12), o + Vector3(8.0, 0.95, -7.85), Tex.color_mat(Color(0.1, 0.06, 0.04), 0.5), false)
-	w.box(Vector3(0.32, 0.2, 0.05), o + Vector3(8.0, 0.92, -6.75), Tex.color_mat(Color(0.75, 0.6, 0.3), 0.3, 0.7), false)
-	w.box(Vector3(1.8, 2.2, 0.4), o + Vector3(10.5, 1.1, -8.7), Tex.color_mat(Color(0.3, 0.18, 0.1), 0.5))
-	for lvl in 4:
-		for k in 8:
-			w.box(Vector3(0.12, 0.35, 0.28), o + Vector3(9.8 + k * 0.2, 0.4 + lvl * 0.5, -8.5), Tex.color_mat(Color.from_hsv(k * 0.11 + lvl * 0.3, 0.45, 0.45)), false)
-	w.cylinder(0.025, 2.2, o + Vector3(6.0, 1.1, -8.4), Tex.color_mat(Color(0.85, 0.7, 0.2), 0.3, 0.8))
-	w.box(Vector3(0.03, 0.9, 1.3), o + Vector3(6.0, 1.7, -7.75), Tex.color_mat(Color(0.82, 0.05, 0.08), 0.8), false)
-	w.label("★", o + Vector3(6.03, 1.7, -7.6), 40, Color(1, 1, 1), PI * 0.5, 0)
-
-	for row in 2:
-		var zr: = 4.2 + row * 2.4
-		w.box(Vector3(0.5, 0.06, 2.4), o + Vector3(-11.3, 0.45, zr), metal, true)
-		w.box(Vector3(0.06, 0.5, 2.4), o + Vector3(-11.55, 0.75, zr), metal, false)
-		w.box(Vector3(0.4, 0.42, 0.06), o + Vector3(-11.3, 0.21, zr - 1.1), metal, false)
-		w.box(Vector3(0.4, 0.42, 0.06), o + Vector3(-11.3, 0.21, zr + 1.1), metal, false)
-		for k in 3:
-			w.seats.append([o + Vector3(-11.25, 0, zr - 0.8 + k * 0.8), PI * 0.5, "pd_lobby"])
-	w.box(Vector3(0.04, 1.3, 2.4), o + Vector3(3.86, 1.65, 6.0), Tex.color_mat(Color(0.55, 0.42, 0.28), 0.9), false)
-	w.label("ARANANLAR", o + Vector3(3.83, 2.15, 6.0), 30, Color(0.75, 0.08, 0.08), - PI * 0.5, 3)
-	var wanted_lbl: = w.label("—", o + Vector3(3.83, 1.5, 6.0), 18, Color(0.1, 0.1, 0.1), - PI * 0.5, 0)
-	wanted_lbl.width = 220
-	wanted_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	w.set_meta("wanted_board", wanted_lbl)
-	w.box(Vector3(0.35, 1.2, 0.35), o + Vector3(-11.6, 0.6, 1.2) + Vector3(0, 0, 7.0), Tex.color_mat(Color(0.92, 0.92, 0.9)), true)
-	w.cylinder(0.14, 0.4, o + Vector3(-11.6, 1.4, 8.2), Tex.color_mat(Color(0.5, 0.7, 0.95, 0.6), 0.05))
-
-	for lp in [Vector3(-6, 0, 5.5), Vector3(0, 0, 5.5), Vector3(-6, 0, -1.5), Vector3(0, 0, -1.5), Vector3(-6, 0, -6.5), Vector3(0, 0, -6.5), Vector3(8, 0, -6), Vector3(8, 0, 1.6), Vector3(8, 0, 6.2)]:
-		w.box(Vector3(1.2, 0.04, 0.3), o + lp + Vector3(0, H - 0.03, 0), Tex.emissive_mat(Color(0.92, 0.97, 1.0), 1.6), false)
-	omni(w, o + Vector3(-4, H - 0.4, 5.5), 9.0, 1.2, Color(0.93, 0.97, 1.0))
-	omni(w, o + Vector3(-4, H - 0.4, -3.5), 10.0, 1.15, Color(0.93, 0.97, 1.0))
-	omni(w, o + Vector3(8, H - 0.4, 4.0), 7.0, 0.8, Color(0.9, 0.95, 1.0))
-	omni(w, o + Vector3(8, H - 0.4, -6.0), 5.5, 1.0, Color(1.0, 0.95, 0.85))
-	w.points["pd_spawn"] = o + Vector3(-4, 0.2, 7.2)
-	w.points["pd_exit"] = o + Vector3(-4, 0, 8.3)
-	w.points["pd_desk"] = o + Vector3(-3.0, 0, 2.9)
-	w.points["pd_cell"] = o + Vector3(5.5, 0.2, 6.6)
-	_station_annex(w, o, H, floor_m, upper, lower, blue, wood, metal, dark, bars)
-
-## v0.26: Emniyet'in operasyon kanadı (doğu ek bina): koridor, sorgu odası + aynalı gözlem odası,
-## kamera izleme / operasyon merkezi (ekran duvarı, şehir haritası), cephanelik, delil odası, K-9 köşesi.
-static func _station_annex(w: WorldBuilder, o: Vector3, H: float, floor_m: Material, upper: Material, lower: Material, blue: Material,
-		wood: Material, metal: Material, dark: Material, bars: Material) -> void :
-	var ax0: = 12.0
-	var ax1: = 23.4
-	w.box(Vector3(ax1 - ax0, 0.2, 18.4), o + Vector3((ax0 + ax1) * 0.5, -0.1, 0), floor_m)
-	w.box(Vector3(ax1 - ax0 + 0.2, 0.6, 18.4), o + Vector3((ax0 + ax1) * 0.5, H + 0.3, 0), upper, true)
-	wall(w, o + Vector3(ax0, 0, -9), o + Vector3(ax1, 0, -9), H, upper, [], 0.3)
-	wall(w, o + Vector3(ax0, 0, 9), o + Vector3(ax1, 0, 9), H, upper, [], 0.3)
-	wall(w, o + Vector3(ax1, 0, -9), o + Vector3(ax1, 0, 9), H, upper, [], 0.3)
-	# koridor duvarları (z ±1.6), oda kapıları
-	wall(w, o + Vector3(ax0, 0, -1.6), o + Vector3(ax1, 0, -1.6), H, upper, [[1.2, 2.2], [7.0, 8.0]])
-	wall(w, o + Vector3(ax0, 0, 1.6), o + Vector3(ax1, 0, 1.6), H, upper, [[1.2, 2.2], [7.0, 8.0]])
-	w.box(Vector3(ax1 - ax0, 0.02, 1.2), o + Vector3((ax0 + ax1) * 0.5, 0.005, 0), blue, false)
-	w.label("OPERASYON KANADI", o + Vector3(ax0 + 0.2, 2.6, 0), 34, Color(0.1, 0.2, 0.55), PI * 0.5, 4)
-	# --- kuzey: sorgu odası (x 12–17.6) ve gözlem odası (17.6–23.4), arada aynalı cam
-	var mirror: = Tex.color_mat(Color(0.55, 0.6, 0.65, 0.55), 0.02, 1.0)
-	mirror.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	wall(w, o + Vector3(17.6, 0, -9), o + Vector3(17.6, 0, -1.6), H, Tex.color_mat(Color(0.5, 0.52, 0.55), 0.7), [[2.0, 5.4]], 0.2, true)
-	w.box(Vector3(0.05, 1.6, 3.4), o + Vector3(17.6, 1.6, -5.3), mirror, false)
-	_collider(w, Vector3(0.2, H, 3.4), o + Vector3(17.6, H * 0.5, -5.3))
-	var grey: = Tex.color_mat(Color(0.38, 0.4, 0.42), 0.8)
-	w.box(Vector3(1.6, 0.06, 0.9), o + Vector3(14.8, 0.76, -5.3), metal, true)
-	w.box(Vector3(0.08, 0.74, 0.08), o + Vector3(14.8, 0.37, -5.3), metal, false)
-	for cz in [-6.2, -4.4]:
-		w.box(Vector3(0.45, 0.05, 0.45), o + Vector3(14.8, 0.46, cz), grey, false)
-		w.box(Vector3(0.45, 0.5, 0.05), o + Vector3(14.8, 0.72, cz + (-0.22 if cz < -5.3 else 0.22)), grey, false)
-	w.box(Vector3(0.12, 0.1, 0.06), o + Vector3(14.9, 0.81, -5.3), Tex.color_mat(Color(0.7, 0.7, 0.72), 0.3, 0.9), false)
-	w.cylinder(0.25, 0.25, o + Vector3(14.8, H - 0.6, -5.3), Tex.color_mat(Color(0.15, 0.15, 0.15), 0.5))
-	w.box(Vector3(0.12, 0.1, 0.12), o + Vector3(12.4, H - 0.4, -8.6), Tex.color_mat(Color(0.95, 0.95, 0.95), 0.4), false)
-	w.label("SORGU 1", o + Vector3(14.8, 2.5, -1.75), 30, Color(0.1, 0.1, 0.12), PI, 3)
-	# gözlem odası: ekranlar, kayıt cihazı, sandalyeler
-	w.box(Vector3(0.6, 0.75, 3.0), o + Vector3(18.4, 0.38, -5.3), wood, true)
-	for k in 2:
-		w.box(Vector3(0.05, 0.4, 0.6), o + Vector3(18.2, 1.0, -6.0 + k * 1.4), dark, false)
-		w.box(Vector3(0.02, 0.34, 0.54), o + Vector3(18.17, 1.0, -6.0 + k * 1.4), Tex.emissive_mat(Color(0.35, 0.55, 0.45), 0.7), false)
-	w.label("GÖZLEM", o + Vector3(20.5, 2.5, -1.75), 30, Color(0.1, 0.1, 0.12), PI, 3)
-	# --- güney: operasyon / kamera merkezi (x 12–18) ve cephanelik (18–23.4)
-	wall(w, o + Vector3(18.0, 0, 1.6), o + Vector3(18.0, 0, 9), H, upper, [], 0.2)
-	for r in 3:
-		for c in 4:
-			var sp: = o + Vector3(12.2, 1.0 + r * 0.62, 3.4 + c * 1.15)
-			w.box(Vector3(0.06, 0.56, 1.05), sp, dark, false)
-			w.box(Vector3(0.02, 0.5, 0.98), sp + Vector3(0.04, 0, 0), Tex.emissive_mat(Color.from_hsv(0.55 + (r * 4 + c) * 0.013, 0.35, 0.75), 0.9), false)
-	w.box(Vector3(1.0, 0.06, 4.6), o + Vector3(13.4, 0.76, 5.1), Tex.color_mat(Color(0.2, 0.22, 0.25), 0.4), true)
-	for k in 3:
-		w.box(Vector3(0.05, 0.25, 0.4), o + Vector3(13.2, 0.95, 3.6 + k * 1.5), dark, false)
-		w.box(Vector3(0.45, 0.05, 0.45), o + Vector3(14.3, 0.46, 3.6 + k * 1.5), Tex.color_mat(Color(0.1, 0.1, 0.12), 0.6), false)
-	# şehir haritası (bölge sahipleri renkli işaretlerle)
-	w.box(Vector3(3.2, 1.8, 0.04), o + Vector3(15.4, 1.7, 8.8), Tex.color_mat(Color(0.86, 0.85, 0.78), 0.9), false)
+static func _plant(w: WorldBuilder, p: Vector3, big: bool = true) -> void:
+	var pot: = Tex.color_mat(Color(0.62, 0.32, 0.2), 0.8)
+	var leaf: = Tex.color_mat(Color(0.18, 0.42, 0.16), 0.7)
+	var leaf2: = Tex.color_mat(Color(0.25, 0.52, 0.2), 0.7)
+	var hgt: = 1.35 if big else 0.75
+	w.cylinder(0.22, 0.42, p + Vector3(0, 0.21, 0), pot, true, 0.26)
+	w.cylinder(0.21, 0.02, p + Vector3(0, 0.42, 0), Tex.color_mat(Color(0.2, 0.14, 0.1)))
+	w.cylinder(0.025, hgt - 0.4, p + Vector3(0, 0.42 + (hgt - 0.4) * 0.5, 0), Tex.color_mat(Color(0.35, 0.25, 0.15)))
 	var rng: = RandomNumberGenerator.new()
-	rng.seed = 155
-	for k in 18:
-		w.sphere(0.04, o + Vector3(14.0 + rng.randf() * 2.8, 0.95 + rng.randf() * 1.5, 8.76), Tex.color_mat([Color(0.85, 0.1, 0.1), Color(0.1, 0.3, 0.85), Color(0.95, 0.75, 0.1)][k % 3], 0.4))
-	w.label("ŞEHİR SUÇ HARİTASI", o + Vector3(15.4, 2.75, 8.75), 26, Color(0.1, 0.1, 0.12), PI, 3)
-	w.label("OPERASYON MERKEZİ", o + Vector3(14.8, 2.5, 1.75), 28, Color(0.1, 0.1, 0.12), 0.0, 3)
-	# cephanelik: parmaklık arkasında tüfek rafları, yelekler, kalkanlar, kask
-	w.box(Vector3(5.2, 0.06, 0.06), o + Vector3(20.7, 2.4, 3.2), bars, false)
-	for k in 13:
-		w.box(Vector3(0.04, 2.4, 0.04), o + Vector3(18.3 + k * 0.4, 1.2, 3.2), bars, false)
-	_collider(w, Vector3(5.2, 2.4, 0.15), o + Vector3(20.7, 1.2, 3.2))
-	for k in 8:
-		w.box(Vector3(0.06, 1.0, 0.12), o + Vector3(23.1, 1.3, 4.4 + k * 0.5), dark, false, 0.0)
-		w.box(Vector3(0.05, 0.2, 0.05), o + Vector3(23.05, 0.85, 4.4 + k * 0.5), Tex.color_mat(Color(0.3, 0.2, 0.1), 0.5), false)
-	for k in 4:
-		w.box(Vector3(0.5, 0.65, 0.12), o + Vector3(19.0 + k * 0.9, 1.5, 8.75), Tex.color_mat(Color(0.12, 0.14, 0.18), 0.7), false)
-		w.label("POLİS", o + Vector3(19.0 + k * 0.9, 1.55, 8.68), 16, Color(1, 1, 1), PI, 0)
+	rng.seed = int(absf(p.x * 13.0 + p.z * 7.0))
+	for i in (6 if big else 4):
+		var a: = i * 2.4
+		var r: = rng.randf_range(0.12, 0.28)
+		w.sphere(rng.randf_range(0.17, 0.26) * (1.0 if big else 0.75), p + Vector3(cos(a) * r, hgt - rng.randf_range(0.0, 0.45), sin(a) * r), leaf if i % 2 == 0 else leaf2)
+
+## Duvara asılı düz levha: n = duvardan odaya doğru normal (±x / ±z), yaw: o yönden okunur.
+static func _wall_sign(w: WorldBuilder, c: Vector3, n: Vector3, wd: float, ht: float, mat: Material, text: String = "", fs: int = 16, tc: Color = Color(1, 1, 1), ty: float = 0.0, outline: int = 0) -> void:
+	var sz: = Vector3(0.025, ht, wd) if absf(n.x) > 0.5 else Vector3(wd, ht, 0.025)
+	w.box(sz, c, mat, false)
+	if text != "":
+		var yaw: = atan2(n.x, n.z)
+		w.label(text, c + n * 0.02 + Vector3(0, ty, 0), fs, tc, yaw, outline)
+
+static func _extinguisher(w: WorldBuilder, p: Vector3) -> void:
+	w.cylinder(0.08, 0.5, p + Vector3(0, 0.55, 0), Tex.color_mat(Color(0.8, 0.08, 0.06), 0.4, 0.2))
+	w.cylinder(0.03, 0.08, p + Vector3(0, 0.84, 0), Tex.color_mat(Color(0.1, 0.1, 0.1)))
+	w.box(Vector3(0.22, 0.04, 0.04), p + Vector3(0, 0.3, 0), Tex.color_mat(Color(0.2, 0.2, 0.22)), false)
+
+static func _bin(w: WorldBuilder, p: Vector3) -> void:
+	w.cylinder(0.17, 0.5, p + Vector3(0, 0.25, 0), Tex.color_mat(Color(0.22, 0.3, 0.26), 0.5, 0.3), true, 0.19)
+	w.cylinder(0.19, 0.03, p + Vector3(0, 0.51, 0), Tex.color_mat(Color(0.1, 0.1, 0.1)))
+
+static func _clock(w: WorldBuilder, c: Vector3, n: Vector3) -> void:
+	# yalnız z duvarlarına (disk z yönüne bakar)
+	rot_x_disc(w, 0.2, c, Tex.color_mat(Color(0.12, 0.12, 0.14)), 0.03)
+	rot_x_disc(w, 0.175, c + n * 0.018, Tex.color_mat(Color(0.97, 0.97, 0.94)), 0.01)
+	var yaw: = atan2(n.x, n.z)
+	w.label("12", c + n * 0.03 + Vector3(0, 0.13, 0), 9, Color(0.1, 0.1, 0.1), yaw, 0)
+	w.label("6", c + n * 0.03 + Vector3(0, -0.13, 0), 9, Color(0.1, 0.1, 0.1), yaw, 0)
+	var side: = Vector3(n.z, 0, - n.x)
+	w.box(Vector3(0.012, 0.11, 0.008) if absf(n.z) > 0.5 else Vector3(0.008, 0.11, 0.012), c + n * 0.03 + Vector3(0, 0.05, 0), Tex.color_mat(Color(0.05, 0.05, 0.05)), false)
+	w.box(Vector3(0.1, 0.012, 0.008), c + n * 0.03 + side * 0.04, Tex.color_mat(Color(0.05, 0.05, 0.05)), false)
+
+static func _tv(w: WorldBuilder, c: Vector3, n: Vector3, news: String) -> void:
+	var yaw: = atan2(n.x, n.z)
+	var along_x: = absf(n.z) > 0.5
+	w.box(Vector3(1.1, 0.66, 0.07) if along_x else Vector3(0.07, 0.66, 1.1), c, Tex.color_mat(Color(0.05, 0.05, 0.06), 0.3), false)
+	w.box(Vector3(1.02, 0.58, 0.01) if along_x else Vector3(0.01, 0.58, 1.02), c + n * 0.04, Tex.emissive_mat(Color(0.25, 0.45, 0.7), 0.9), false)
+	w.box(Vector3(1.02, 0.1, 0.01) if along_x else Vector3(0.01, 0.1, 1.02), c + n * 0.045 + Vector3(0, -0.22, 0), Tex.emissive_mat(Color(0.75, 0.08, 0.08), 1.0), false)
+	w.label("SON DAKİKA", c + n * 0.055 + Vector3(0, -0.22, 0), 11, Color(1, 1, 1), yaw, 0)
+	w.label(news, c + n * 0.055 + Vector3(0, 0.05, 0), 12, Color(1, 1, 1), yaw, 2)
+
+static func _desk_clutter(w: WorldBuilder, top: Vector3, seed_v: int) -> void:
+	var rng: = RandomNumberGenerator.new()
+	rng.seed = seed_v
+	var paper: = Tex.color_mat(Color(0.96, 0.96, 0.93))
+	for k in rng.randi_range(2, 4):
+		w.box(Vector3(0.22, 0.004, 0.3), top + Vector3(rng.randf_range(-0.5, -0.32), 0.003 + k * 0.004, rng.randf_range(0.02, 0.2)), paper, false, rng.randf_range(-0.4, 0.4))
 	for k in 3:
-		w.box(Vector3(0.05, 1.1, 0.6), o + Vector3(18.4, 0.6, 5.0 + k * 0.8), Tex.color_mat(Color(0.6, 0.7, 0.8, 0.6), 0.1, 0.3), false)
-		w.sphere(0.16, o + Vector3(19.3 + k * 0.5, 1.95, 4.6), Tex.color_mat(Color(0.1, 0.12, 0.2), 0.3))
-	w.label("CEPHANELİK · YETKİSİZ GİRİLMEZ", o + Vector3(20.7, 2.6, 3.12), 22, Color(0.8, 0.1, 0.1), PI, 3)
-	# koridor sonu: delil dolapları ve K-9 köşesi
-	for k in 6:
-		w.box(Vector3(0.5, 1.9, 0.5), o + Vector3(23.0, 0.95, -1.2 + k * 0.48), Tex.color_mat(Color(0.55, 0.58, 0.62), 0.35, 0.6), false)
-	w.label("DELİL", o + Vector3(22.7, 2.2, 0), 26, Color(0.1, 0.1, 0.12), - PI * 0.5, 3)
-	w.cylinder(0.5, 0.15, o + Vector3(20.5, 0.08, -1.0), Tex.color_mat(Color(0.5, 0.25, 0.15), 0.9))
-	w.box(Vector3(0.3, 0.1, 0.2), o + Vector3(21.3, 0.05, -1.2), metal, false)
-	w.label("K-9 \"Karabaş\"", o + Vector3(20.5, 1.4, -1.55), 22, Color(0.1, 0.1, 0.12), 0.0, 2)
-	for lp in [Vector3(15, 0, 0), Vector3(20, 0, 0), Vector3(14.8, 0, -5.3), Vector3(20.5, 0, -5.3), Vector3(15, 0, 5.3), Vector3(20.7, 0, 6.0)]:
-		w.box(Vector3(1.2, 0.04, 0.3), o + lp + Vector3(0, H - 0.03, 0), Tex.emissive_mat(Color(0.92, 0.97, 1.0), 1.6), false)
-	omni(w, o + Vector3(17.5, H - 0.4, 0), 8.0, 1.0, Color(0.93, 0.97, 1.0))
-	omni(w, o + Vector3(14.8, H - 0.6, -5.3), 4.0, 1.4, Color(1.0, 0.95, 0.8))
-	omni(w, o + Vector3(15.0, H - 0.4, 5.3), 6.0, 0.7, Color(0.7, 0.85, 1.0))
-	omni(w, o + Vector3(20.7, H - 0.4, 6.0), 5.0, 0.8, Color(0.93, 0.97, 1.0))
-	omni(w, o + Vector3(20.5, H - 0.4, -5.3), 5.0, 0.6, Color(0.8, 0.9, 1.0))
-	w.points["pd_kamera"] = o + Vector3(14.2, 0, 5.1)
-	w.points["pd_sorgu"] = o + Vector3(16.6, 0, -5.3)
-	w.points["pd_gozlem"] = o + Vector3(19.5, 0, -5.3)
-	w.points["pd_cephanelik"] = o + Vector3(20.7, 0, 2.6)
-	w.points["pd_delil"] = o + Vector3(22.2, 0, 0.0)
-	w.points["pd_k9"] = o + Vector3(20.5, 0, -0.6)
+		w.box(Vector3(0.06, 0.3, 0.22), top + Vector3(0.52 + k * 0.065, 0.15, -0.27), Tex.color_mat(Color.from_hsv(rng.randf(), 0.55, 0.6)), false)
+	# ince belli çay bardağı ve tabağı
+	w.cylinder(0.05, 0.008, top + Vector3(0.35, 0.004, 0.22), Tex.color_mat(Color(0.9, 0.9, 0.92)))
+	w.cylinder(0.026, 0.085, top + Vector3(0.35, 0.05, 0.22), Tex.color_mat(Color(0.65, 0.22, 0.08, 0.85), 0.1))
+	# masa telefonu
+	w.box(Vector3(0.16, 0.05, 0.2), top + Vector3(-0.62, 0.025, -0.25), Tex.color_mat(Color(0.12, 0.12, 0.13)), false)
+	w.box(Vector3(0.05, 0.04, 0.2), top + Vector3(-0.69, 0.07, -0.25), Tex.color_mat(Color(0.12, 0.12, 0.13)), false)
 
 static func _collider(w: WorldBuilder, size: Vector3, center: Vector3) -> void :
 	var cs: = CollisionShape3D.new()
