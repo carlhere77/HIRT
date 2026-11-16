@@ -28,6 +28,13 @@ var focus_yaw: = NAN
 var focus_pitch: = -0.55
 var focus_dist: = 3.3
 var focus_height: = 1.0
+## v0.61.0: kokpit (sürücü gözü) kamerası — araçtayken kamera modu tuşu (V) dış kamera ile değiştirir.
+## Fareyle kafa çevrilir (sınırlı); bırakınca yola döner. Sürücü modeli gizlenir, kamera başının hizasına konur.
+var cockpit: = false
+var _cyaw: = 0.0
+var _cpitch: = -0.08
+var _hidden_head: Node3D = null
+var _cockpit_car: Node3D = null
 
 ## Kamera kolunun güvenli uzunluğu: küre süpürmesiyle engel bulunur; engel yaklaşırsa hızla içeri girer
 ## (duvarın arkası görünmesin), açılınca yavaşça geri çıkar — kapı pervazlarında titreme olmaz.
@@ -86,6 +93,10 @@ func shake(a: float) -> void :
 
 func toggle_mode() -> void :
 	if _vehicle:
+		cockpit = not cockpit
+		_cyaw = 0.0
+		_cpitch = -0.08
+		_apply_cockpit_vis()
 		return
 	Settings.set_v("camera_mode", 1 - int(Settings.get_v("camera_mode")))
 	Settings.save()
@@ -129,6 +140,10 @@ func _apply_look(rel: Vector2) -> void :
 		sens *= float(Settings.get_v("vehicle_sens"))
 	var inv: = -1.0 if Settings.get_v("invert_y") else 1.0
 	var invx: = -1.0 if Settings.get_v("invert_x") else 1.0
+	if _in_cockpit():
+		_cyaw = clampf(_cyaw - rel.x * 0.0032 * sens * invx, -2.0, 2.0)
+		_cpitch = clampf(_cpitch - rel.y * 0.0026 * sens * inv, -0.75, 0.5)
+		return
 	yaw -= rel.x * 0.0032 * sens * invx
 	pitch = clampf(pitch - rel.y * 0.0026 * sens * inv, -1.15, 0.3)
 
@@ -141,6 +156,90 @@ func snap_behind(node_yaw: float) -> void :
 func set_vehicle_mode(on: bool) -> void :
 	_vehicle = on
 	height = 2.2 if on else 1.6
+	_cyaw = 0.0
+	_cpitch = -0.08
+	_apply_cockpit_vis()
+
+func _in_cockpit() -> bool:
+	return cockpit and _vehicle and target is Car
+
+## Sürücü modeli (Koltuk0 çapasındaki HumanModel)
+func _driver_model(car: Node3D) -> Node3D:
+	if car == null or not is_instance_valid(car):
+		return null
+	var b: Variant = car.get("_body")
+	if not (b is Node3D):
+		return null
+	var a: Node = (b as Node3D).get_node_or_null("Koltuk0")
+	if a == null or a.get_child_count() == 0:
+		return null
+	return a.get_child(0) as Node3D
+
+func _apply_cockpit_vis() -> void:
+	var on: = _in_cockpit()
+	# önceki durumu geri al
+	if _hidden_head != null and is_instance_valid(_hidden_head):
+		_hidden_head.visible = true
+	_hidden_head = null
+	if _cockpit_car != null and is_instance_valid(_cockpit_car) and _cockpit_car.has_method("set_cockpit_view"):
+		_cockpit_car.call("set_cockpit_view", false)
+	_cockpit_car = null
+	camera.near = 0.08
+	if not on:
+		return
+	_cockpit_car = target
+	if target.has_method("set_cockpit_view"):
+		target.call("set_cockpit_view", true)
+	var hm: = _driver_model(target)
+	if hm != null:
+		hm.visible = false
+		_hidden_head = hm
+	camera.near = 0.03
+
+func _cockpit_cam(delta: float) -> void:
+	var car: Car = target
+	if _hidden_head == null or not is_instance_valid(_hidden_head):
+		var hm0: = _driver_model(car)
+		if hm0 != null:
+			hm0.visible = false
+			_hidden_head = hm0
+	var eye: Vector3
+	var head: Variant = _hidden_head.get("_head") if _hidden_head != null else null
+	if head is Node3D:
+		eye = (head as Node3D).global_transform * Vector3(0, 0.12, -0.02)
+	else:
+		var sp: Dictionary = CarModels.seat_points(car.model_id)
+		var s0: Vector3 = sp["seats"][0]
+		var b: Node3D = car.get("_body") if car.get("_body") is Node3D else car
+		eye = b.global_transform * (s0 + Vector3(0, 1.18 * CarModels.seat_scale(CarModels.def(car.model_id)), 0))
+	var cxf: = car.global_transform
+	if car.is_physics_interpolated_and_enabled():
+		# araç ara değerlenerek çiziliyor: göz noktası da ara değerlenmiş dönüşüme taşınır (titreme olmasın)
+		var ixf: = car.get_global_transform_interpolated()
+		eye = ixf * (cxf.affine_inverse() * eye)
+		cxf = ixf
+	if _manual_t <= -0.6:
+		_cyaw = lerpf(_cyaw, 0.0, minf(1.0, delta * 2.5))
+		_cpitch = lerpf(_cpitch, -0.08, minf(1.0, delta * 2.5))
+	var f: = - cxf.basis.z
+	var car_yaw: = atan2( - f.x, - f.z)
+	var car_pitch: = asin(clampf(f.y, -1.0, 1.0))
+	global_position = eye
+	rotation = Vector3(_cpitch + car_pitch * 0.9, car_yaw + _cyaw, 0)
+	yaw = car_yaw
+	pitch = -0.22
+	arm.position = Vector3.ZERO
+	arm.spring_length = 0.0
+	_cur_len = -1.0
+	var fov_base: float = float(Settings.get_v("fov"))
+	camera.fov = fov_base + 4.0
+	if _shake > 0.0:
+		_shake = maxf(0.0, _shake - delta * 2.5)
+		camera.h_offset = randf_range(-1, 1) * _shake * 0.03
+		camera.v_offset = randf_range(-1, 1) * _shake * 0.03
+	else:
+		camera.h_offset = 0.0
+		camera.v_offset = 0.0
 
 func _process(delta: float) -> void :
 	if _mute_t > 0.0:
@@ -153,8 +252,12 @@ func _process(delta: float) -> void :
 	if absf(rx) > 0.15 or absf(ry) > 0.15:
 		var ps: float = Settings.get_v("pad_sens")
 		var inv: = -1.0 if Settings.get_v("invert_y") else 1.0
-		yaw -= rx * delta * 3.0 * ps
-		pitch = clampf(pitch - ry * delta * 2.0 * ps * inv, -1.15, 0.3)
+		if _in_cockpit():
+			_cyaw = clampf(_cyaw - rx * delta * 3.0 * ps, -2.0, 2.0)
+			_cpitch = clampf(_cpitch - ry * delta * 2.0 * ps * inv, -0.75, 0.5)
+		else:
+			yaw -= rx * delta * 3.0 * ps
+			pitch = clampf(pitch - ry * delta * 2.0 * ps * inv, -1.15, 0.3)
 		_manual_t = 1.6
 	if _pending.length_squared() > 0.0001:
 		var sm: float = clampf(float(Settings.get_v("mouse_smooth")), 0.0, 0.9)
@@ -162,6 +265,9 @@ func _process(delta: float) -> void :
 		_apply_look(take)
 		_pending -= take
 	_manual_t -= delta
+	if _in_cockpit():
+		_cockpit_cam(delta)
+		return
 
 	var tpos: Vector3 = target.get_global_transform_interpolated().origin if target.is_physics_interpolated_and_enabled() else target.global_position
 	var tp: = tpos + Vector3(0, height, 0)

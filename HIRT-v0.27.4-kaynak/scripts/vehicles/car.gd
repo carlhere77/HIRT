@@ -72,6 +72,11 @@ var rpm01: = 0.0
 var _body: Node3D
 var _body_mi: MeshInstance3D
 var _far_shadow: = false
+## v0.61.0: direksiyonla dönen simit, uzak LOD gövdesi ve oyuncu sürerken canlı gösterge paneli
+var _steer_wheel: MeshInstance3D
+var _far_mi: MeshInstance3D
+var cockpit: CarCockpit
+var _cockpit_view: = false
 
 # v0.27.3 optimizasyon: model tanımı her karede yeniden (ve sivil polis için derin kopya) üretilmesin
 var _def_c: Dictionary = {}
@@ -481,6 +486,18 @@ func _build_visual() -> void :
 	body.visibility_range_end_margin = 4.0
 	add_child(body)
 	_body_mi = body
+	if glb == "":
+		var cg: Dictionary = CarCockpit.geo(model_id)
+		var col: = Node3D.new()
+		col.name = "DireksiyonMili"
+		col.position = cg["sw"]
+		col.rotation.x = PI * 0.5 - 0.45
+		add_child(col)
+		_steer_wheel = MeshInstance3D.new()
+		_steer_wheel.mesh = CarCockpit.wheel_mesh()
+		_steer_wheel.visibility_range_end = 45.0
+		_steer_wheel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		col.add_child(_steer_wheel)
 	if model_id != "sivil_polis":
 		CarModels.add_plate_labels(body, model_id, CarModels.random_plate())
 	if not model_id in CarModels.POLICE_MODELS and model_id != "ambulans" and glb == "":
@@ -595,6 +612,7 @@ func _build_visual() -> void :
 	far.visibility_range_end_margin = 10.0
 	far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(far)
+	_far_mi = far
 
 	var vis: = Node3D.new()
 	vis.name = "Gorsel"
@@ -696,7 +714,26 @@ var _ip_last: = Vector3.ZERO
 var _occ: Array = []          # [HumanModel, kalan animasyon karesi]
 var _occ_t: = randf() * 0.5
 
+## v0.61.0: kokpit kamerası açık mı (uzak LOD gövdesi kabinin içinden görünmesin, gece tavan lambası yansın)
+func set_cockpit_view(on: bool) -> void:
+	_cockpit_view = on
+	if _far_mi != null:
+		_far_mi.visible = not on
+	if cockpit != null:
+		cockpit.set_view(on)
+
 func _process(delta: float) -> void:
+	var drv: bool = player != null and is_instance_valid(player) and player.vehicle == self and _glb_root == null
+	if drv and cockpit == null and _body != null:
+		cockpit = CarCockpit.new()
+		_body.add_child(cockpit)
+		cockpit.setup(self)
+		cockpit.set_view(_cockpit_view)
+	elif not drv and cockpit != null:
+		cockpit.queue_free()
+		cockpit = null
+		if _cockpit_view:
+			set_cockpit_view(false)
 	_occ_t -= delta
 	if _occ_t <= 0.0:
 		_occ_t = 0.5
@@ -948,6 +985,8 @@ func _physics_process(delta: float) -> void :
 			w.rotation.y = steer * 0.45
 		var sp: Array = _wheel_spin[i]
 		(sp[0] as Node3D).rotation.x -= speed * delta / _wheel_r * float(sp[1])
+	if _steer_wheel != null:
+		_steer_wheel.rotation.y = steer * 2.4
 
 	if model_id == "ambulans" and _light_r:
 		# v0.48.0: görevdeki ambulansın tepe lambaları döner (oyuncu sürerken de)

@@ -450,7 +450,14 @@ static func build_body_mesh(id: String) -> ArrayMesh:
 		grid.append(section.call(t1, L * 0.5 - R_end + R_end * sin(a2), R_end * (1.0 - cos(a2))))
 	NZ = grid.size() - 1
 	var chrome_b: bool = d.get("chrome_bumper", false)
+	# v0.61.0: gövde tüpünün bel hizasındaki üst yüzü kabinin içini kapatıyordu (kokpitten bakınca koltukların ve
+	# konsolun üstünde kırmızı bir "kapak") — kabin açıklığındaki üst yüzler atlanır, yerine iç döşeme kabuğu konur
+	var cab_hw: float = W * 0.5 * float(cab[5]) * (1.0 - float(cab[6])) * 0.9
+	var cab_t0: float = float(cab[0]) + 0.03
+	var cab_t1: float = float(cab[3]) - 0.015
 	var pick_body: = func(c: Vector3, n: Vector3, t: float) -> String:
+		if n.y > 0.55 and t > cab_t0 and t < cab_t1 and absf(c.x) < cab_hw + 0.02:
+			return ""
 		if n.y < -0.35:
 			return "dark"
 		if chrome_b and (t < 0.025 or t > 0.975) and c.y < _interp(belt, t) - 0.1:
@@ -826,6 +833,8 @@ static func _loft(grid: Array, closed: bool, pick: Callable, tvals: Array, sts: 
 			var nf: = (na + nb + nc + nd).normalized()
 			var t: = (float(tvals[k]) + float(tvals[k + 1])) * 0.5
 			var key: String = pick.call(cen, nf, t, j) if pick.get_argument_count() == 4 else pick.call(cen, nf, t)
+			if key == "":
+				continue
 			var st: SurfaceTool = sts[key]
 			var livery: = police and key == "paint"
 			var by: float = _interp(belt, clampf(t, 0.16, 0.86))
@@ -1193,10 +1202,14 @@ static func _interior(sts: Dictionary, d: Dictionary, L: float, W: float, ihw: f
 
 	var hip: = seat_hip(d)
 	var sw: = Vector3( - W * 0.2, minf(ibelt + 0.03, hip + 0.55), zd + 0.3)
-	k.torus(0.17, 0.018, sw, "black", 22, 6, Vector3(PI * 0.5 - 0.45, 0, 0))
-	k.box(Vector3(0.3, 0.025, 0.03), sw, "black", Vector3(-0.45 + PI * 0.5, 0, 0))
-	k.cyl(0.045, 0.04, sw, "black", 12, Vector3(-0.45 + PI * 0.5, 0, 0))
-	k.tube([sw, sw + Vector3(0, -0.12, -0.22)], 0.025, "black", 8)
+	# v0.61.0: direksiyon simidi artık ayrı ve direksiyonla dönüyor (Car._build_visual / CarCockpit.wheel_mesh);
+	# burada yalnız direksiyon mili, mil kapağı ve iki kumanda kolu (sinyal / silecek)
+	k.tube([sw + Vector3(0, -0.012, -0.02), sw + Vector3(0, -0.12, -0.22)], 0.025, "black", 8)
+	k.rbox(Vector3(0.085, 0.075, 0.17), sw + Vector3(0, -0.07, -0.13), Color(0.06, 0.06, 0.065), 0.35, Vector3(-0.5, 0, 0))
+	for stx in [-1.0, 1.0]:
+		k.rbox(Vector3(0.1, 0.012, 0.014), sw + Vector3(stx * 0.085, -0.05, -0.09), Color(0.05, 0.05, 0.055), 0.4, Vector3(-0.5, 0, stx * -0.12))
+		k.box(Vector3(0.02, 0.014, 0.016), sw + Vector3(stx * 0.135, -0.056, -0.088), Color(0.18, 0.18, 0.2))
+	_cabin_details(k, d, L, W, ihw, ibelt, roof, ws, rf, rr, rb, hip, zd, dash_low, dash_top, accent)
 
 	var kg: = Kit.new()
 	for gx in [-0.065, 0.065]:
@@ -1241,6 +1254,115 @@ static func _interior(sts: Dictionary, d: Dictionary, L: float, W: float, ihw: f
 		if d["pillar"] in ["sedan", "fast"]:
 			k.box(Vector3(ihw * 1.9, 0.02, 0.35), Vector3(0, ibelt - 0.02, zof.call(rb) - 0.25), "black")
 	_kit_into(sts["interior"], k)
+
+## v0.61.0: kabin kabuğu ve ayrıntılar — gövde tüpünün kabin üstü açıldığı için taban, yan döşemeler, ön (torpido arkası)
+## ve arka bölmeler, orta tünel; pedallar, paspaslar, güneşlikler, tavan lambası, klima düğmeleri, dörtlü flaşör,
+## torpido gözü, kapı hoparlörleri, cam düğmeleri ve ön emniyet kemerleri
+static func _cabin_details(k: Kit, d: Dictionary, L: float, W: float, ihw: float, ibelt: float, roof: float, ws: float, rf: float, rr: float, rb: float, hip: float, zd: float, dash_low: Color, dash_top: Color, accent: Color) -> void:
+	var zof: = func(t: float) -> float: return - L * 0.5 + t * L
+	var belt: Array = d["belt"]
+	var gc: float = d["gc"]
+	var two_seat: bool = d["sinif"] == "super"
+	var t0: = ws + 0.03
+	var t1: = rb - 0.015
+	var z0: float = zof.call(t0)
+	var z1: float = zof.call(t1)
+	var floor_y: = maxf(gc + 0.1, hip - 0.46 * seat_scale(d) - 0.03)
+	var carpet: = Color(0.055, 0.055, 0.06)
+	var trim: = Color(0.12, 0.12, 0.13)
+	var wx: = ihw + 0.022
+	# tekerlek davlumbazı tabanı yükseltir (taban davlumbazdan dışarı taşmasın)
+	var arch_r: float = float(d["wr"]) + 0.07
+	var tf: float = float(d["foh"]) / L
+	var tr: float = (float(d["foh"]) + float(d["wb"])) / L
+	var NSEG: = 10
+	for i in NSEG:
+		var ta: = lerpf(t0, t1, float(i) / NSEG)
+		var tb: = lerpf(t0, t1, float(i + 1) / NSEG)
+		var tm: = (ta + tb) * 0.5
+		var za: float = zof.call(ta)
+		var zb: float = zof.call(tb)
+		var zm: = (za + zb) * 0.5
+		var fy: = floor_y
+		for tax in [tf, tr]:
+			var ax_z: float = zof.call(tax)
+			var dz: = maxf(0.0, absf(zm - ax_z) - (zb - za) * 0.5)
+			if dz < arch_r:
+				fy = maxf(fy, float(d["wr"]) + sqrt(arch_r * arch_r - dz * dz) + 0.01)
+		var by: float = _interp(belt, tm)
+		k.box(Vector3(wx * 2.0, 0.02, zb - za + 0.004), Vector3(0, fy, zm), carpet)
+		for sx in [-1.0, 1.0]:
+			var h: = by - 0.012 - fy
+			k.box(Vector3(0.02, h, zb - za + 0.004), Vector3(sx * wx, fy + h * 0.5, zm), trim)
+			k.box(Vector3(0.06, 0.02, zb - za + 0.004), Vector3(sx * (ihw + 0.02), by - 0.008, zm), dash_top)
+	var by0: float = _interp(belt, t0)
+	var by1: float = _interp(belt, t1)
+	k.box(Vector3(wx * 2.0 + 0.04, by0 - floor_y, 0.02), Vector3(0, (by0 + floor_y) * 0.5, z0), trim)
+	k.box(Vector3(wx * 2.0 + 0.04, by1 - floor_y, 0.02), Vector3(0, (by1 + floor_y) * 0.5, z1), trim)
+	k.box(Vector3(wx * 2.0, 0.02, 0.2), Vector3(0, by1 - 0.012, z1 - 0.1), dash_top)
+	# B direği iç kaplaması (cama bakınca direğin içi gövde rengi görünmesin)
+	if not two_seat and str(d["pillar"]) != "fast":
+		var ztb: float = zof.call((rf + rr) * 0.5)
+		var ph2: = roof - 0.06 - ibelt
+		for sx in [-1.0, 1.0]:
+			k.rbox(Vector3(0.03, ph2, 0.06 * L - 0.02), Vector3(sx * (ihw + 0.005), ibelt + ph2 * 0.5, ztb), trim, 0.3)
+	# orta tünel
+	var zs: float = zof.call(lerpf(rf, rr, 0.38 if not two_seat else 0.55))
+	k.rbox(Vector3(0.24, 0.14, zs - z0), Vector3(0, floor_y + 0.07, (z0 + zs) * 0.5), carpet, 0.3)
+	# pedallar ve paspaslar
+	var px: = - W * 0.2
+	for pdl in 3:
+		var ox: = (float(pdl) - 1.0) * 0.085
+		var gas: = pdl == 2
+		var ph: = 0.1 if gas else 0.07
+		var pz: = z0 + 0.13
+		k.tube([Vector3(px + ox, floor_y + 0.22, z0 + 0.06), Vector3(px + ox, floor_y + 0.06 + ph * 0.5, pz)], 0.007, "dark_steel", 6)
+		k.rbox(Vector3(0.05 if gas else 0.065, ph, 0.012), Vector3(px + ox, floor_y + 0.06, pz), Color(0.1, 0.1, 0.11), 0.3, Vector3(-0.6, 0, 0))
+		k.box(Vector3(0.04 if gas else 0.055, ph * 0.8, 0.003), Vector3(px + ox, floor_y + 0.062, pz + 0.007), "alu", Vector3(-0.6, 0, 0))
+	for sx in [-1.0, 1.0]:
+		k.box(Vector3(0.42, 0.006, 0.5), Vector3(sx * W * 0.2, floor_y + 0.013, zs - 0.62), Color(0.025, 0.025, 0.03))
+		if not two_seat:
+			var zb2: float = zof.call(lerpf(rf, rr, REAR_T))
+			k.box(Vector3(0.38, 0.006, 0.34), Vector3(sx * W * 0.2, floor_y + 0.013, zb2 - 0.55), Color(0.025, 0.025, 0.03))
+	# güneşlikler, tavan lambası
+	for sx in [-1.0, 1.0]:
+		k.rbox(Vector3(0.34, 0.016, 0.16), Vector3(sx * W * 0.2, roof - 0.07, zof.call(rf) + 0.1), Color(0.72, 0.71, 0.69), 0.3, Vector3(0.18, 0, 0))
+		k.cyl(0.006, 0.05, Vector3(sx * (W * 0.2 - 0.15), roof - 0.06, zof.call(rf) + 0.04), "black", 6, Vector3(0, 0, PI * 0.5))
+	var zl: float = zof.call(lerpf(rf, rr, 0.18))
+	k.rbox(Vector3(0.22, 0.03, 0.11), Vector3(0, roof - 0.065, zl), Color(0.2, 0.2, 0.21), 0.35)
+	k.rbox(Vector3(0.14, 0.012, 0.07), Vector3(0, roof - 0.082, zl), Color(0.95, 0.93, 0.85), 0.3)
+	# klima düğmeleri, dörtlü flaşör
+	for kx in [-0.075, 0.0, 0.075]:
+		k.cyl(0.02, 0.018, Vector3(kx, ibelt - 0.125, zd + 0.24), Color(0.08, 0.08, 0.09), 16, Vector3(PI * 0.5, 0, 0))
+		k.cyl(0.021, 0.004, Vector3(kx, ibelt - 0.125, zd + 0.244), "chrome", 16, Vector3(PI * 0.5, 0, 0))
+		k.box(Vector3(0.003, 0.012, 0.003), Vector3(kx, ibelt - 0.115, zd + 0.25), Color(0.9, 0.9, 0.9))
+	k.rbox(Vector3(0.03, 0.02, 0.012), Vector3(0, ibelt - 0.058, zd + 0.248), Color(0.7, 0.08, 0.05), 0.3)
+	# torpido gözü (yolcu tarafı)
+	var gx: = W * 0.2
+	var gy: = ibelt - 0.168
+	var gz: = zd + 0.232
+	k.box(Vector3(0.32, 0.004, 0.003), Vector3(gx, gy + 0.055, gz), Color(0.03, 0.03, 0.035))
+	k.box(Vector3(0.32, 0.004, 0.003), Vector3(gx, gy - 0.055, gz), Color(0.03, 0.03, 0.035))
+	for sx in [-1.0, 1.0]:
+		k.box(Vector3(0.004, 0.11, 0.003), Vector3(gx + sx * 0.16, gy, gz), Color(0.03, 0.03, 0.035))
+	k.rbox(Vector3(0.07, 0.014, 0.012), Vector3(gx, gy + 0.03, gz + 0.004), "chrome", 0.4)
+	# kapı hoparlörü, cam düğmeleri, kemerler
+	var zc: float = zof.call(lerpf(rf, rr, 0.32))
+	for sx2 in [-1.0, 1.0]:
+		var dx: float = sx2 * (ihw - 0.02)
+		k.cyl(0.055, 0.008, Vector3(dx - sx2 * 0.022, ibelt - 0.29, zc + 0.16), Color(0.025, 0.025, 0.03), 18, Vector3(0, 0, PI * 0.5))
+		k.cyl(0.045, 0.004, Vector3(dx - sx2 * 0.027, ibelt - 0.29, zc + 0.16), Color(0.12, 0.12, 0.13), 18, Vector3(0, 0, PI * 0.5))
+		k.cyl(0.015, 0.006, Vector3(dx - sx2 * 0.029, ibelt - 0.29, zc + 0.16), "chrome", 12, Vector3(0, 0, PI * 0.5))
+		for wsw in 2:
+			k.rbox(Vector3(0.022, 0.008, 0.03), Vector3(dx - sx2 * 0.05, ibelt - 0.176, zc + 0.12 + wsw * 0.04), Color(0.03, 0.03, 0.035), 0.4)
+		var bx: float = sx2 * W * 0.2
+		var top: = Vector3(sx2 * (ihw - 0.035), hip + 0.6, zs + 0.06)
+		var low: = Vector3(sx2 * (ihw - 0.05), hip + 0.03, zs - 0.06)
+		k.tube([top, top.lerp(low, 0.5) + Vector3(0, 0, 0.012), low], 0.008, Color(0.1, 0.1, 0.11), 6)
+		k.rbox(Vector3(0.025, 0.05, 0.03), top + Vector3(0, 0.02, 0), Color(0.07, 0.07, 0.075), 0.4)
+		var bk: = Vector3(bx - sx2 * 0.27, hip + 0.06, zs - 0.12)
+		k.rbox(Vector3(0.03, 0.07, 0.035), bk, Color(0.05, 0.05, 0.055), 0.4)
+		k.box(Vector3(0.016, 0.012, 0.02), bk + Vector3(0, 0.037, 0), Color(0.7, 0.08, 0.05))
 
 ## v0.46.0: koltuklar (araç yerel koordinatında, oturan modelin kök noktası; model kökü kalçanın 0,46 m altında).
 ## [sürücü, ön yolcu, arka sol, arka sağ] — iki kişilik spor arabada yalnız ilk ikisi. "wheel": direksiyon merkezi.

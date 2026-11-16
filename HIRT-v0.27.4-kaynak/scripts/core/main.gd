@@ -1044,6 +1044,8 @@ func _unhandled_input(event: InputEvent) -> void :
 		_on_vehicle()
 	elif event.is_action_pressed("camera_mode"):
 		cam.toggle_mode()
+		if player.vehicle != null:
+			hud.show_notify("Kokpit kamerası (V: dış kamera)" if cam.cockpit else "Dış kamera (V: kokpit)")
 	elif event.is_action_pressed("map"):
 		hud.minimap.toggle_big()
 	elif event.is_action_pressed("crouch") and player.vehicle == null:
