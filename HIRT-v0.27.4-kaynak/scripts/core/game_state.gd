@@ -59,6 +59,17 @@ func hot_auto(id: String) -> void:
 				hotbar[k] = id
 				return
 
+## v0.63.0: iki kutucuğun yerini değiştir (envanterde sürükle-bırak)
+func hot_swap(a: int, b: int) -> void:
+	if a < 0 or b < 0 or a >= hotbar.size() or b >= hotbar.size() or a == b:
+		return
+	var cur_id: String = hotbar[hot_sel] if hot_sel >= 0 else ""
+	var t: String = hotbar[a]
+	hotbar[a] = hotbar[b]
+	hotbar[b] = t
+	hot_sel = hotbar.find(cur_id) if cur_id != "" else -1
+	_hot_apply()
+
 func hot_select(slot: int) -> void:
 	if slot < 0 or slot >= hotbar.size() or slot == hot_sel:
 		hot_sel = -1

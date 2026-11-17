@@ -551,7 +551,7 @@ static func _build_auction_car(w, id: String, pos: Vector3, col: Color) -> void 
 	body.set_surface_override_material(0, CarModels.paint_mat(col))
 	body.set_surface_override_material(6, CarModels.head_mat())
 	body.set_surface_override_material(7, CarModels.tail_mat())
-	body.position.y = float(d["gc"]) + 0.05
+	body.position.y = 0.0   # v0.63.0: kaide üstünde havada durmasın (gövde ağı gc'yi zaten içerir)
 	display.add_child(body)
 	var wheel: = CarModels.wheel_mesh(id)
 	var wx: float = float(d["W"]) * 0.5 - 0.15
@@ -560,6 +560,6 @@ static func _build_auction_car(w, id: String, pos: Vector3, col: Color) -> void 
 		for zz in [zf, zf + float(d["wb"])]:
 			var wm: = MeshInstance3D.new()
 			wm.mesh = wheel
-			wm.position = Vector3(sx * wx, float(d["wr"]) + float(d["gc"]) + 0.05, zz)
+			wm.position = Vector3(sx * wx, float(d["wr"]), zz)
 			wm.rotation.y = PI if sx < 0 else 0.0
 			display.add_child(wm)

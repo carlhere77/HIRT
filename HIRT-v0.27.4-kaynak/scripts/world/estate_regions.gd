@@ -203,10 +203,11 @@ static func _necmi_small_gallery(w, signs: Dictionary) -> void:
 	InteriorBuilder.omni(w, Vector3(-92.0, 3.6, cz), 12.0, 1.3, Color(1.0, 0.95, 0.88))
 	w.building_rects.append(Rect2(bx0, z0, bx1 - bx0, z1 - z0))
 	# ön avlu: iki araç, fiyat levhaları, bayraklar, flama
-	w.box(Vector3(10.0, 0.05, z1 - z0), Vector3(-80.5, 0.03, cz), WD.M("pavement"), false)
+	# v0.63.0: avlu taşı alttaki zeminle aynı yükseklikteydi (titreşen yüzey) — 2 cm yukarı
+	w.box(Vector3(10.0, 0.05, z1 - z0), Vector3(-80.5, 0.05, cz), WD.M("pavement"), false)
 	for k in 2:
 		var pz2 := z0 + 5.0 + k * 14.0
-		GB.car_display(w, ["volk_gti", "rongo_x90"][k], Vector3(-80.5, 0.06, pz2), [Color(0.92, 0.92, 0.9), Color(0.15, 0.25, 0.55)][k], PI * 0.5 + 0.3)
+		GB.car_display(w, ["volk_gti", "rongo_x90"][k], Vector3(-80.5, 0.075, pz2), [Color(0.92, 0.92, 0.9), Color(0.15, 0.25, 0.55)][k], PI * 0.5 + 0.3)
 		w.box(Vector3(0.06, 0.6, 1.0), Vector3(-83.6, 0.9, pz2 + 2.6), Tex.color_mat(Color(0.1, 0.1, 0.12), 0.5), false)
 		w.label("SATILIK", Vector3(-83.56, 0.95, pz2 + 2.6), 24, Color(1, 0.85, 0.2), PI * 0.5, 2)
 	for zf in [z0 + 0.6, z1 - 0.6]:

@@ -632,25 +632,12 @@ static func _house(w, signs: Dictionary, id: String, x0: float, x1: float, zf: f
 	w.points["estate_" + id] = Vector3(cx, 0, zf + facing * 1.0)
 
 # ------------------------------------------------------------------ oto galeri
+## v0.63.0: park etmiş araçlar artık kutu değil, oyundaki gerçek araç modelleri (tekerlekleri yere basar).
+## Eskiden gövde kutusu yerden 30 cm yüksekte ve tekerlekler gövdenin altında kaldığından araçlar havada duruyor gibiydi.
+const PARKED_MODELS: = ["anka", "bavyera", "volk_gti", "tofik", "minik", "ceylan", "doruk", "kartal", "pirpir", "atlas"]
 static func _car(w, p: Vector3, yaw: float, col: Color) -> void:
-	var body: = Tex.color_mat(col, 0.2, 0.5)
-	var dark: = Tex.color_mat(Color(0.05, 0.05, 0.06), 0.3)
-	var glass: = Tex.color_mat(Color(0.12, 0.16, 0.2, 0.9), 0.05, 0.4)
-	var chrome: = Tex.color_mat(Color(0.8, 0.8, 0.82), 0.15, 1.0)
-	var f: = Vector3(sin(yaw), 0, cos(yaw))
-	var r: = Vector3(cos(yaw), 0, -sin(yaw))
-	w.box(Vector3(1.85, 0.55, 4.4), p + Vector3(0, 0.58, 0), body, true, yaw)
-	w.box(Vector3(1.75, 0.2, 1.3), p + Vector3(0, 0.92, 0) + f * 1.45, body, false, yaw)
-	w.box(Vector3(1.7, 0.55, 2.2), p + Vector3(0, 1.12, 0) - f * 0.25, glass, false, yaw)
-	w.box(Vector3(1.6, 0.06, 2.0), p + Vector3(0, 1.41, 0) - f * 0.25, body, false, yaw)
-	w.box(Vector3(1.6, 0.14, 0.06), p + Vector3(0, 0.62, 0) + f * 2.21, chrome, false, yaw)
-	for s in [-1.0, 1.0]:
-		w.box(Vector3(0.32, 0.12, 0.05), p + Vector3(0, 0.75, 0) + f * 2.2 + r * s * 0.65, Tex.emissive_mat(Color(1.0, 0.95, 0.85), 0.4), false, yaw)
-		w.box(Vector3(0.32, 0.12, 0.05), p + Vector3(0, 0.75, 0) - f * 2.2 + r * s * 0.65, Tex.emissive_mat(Color(0.9, 0.08, 0.05), 0.4), false, yaw)
-	for a in [-1.35, 1.35]:
-		for b in [-1.0, 1.0]:
-			w.box(Vector3(0.24, 0.66, 0.66), p + f * a + r * b * 0.86 + Vector3(0, 0.33, 0), dark, false, yaw)
-			w.box(Vector3(0.05, 0.36, 0.36), p + f * a + r * b * 0.99 + Vector3(0, 0.33, 0), chrome, false, yaw)
+	var k: = absi(int(p.x * 7.0 + p.z * 13.0)) % PARKED_MODELS.size()
+	load("res://scripts/world/gallery_builder.gd").car_display(w, PARKED_MODELS[k], p, col, yaw + PI)
 
 static func _gallery(w, signs: Dictionary, id: String, x0: float, x1: float, zf: float, accent: Color) -> void:
 	var cx: = (x0 + x1) * 0.5
@@ -994,5 +981,6 @@ static func _pitch(w, r: Rect2, seed_v: int) -> void:
 	for k in 5:
 		w.box(Vector3(0.05, 1.0, 0.05), Vector3(c.x - SL * 0.5 + k * SL / 4.0, 1.8, c.z - hz - 2.65), M("iron"), false)
 	var kp: Array = w.get_meta("kid_pitches") if w.has_meta("kid_pitches") else []
-	kp.append({"center": c, "L": L, "W": Wd, "goals": goals, "stand": {"x": c.x, "len": SL, "rows": rows}})
+	# v0.63.0: kapı (güney çitindeki açıklık) — çocuklar ve antrenörler eve gidip gelirken buradan geçer
+	kp.append({"center": c, "L": L, "W": Wd, "goals": goals, "stand": {"x": c.x, "len": SL, "rows": rows}, "gate": c + Vector3(0, 0, hz + 1.2)})
 	w.set_meta("kid_pitches", kp)

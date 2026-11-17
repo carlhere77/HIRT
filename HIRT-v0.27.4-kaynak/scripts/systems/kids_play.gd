@@ -6,6 +6,9 @@ extends Node
 ##    Gol olunca sevinirler, skor tabelası güncellenir, top ortaya gelir. Oyuncu da topa vurabilir.
 ##  * Parklarda (world meta "kid_parks") ikişer-üçer çocuk koşturur, kovalamaca oynar.
 ##  * Gündüz (08:00–20:00) dışarıdalar; oyuncu uzaktayken hiç işlem yapılmaz ve gizlenirler.
+##  * v0.63.0: maç günde bir kez, 10:00–12:00. 09:30'dan itibaren çocuklar, antrenörler ve seyirciler
+##    evlerinden (yaya ağı üzerinden) yürüyerek gelir; 12:00'de son düdük, herkes yürüyerek evine dağılır.
+##    Konumlar saatten hesaplanır: oyuncu geç gelse de herkes olması gereken yerde olur.
 
 var main: Node
 var _pitches: Array = []   # {center, L, W, goals, kids:[{m, team, role, home}], ball, vel, score:[a,b], label, cele_t}
@@ -47,7 +50,8 @@ func _spawn_kid(look: Dictionary, pos: Vector3) -> HumanModel:
 func _make_pitch(pd: Dictionary) -> void:
 	var c: Vector3 = pd["center"]
 	var L: float = pd["L"]
-	var P: = {"center": c, "L": L, "W": float(pd["W"]), "goals": pd["goals"], "kids": [], "vel": Vector3.ZERO, "score": [0, 0], "cele_t": 0.0, "kick_cd": 0.0, "active": false}
+	var P: = {"center": c, "L": L, "W": float(pd["W"]), "goals": pd["goals"], "kids": [], "vel": Vector3.ZERO, "score": [0, 0], "cele_t": 0.0, "kick_cd": 0.0, "active": false,
+		"gate": pd.get("gate", c + Vector3(0, 0, float(pd["W"]) * 0.5 + 2.7)), "stand": pd.get("stand", {}), "phase": "", "day": -1, "paths_ok": false}
 	for team in 2:
 		var sgn: = -1.0 if team == 0 else 1.0    # takım 0 sol kaleyi korur, sağa hücum eder
 		var homes: = [Vector3(sgn * (L * 0.5 - 1.0), 0, 0), Vector3(sgn * L * 0.28, 0, -3.5), Vector3(sgn * L * 0.28, 0, 3.5), Vector3(sgn * L * 0.08, 0, 0)]
@@ -119,9 +123,23 @@ func _make_park(r: Rect2, idx: int) -> void:
 func _daytime() -> bool:
 	return Game.day_time >= 8.0 and Game.day_time < 20.0
 
-## v0.28.1: halı sahada maç saatleri 10:00–22:00; bitince tribün ve saha dağılır
+## v0.63.0: günlük program — 09:30 gelme, 10:00–12:00 maç, 12:00–12:45 evlere dağılma
+const T_ARRIVE: = 9.5
+const T_KICK: = 10.0
+const T_END: = 12.0
+const T_GONE: = 12.75
+
 func _match_time() -> bool:
-	return Game.day_time >= 10.0 and Game.day_time < 22.0
+	return Game.day_time >= T_KICK and Game.day_time < T_END
+
+func _phase(t: float) -> String:
+	if t < T_ARRIVE or t >= T_GONE:
+		return "off"
+	if t < T_KICK:
+		return "arrive"
+	if t < T_END:
+		return "match"
+	return "leave"
 
 func _reset_pitch(P: Dictionary) -> void:
 	var c: Vector3 = P["center"]
@@ -142,39 +160,6 @@ func _reset_pitch(P: Dictionary) -> void:
 		(co["m"] as Node3D).global_position = c + Vector3(float(co["x"]), 0.13, float(P["W"]) * 0.5 + 0.9)
 	(P["ball"] as Node3D).global_position = c + Vector3(0, 0.24, 0)
 	P["vel"] = Vector3.ZERO
-
-## maç bitti: herkes kalkar, sahanın iki ucundan dışarı yürür
-func _tick_leave(P: Dictionary, delta: float) -> void:
-	var c: Vector3 = P["center"]
-	var Lh: float = float(P["L"]) * 0.5 + 6.0
-	var all: Array = []
-	for k in P["kids"]:
-		all.append(k)
-	for co in P["coaches"]:
-		all.append(co)
-	for f in P["fans"]:
-		var hm: HumanModel = f["m"]
-		if hm.pose == "sit":
-			hm.set_pose("")
-			hm.global_position = f["seat"]
-		all.append(f)
-	for e in all:
-		var hm2: HumanModel = e["m"]
-		var gp: = hm2.global_position
-		var side: = -1.0 if gp.x < c.x else 1.0
-		var tgt: = Vector3(c.x + side * Lh, gp.y, gp.z)
-		var d: = tgt - gp
-		d.y = 0.0
-		if d.length() > 0.3:
-			var v: = d.normalized() * 1.5 * delta
-			if e.has("seat"):
-				v.y = move_toward(gp.y, c.y + 0.05, delta * 0.5) - gp.y   # basamaklardan iner
-			hm2.global_position += v
-			hm2.rotation.y = atan2(d.x, d.z)
-			hm2.animate(1.5, delta)
-		else:
-			hm2.visible = false
-	(P["ball"] as Node3D).visible = false
 
 func _update_score(P: Dictionary) -> void:
 	(P["label"] as Label3D).text = "KIRMIZI  %d - %d  MAVİ" % [P["score"][0], P["score"][1]]
@@ -203,57 +188,193 @@ func _process(delta: float) -> void:
 		return
 	var pp: Vector3 = main.player.global_position
 	var day: = _daytime()
+	var t: float = Game.day_time
 	_vis_t -= delta
 	if _vis_t <= 0.0:
 		_vis_t = 1.0
-		for P in _pitches:
-			var near: bool = (P["center"] as Vector3).distance_to(pp) < ACTIVE_RANGE + 40.0
-			var on: bool = _match_time() and near
-			if P["active"] and not on and near and float(P.get("leave_t", 0.0)) <= 0.0 and not P.get("left", false):
-				P["leave_t"] = 10.0   # oyuncu görüyor: dağılmayı izlet
-				continue
-			if float(P.get("leave_t", 0.0)) > 0.0:
-				continue
-			if float(P.get("rest_t", 0.0)) > 0.0:
-				continue   # maç bitti, saha boş; ara sürüyor
-			if on and not P["active"]:
-				P["left"] = false
-				_reset_pitch(P)
-			if on != P["active"]:
-				P["active"] = on
-				_set_vis(P["kids"], on)
-				_set_vis(P["fans"], on)
-				_set_vis(P["coaches"], on)
-				(P["ball"] as Node3D).visible = on
-				(P["label"] as Node3D).visible = on
 		for K in _parks:
 			var rc: Rect2 = K["rect"]
 			var on2: bool = day and Vector3(rc.get_center().x, 0, rc.get_center().y).distance_to(pp) < ACTIVE_RANGE + 30.0
 			if on2 != K["active"]:
 				K["active"] = on2
 				_set_vis(K["kids"], on2)
-	for P in _pitches:
-		if float(P.get("rest_t", 0.0)) > 0.0:
-			P["rest_t"] = float(P["rest_t"]) - delta
 	delta = minf(delta, 0.05)
 	for P in _pitches:
-		if float(P.get("leave_t", 0.0)) > 0.0:
-			P["leave_t"] = float(P["leave_t"]) - delta
-			_tick_leave(P, delta)
-			if float(P["leave_t"]) <= 0.0:
-				P["left"] = true
-				P["active"] = false
-				_set_vis(P["kids"], false)
-				_set_vis(P["fans"], false)
-				_set_vis(P["coaches"], false)
-				(P["ball"] as Node3D).visible = false
-				(P["label"] as Node3D).visible = false
-			continue
-		if P["active"]:
-			_tick_pitch(P, delta, pp)
+		var near: bool = (P["center"] as Vector3).distance_to(pp) < ACTIVE_RANGE + 40.0
+		var ph: = _phase(t) if near else "off"
+		_pitch_phase(P, ph, t, delta, pp)
 	for K in _parks:
 		if K["active"]:
 			_tick_park(K, delta)
+
+## tüm saha kalabalığı (çocuklar, antrenörler, seyirciler)
+func _crowd(P: Dictionary) -> Array:
+	return P["kids"] + P["coaches"] + P["fans"]
+
+func _pitch_phase(P: Dictionary, ph: String, t: float, delta: float, pp: Vector3) -> void:
+	var prev: String = P["phase"]
+	P["phase"] = ph
+	if ph == "off":
+		if prev != "off":
+			_set_vis(_crowd(P), false)
+			(P["ball"] as Node3D).visible = false
+			(P["label"] as Node3D).visible = false
+			P["active"] = false
+		return
+	_ensure_paths(P)
+	var ball: Node3D = P["ball"]
+	var lb: Label3D = P["label"]
+	lb.visible = true
+	if int(P["day"]) != Game.day:
+		P["day"] = Game.day
+		P["score"] = [0, 0]
+	match ph:
+		"arrive":
+			ball.visible = true
+			ball.global_position = (P["center"] as Vector3) + Vector3(0, 0.24, 0)
+			lb.text = tr("MAÇ 10:00'DA BAŞLIYOR")
+			for e in _crowd(P):
+				_walk_actor(e, e["in"], T_ARRIVE + float(e["dt"]), T_KICK - 0.02, t, delta, true)
+		"match":
+			if prev != "match":
+				_kickoff(P, prev == "arrive")
+			P["active"] = true
+			_tick_pitch(P, delta, pp)
+		"leave":
+			if prev == "match":
+				_final_whistle(P, true)
+			elif prev != "leave":
+				_final_whistle(P, false)
+			ball.visible = false
+			for e in _crowd(P):
+				_walk_actor(e, e["out"], T_END + 0.03 + float(e["dt"]) * 0.5, T_GONE - 0.02, t, delta, false)
+
+## maç başlıyor: herkes yerine (oyuncu sonradan geldiyse de)
+func _kickoff(P: Dictionary, watched: bool) -> void:
+	var sc: Array = P["score"]
+	var keep: = [int(sc[0]), int(sc[1])]
+	_reset_pitch(P)
+	P["score"] = keep
+	_update_score(P)
+	_set_vis(_crowd(P), true)
+	(P["ball"] as Node3D).visible = true
+	if watched:
+		Sfx.play("whistle", -6.0)
+
+## 12:00 son düdük: skor tabelası, kazananlar sevinir, sonra eve dönüş
+func _final_whistle(P: Dictionary, watched: bool) -> void:
+	var sc: Array = P["score"]
+	var res: = "BERABERE" if sc[0] == sc[1] else ("KIRMIZI KAZANDI" if sc[0] > sc[1] else "MAVİ KAZANDI")
+	(P["label"] as Label3D).text = "MAÇ BİTTİ  %d - %d\n%s" % [sc[0], sc[1], tr(res)]
+	if not watched:
+		return
+	Sfx.play("whistle", -4.0)
+	var win: = -1 if sc[0] == sc[1] else (0 if sc[0] > sc[1] else 1)
+	for k in P["kids"]:
+		if int(k["team"]) == win and _rng.randf() < 0.5:
+			_say(k["m"], ["Kazandıııık!", "Şampiyon biziz!", "Yarın rövanş!"][_rng.randi() % 3])
+		elif win >= 0 and _rng.randf() < 0.3:
+			_say(k["m"], ["Yarın görürsünüz!", "Hakem yedi bizi!", "Annem çağırıyor, eve gidiyorum."][_rng.randi() % 3])
+
+## yürüyüş: yolu [t0, t1] aralığında tamamlar; bitince (gelişte) yerinde durur, (dönüşte) evine girip kaybolur
+func _walk_actor(e: Dictionary, path: Array, t0: float, t1: float, t: float, delta: float, arriving: bool) -> void:
+	var hm: HumanModel = e["m"]
+	if t < t0:
+		# henüz yola çıkmadı: gelişte evde (görünmez), dönüşte yerinde
+		hm.visible = not arriving
+		if not arriving:
+			_hold_spot(e, hm, delta)
+		return
+	var L: float = e.get("L_in" if arriving else "L_out", -1.0)
+	if L < 0.0:
+		L = SchoolLife._path_len(path)
+		e["L_in" if arriving else "L_out"] = L
+	var win: = (t1 - t0) * Settings.day_length_sec() / 24.0
+	var v: = maxf(1.3 if e.has("seat") else 1.45, L / maxf(0.1, win * 0.9))
+	var s: = (t - t0) * Settings.day_length_sec() / 24.0 * v
+	var r: Array = SchoolLife._along(path, s)
+	if r[2]:
+		if arriving:
+			hm.visible = true
+			_hold_spot(e, hm, delta)
+		else:
+			hm.visible = false
+		return
+	hm.visible = true
+	if hm.pose == "sit":
+		hm.set_pose("")
+	var d: Vector3 = r[1]
+	hm.global_position = r[0]
+	if Vector2(d.x, d.z).length() > 0.01:
+		hm.rotation.y = lerp_angle(hm.rotation.y, atan2(d.x, d.z), minf(1.0, delta * 8.0))
+	hm.animate(v, delta)
+
+## gelmiş biri yerinde: seyirci oturur, çocuklar ve antrenörler sahaya bakarak bekler
+func _hold_spot(e: Dictionary, hm: HumanModel, delta: float) -> void:
+	if e.has("seat"):
+		var st: Vector3 = e["seat"]
+		if hm.pose != "sit" and hm.pose != "hands_up":
+			hm.set_pose("sit")
+		hm.global_position = st - Vector3(0, 0.46, 0)
+		hm.rotation.y = 0.0
+	else:
+		hm.global_position = e["spot"]
+		var to: Vector3 = (e["face"] as Vector3) - hm.global_position
+		hm.rotation.y = lerp_angle(hm.rotation.y, atan2(to.x, to.z), minf(1.0, delta * 5.0))
+	hm.animate(0.0, delta)
+
+## herkese bir ev (yaya ağında, sahadan 25–90 m uzakta) ve sahaya gidiş/dönüş yolu
+func _ensure_paths(P: Dictionary) -> void:
+	if P["paths_ok"]:
+		return
+	P["paths_ok"] = true
+	var c: Vector3 = P["center"]
+	var gate: Vector3 = P["gate"]
+	var nav: PedNav = main.get("pednav")
+	var homes: Array = []
+	if nav != null:
+		for i in 60:
+			var hp: Vector3 = nav.random_point()
+			var dd: = Vector2(hp.x - c.x, hp.z - c.z).length()
+			if dd > 25.0 and dd < 95.0:
+				homes.append(hp)
+	var st: Dictionary = P["stand"]
+	var i: = 0
+	for e in _crowd(P):
+		var home: Vector3 = homes[(i * 7 + 3) % homes.size()] if not homes.is_empty() else gate + Vector3(_rng.randf_range(-20, 20), 0, 25.0)
+		home += Vector3(_rng.randf_range(-1.5, 1.5), 0, _rng.randf_range(-1.5, 1.5))
+		var street: Array = []
+		var entry: Vector3
+		var tail: Array = []
+		if e.has("seat"):
+			# seyirci: tribünün yakın ucundan basamaklara çıkar, sırasına oturur
+			var seat: Vector3 = e["seat"]
+			var sx: float = float(st.get("x", c.x))
+			var half: float = float(st.get("len", 10.0)) * 0.5 + 0.9
+			var side: = -1.0 if seat.x < sx else 1.0
+			entry = Vector3(sx + side * half, c.y + 0.05, seat.z)
+			tail = [entry, Vector3(sx + side * (half - 0.9), seat.y, seat.z), Vector3(seat.x, seat.y, seat.z)]
+		else:
+			var spot: Vector3
+			if e.has("team") and e.has("role"):
+				spot = c + (e["home"] as Vector3) + Vector3(0, 0.13, 0)
+				e["face"] = c + Vector3(0, 0.13, 0)
+			else:
+				spot = c + Vector3(float(e["x"]), 0.13, float(P["W"]) * 0.5 + 0.9)
+				e["face"] = c + Vector3(float(e["x"]), 0.13, 0)
+			e["spot"] = spot
+			entry = Vector3(gate.x, c.y + 0.1, gate.z)
+			tail = [entry, Vector3(gate.x, c.y + 0.13, c.z + float(P["W"]) * 0.5 + 0.5), spot]
+		if nav != null:
+			for q in nav.path(home, entry):
+				street.append(q)
+		var pin: Array = [home] + street + tail
+		var pout: Array = pin.duplicate()
+		pout.reverse()
+		e["in"] = pin
+		e["out"] = pout
+		e["dt"] = _rng.randf_range(0.0, 0.16)
+		i += 1
 
 func _move_kid(hm: HumanModel, to: Vector3, max_spd: float, cur: float, delta: float) -> float:
 	var d: = to - hm.global_position
@@ -266,38 +387,8 @@ func _move_kid(hm: HumanModel, to: Vector3, max_spd: float, cur: float, delta: f
 	hm.animate(spd, delta)
 	return spd
 
-## v0.36.0: maç sonu — 5 gole ulaşan ya da 4 dakika dolunca maç biter; düdük, son skor, sonra
-## oyuncular, antrenörler ve seyirciler sahayı terk edip kaybolur. Yeni maç ~3 dakika sonra.
-const MATCH_GOALS: = 5
-const MATCH_LEN: = 240.0
-const REST_LEN: = 180.0
-func _end_match(P: Dictionary, near: bool) -> void:
-	var sc: Array = P["score"]
-	var res: = "BERABERE" if sc[0] == sc[1] else ("KIRMIZI KAZANDI" if sc[0] > sc[1] else "MAVİ KAZANDI")
-	(P["label"] as Label3D).text = "MAÇ BİTTİ  %d - %d\n%s" % [sc[0], sc[1], res]
-	P["rest_t"] = REST_LEN
-	P["play_t"] = 0.0
-	if near:
-		Sfx.play("whistle", -4.0)
-		var win: = -1 if sc[0] == sc[1] else (0 if sc[0] > sc[1] else 1)
-		for k in P["kids"]:
-			if int(k["team"]) == win and _rng.randf() < 0.5:
-				_say(k["m"], ["Kazandıııık!", "Şampiyon biziz!", "Yarın rövanş!"][_rng.randi() % 3])
-		P["leave_t"] = 10.0
-	else:
-		P["left"] = true
-		P["active"] = false
-		_set_vis(P["kids"], false)
-		_set_vis(P["fans"], false)
-		_set_vis(P["coaches"], false)
-		(P["ball"] as Node3D).visible = false
-		(P["label"] as Node3D).visible = false
-
 func _tick_pitch(P: Dictionary, delta: float, pp: Vector3) -> void:
 	P["play_t"] = float(P.get("play_t", 0.0)) + delta
-	if float(P["play_t"]) >= MATCH_LEN and float(P["cele_t"]) <= 0.0:
-		_end_match(P, (P["center"] as Vector3).distance_to(pp) < ACTIVE_RANGE + 40.0)
-		return
 	var c: Vector3 = P["center"]
 	var L: float = P["L"]
 	var W: float = P["W"]
@@ -331,9 +422,6 @@ func _tick_pitch(P: Dictionary, delta: float, pp: Vector3) -> void:
 			P["score"][scorer] += 1
 			_update_score(P)
 			P["cele_t"] = 3.5
-			if int(P["score"][scorer]) >= MATCH_GOALS:
-				_end_match(P, true)
-				return
 			for f in P["fans"]:
 				(f["m"] as HumanModel).set_pose("hands_up", 2.2)
 				if _rng.randf() < 0.25:
@@ -376,6 +464,7 @@ func _tick_pitch(P: Dictionary, delta: float, pp: Vector3) -> void:
 	if not k_has_pace(P):
 		for k in P["kids"]:
 			k["pace"] = _rng.randf_range(0.88, 1.12)
+	var marked: Array = []
 	for k in P["kids"]:
 		var hm: HumanModel = k["m"]
 		var team: int = k["team"]
@@ -416,15 +505,20 @@ func _tick_pitch(P: Dictionary, delta: float, pp: Vector3) -> void:
 			mx = 3.8
 		else:
 			# savunmada: en yakın rakip saha oyuncusunu kendi kalesi tarafından tut
+			# v0.63.0: her savunmacı ayrı bir rakibi tutar (eskiden ikisi aynı rakibi tutup yan yana duruyordu)
 			var mark: Variant = null
 			var md: = INF
 			for o in P["kids"]:
 				if o["team"] == team or o["role"] == "kaleci" or o == chaser[1 - team]:
 					continue
+				if marked.has(o):
+					continue
 				var od: float = (o["m"] as Node3D).global_position.distance_to(hm.global_position)
 				if od < md:
 					md = od
 					mark = o
+			if mark != null:
+				marked.append(mark)
 			if mark != null:
 				var mp: Vector3 = (mark["m"] as Node3D).global_position
 				tgt = mp.lerp(my_goal, 0.25)
@@ -432,6 +526,18 @@ func _tick_pitch(P: Dictionary, delta: float, pp: Vector3) -> void:
 				tgt = (c + (k["home"] as Vector3)).lerp(Vector3(bp.x, 0, bp.z), 0.3)
 			mx = 3.4
 		tgt.y = c.y + 0.13
+		# v0.63.0: takım arkadaşlarıyla üst üste binmesinler — 1,4 m'den yakınsa birbirlerinden uzaklaşırlar
+		if k != chaser[team]:
+			for o in P["kids"]:
+				if o == k or o["team"] != team:
+					continue
+				var op: Vector3 = (o["m"] as Node3D).global_position
+				var away: = Vector3(tgt.x - op.x, 0, tgt.z - op.z)
+				var dd: = away.length()
+				if dd < 1.4:
+					tgt += (away / dd if dd > 0.01 else Vector3(0, 0, 1.0 if (k["home"] as Vector3).z >= 0.0 else -1.0)) * (1.4 - dd)
+			tgt.x = clampf(tgt.x, c.x - L * 0.5 + 0.4, c.x + L * 0.5 - 0.4)
+			tgt.z = clampf(tgt.z, c.z - W * 0.5 + 0.3, c.z + W * 0.5 - 0.3)
 		k["spd"] = _move_kid(hm, tgt, mx * float(k.get("pace", 1.0)), k["spd"], delta)
 		# topa dokunuş: şut / pas / sürme (kaleci: uzağa degaj)
 		if float(P["kick_cd"]) <= 0.0 and hm.global_position.distance_to(Vector3(bp.x, hm.global_position.y, bp.z)) < 0.55:

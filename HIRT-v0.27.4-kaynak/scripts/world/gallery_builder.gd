@@ -214,7 +214,9 @@ static func car_display(w, id: String, pos: Vector3, col: Color, yaw: float) -> 
 	body.set_surface_override_material(0, CarModels.paint_mat(col))
 	body.set_surface_override_material(6, CarModels.head_mat())
 	body.set_surface_override_material(7, CarModels.tail_mat())
-	body.position.y = float(d["gc"])
+	# v0.63.0: gövde ağının tabanı zaten yerden "gc" yüksekte; ayrıca gc eklenince sergi araçları 15-30 cm havada
+	# duruyordu. Gövde yere, tekerlek merkezleri tekerlek yarıçapı yüksekliğine konur → tekerlekler yere değer.
+	body.position.y = 0.0
 	display.add_child(body)
 	var wheel: Mesh = CarModels.wheel_mesh(id)
 	var wx: float = float(d["W"]) * 0.5 - 0.15
@@ -223,7 +225,7 @@ static func car_display(w, id: String, pos: Vector3, col: Color, yaw: float) -> 
 		for zz in [zf, zf + float(d["wb"])]:
 			var wm := MeshInstance3D.new()
 			wm.mesh = wheel
-			wm.position = Vector3(sx * wx, float(d["wr"]) + float(d["gc"]), zz)
+			wm.position = Vector3(sx * wx, float(d["wr"]), zz)
 			wm.rotation.y = PI if sx < 0 else 0.0
 			display.add_child(wm)
 	# çarpışma kutusu (sergi aracına kimse girmesin)
