@@ -14,7 +14,8 @@ signal session_started(owner: Object)
 signal session_ended(owner: Object)
 signal state_changed()
 
-const VIEW_SIZE: = Vector2i(1280, 720)
+## Tarayıcı görüntüsünün piksel boyutu — Windows ekran ölçeğine (DPI) göre _pick_view_size() seçer
+var view_size: = Vector2i(1280, 720)
 const UI_SCENE: = "res://scenes/media/MediaPlayerUI.tscn"
 
 ## YT.PlayerState
@@ -79,9 +80,10 @@ func _ensure_browser() -> bool:
 	if not available():
 		return false
 	yt.start()
+	view_size = _pick_view_size()
 	_vp = SubViewport.new()
 	_vp.name = "MedyaTarayici"
-	_vp.size = VIEW_SIZE
+	_vp.size = view_size
 	_vp.disable_3d = true
 	_vp.transparent_bg = false
 	_vp.gui_embed_subwindows = true
@@ -89,9 +91,15 @@ func _ensure_browser() -> bool:
 	add_child(_vp)
 	_browser = ClassDB.instantiate("CefTexture") as Control
 	_browser.name = "YouTube"
-	_browser.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_browser.size = Vector2(VIEW_SIZE)
+	# v0.62.1: önce çapa + ayrıca size verilince kenar boşluğu 1280 px kalıyor, denetim 2560x1440 oluyordu;
+	# tarayıcı sayfayı iki kat genişlikte çizip yalnız sol üst çeyreği gösteriyordu (görüntü sağa kaymış gibi).
+	# Çapalar ve boşluklar birlikte ayarlanır: denetim SubViewport'u tam olarak kaplar.
+	_browser.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_browser.focus_mode = Control.FOCUS_ALL
+	# v0.62.1: GPU paylaşımlı doku yolu, ekran ölçeği %125/%150 gibi değerlerdeyken çerçeve boyutu dokudan
+	# 1 piksel farklı geldiğinde satırlar kayıyor, görüntü sağa doğru eğik çıkıyordu. Yazılım yolu her karede
+	# gerçek çerçeve boyutunu kullanır; boyut da ölçeğe tam bölünecek şekilde seçilir (_pick_view_size).
+	_browser.set("enable_accelerated_osr", false)
 	_browser.set("background_color", Color(0, 0, 0, 1))
 	_browser.set("popup_policy", 1)          # açılır pencereler aynı tarayıcıda açılır
 	_browser.set("url", YouTubeService.BLANK_URL)
@@ -100,6 +108,31 @@ func _ensure_browser() -> bool:
 		if _browser.has_signal(sig[0]):
 			_browser.connect(sig[0], sig[1])
 	return true
+
+## CEF sayfayı "mantıksal piksel" (DIP) ölçüsünde dizer: genişlik = görüntü / ekran ölçeği. Ölçek 1,25 ya da 1,5
+## iken 1280 / 1,5 = 853,3 gibi kesirli değerler yuvarlanınca çizilen kare dokuyla aynı boyda olmuyordu. Burada
+## hem mantıksal hem gerçek boyut tam sayı olacak şekilde 16:9 bir boyut seçilir (gerçek genişlik ~1280 px).
+func _pick_view_size() -> Vector2i:
+	var dpi: = 96
+	if OS.get_name() == "Windows":
+		dpi = maxi(96, DisplayServer.screen_get_dpi())
+	else:
+		dpi = int(round(96.0 * maxf(1.0, DisplayServer.screen_get_scale())))
+	var g: = 96 / _gcd(dpi, 96)     # mantıksal boyut g'nin katı olursa gerçek boyut tam sayı olur
+	var s: = float(dpi) / 96.0
+	var m: = maxi(1, int(round((1280.0 / s) / (16.0 * g))))
+	var dip: = Vector2i(16 * m * g, 9 * m * g)
+	var px: = Vector2i(dip.x * dpi / 96, dip.y * dpi / 96)
+	if px.x > 2048 or px.x < 640:
+		return Vector2i(1280, 720)
+	return px
+
+static func _gcd(a: int, b: int) -> int:
+	while b != 0:
+		var t: = a % b
+		a = b
+		b = t
+	return a
 
 func viewport_texture() -> Texture2D:
 	return _vp.get_texture() if _vp != null else null

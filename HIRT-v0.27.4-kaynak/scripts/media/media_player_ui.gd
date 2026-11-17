@@ -76,14 +76,14 @@ static func _fmt(s: float) -> String:
 ## Görüntünün ekranda çizildiği dikdörtgen (oran korunarak ortalanmış)
 func _drawn_rect() -> Rect2:
 	var sz: = _video.size
-	var vs: = Vector2(MediaManager.VIEW_SIZE)
+	var vs: = Vector2(MediaManager.view_size)
 	var k: = minf(sz.x / vs.x, sz.y / vs.y)
 	var dsz: = vs * k
 	return Rect2((sz - dsz) * 0.5, dsz)
 
 func _map(p: Vector2) -> Vector2:
 	var r: = _drawn_rect()
-	return (p - r.position) / r.size * Vector2(MediaManager.VIEW_SIZE)
+	return (p - r.position) / r.size * Vector2(MediaManager.view_size)
 
 func _on_video_input(ev: InputEvent) -> void:
 	if ev is InputEventMouse:
