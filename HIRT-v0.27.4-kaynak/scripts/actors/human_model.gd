@@ -1711,7 +1711,8 @@ func set_weapon(id: String) -> void :
 		mi.visibility_range_end = 45.0
 		if wm["frame"] == "gun":
 
-			var xf: = Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, -0.01, 0.0))
+			# v0.67.0: kabza avuç içine, kıvrılan parmakların arasına oturur
+			var xf: = Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(-0.026, -0.03, -0.004))
 			mi.transform = xf
 			if wm["muzzle"] != Vector3.INF:
 				muz = xf * (wm["muzzle"] as Vector3)
@@ -2081,29 +2082,113 @@ var bed_head_turn: = 0.0
 
 
 ## v0.65: el/parmak kavrama — tutulan nesneye ve pozlara göre parmak kıvrımı; tespihte yavaş boncuk çekme hareketi.
+## v0.67.0: nesneye özel el tutuşları. Her profil: 4 parmak × 3 boğum kıvrımı (işaret, orta, yüzük, serçe) ve
+## başparmak [kök öne, kök içe, uç bükülme]. Parmaklar profiller arasında yumuşakça geçer.
+const HAND_PROFILES: = {
+	"relax": {"f": [[0.30, 0.34, 0.22], [0.36, 0.40, 0.26], [0.42, 0.46, 0.30], [0.50, 0.52, 0.34]], "t": [0.42, 0.47, 0.22], "sp": 0.035},
+	# yumruk: parmaklar avuca gömülü, başparmak işaret-orta parmağın önünden kilitler
+	"fist": {"f": [[1.38, 1.55, 1.05], [1.42, 1.58, 1.05], [1.45, 1.60, 1.05], [1.50, 1.60, 1.05]], "t": [0.02, 0.10, 0.95], "sp": 0.0},
+	# tabanca/tüfek kabzası: orta-yüzük-serçe kabzayı sarar, işaret tetikte, başparmak kabzanın yanında
+	"trigger": {"f": [[0.62, 0.62, 0.30], [1.12, 1.28, 0.82], [1.16, 1.30, 0.84], [1.22, 1.32, 0.86]], "t": [0.18, 0.22, 0.42], "sp": 0.0},
+	# silah elde ama nişan yok: işaret parmağı tetik dışında, gövdeye paralel (tetik disiplini)
+	"trigger_safe": {"f": [[0.14, 0.08, 0.04], [1.12, 1.28, 0.82], [1.16, 1.30, 0.84], [1.22, 1.32, 0.86]], "t": [0.18, 0.22, 0.42], "sp": 0.0},
+	# destek eli: kabzayı tutan sağ elin üstünü sarar
+	"support": {"f": [[0.95, 1.05, 0.62], [1.00, 1.10, 0.66], [1.04, 1.12, 0.68], [1.10, 1.15, 0.70]], "t": [0.28, 0.30, 0.30], "sp": 0.0},
+	# tüfek ön kundağı: avuç altta, parmaklar yandan kavrar
+	"handguard": {"f": [[0.82, 0.90, 0.55], [0.88, 0.95, 0.58], [0.92, 0.98, 0.60], [0.98, 1.02, 0.62]], "t": [0.34, 0.36, 0.22], "sp": 0.01},
+	# bıçak (çekiç tutuş): sapı sıkıca sarar, başparmak işaret parmağının üstüne basar
+	"knife": {"f": [[1.25, 1.42, 0.92], [1.32, 1.48, 0.95], [1.36, 1.50, 0.96], [1.42, 1.52, 0.98]], "t": [0.12, 0.14, 0.70], "sp": 0.0},
+	# sopa: kalın sap, iki el; serçe parmak en sıkı, başparmak sarılı
+	"bat": {"f": [[0.98, 1.12, 0.78], [1.04, 1.18, 0.82], [1.10, 1.22, 0.85], [1.18, 1.26, 0.88]], "t": [0.10, 0.18, 0.78], "sp": 0.0},
+	# yiyecek (simit, dürüm, elma): avuç içi beşik gibi, başparmak karşıdan tutar
+	"eat": {"f": [[0.58, 0.62, 0.38], [0.70, 0.76, 0.46], [0.78, 0.84, 0.50], [0.86, 0.90, 0.54]], "t": [0.36, 0.20, 0.30], "sp": 0.02},
+	# içecek (şişe, bardak): silindir kavrama, başparmak karşıdan sarar
+	"drink": {"f": [[0.98, 1.02, 0.66], [1.02, 1.06, 0.70], [1.06, 1.10, 0.72], [1.12, 1.14, 0.76]], "t": [0.20, 0.18, 0.55], "sp": 0.0},
+	# telefon: parmaklar arkadan destekler, başparmak ekranın üstünde açık
+	"phone": {"f": [[0.70, 0.62, 0.32], [0.82, 0.70, 0.36], [0.90, 0.76, 0.40], [0.98, 0.82, 0.44]], "t": [0.58, 0.55, 0.08], "sp": 0.0},
+	# direksiyon
+	"wheel": {"f": [[0.98, 1.08, 0.68], [1.02, 1.12, 0.70], [1.06, 1.14, 0.72], [1.12, 1.16, 0.74]], "t": [0.26, 0.30, 0.38], "sp": 0.0},
+	# tespih: gevşek, boncuk çeken parmaklar
+	"tesbih": {"f": [[0.62, 0.70, 0.44], [0.78, 0.86, 0.52], [0.86, 0.92, 0.56], [0.92, 0.96, 0.60]], "t": [0.34, 0.32, 0.36], "sp": 0.01},
+}
+const FIST_ACTS: = ["punch", "jab", "cross", "hook", "uppercut", "upper2", "haymaker", "body", "heavy", "strike", "counter", "elbow", "parry", "shove"]
+const BAT_ACTS: = ["swing", "swing_back", "bat_chop", "bat_power"]
+const AIM_POSES: = ["aim", "crouch_aim", "aim2"]
+var _hand_cur: Dictionary = {}      # "l"/"r" -> {"f": [[..]x4], "t": [..], "sp": float}
+
+func _gun_held() -> bool:
+	return weapon_id != "" and weapon_id != "bicak" and weapon_id != "sopa"
+
+func hand_profile(side: String) -> String:
+	var unarmed: = weapon_id == ""
+	if side == "r":
+		if _phone_prop != null and is_instance_valid(_phone_prop) and _phone_prop.visible:
+			return "phone"
+		if food_id != "":
+			var k: = str(FoodModels.kind(food_id))
+			return "drink" if k == "drink" else "eat"
+		if weapon_id == "bicak":
+			return "knife"
+		if weapon_id == "sopa":
+			return "bat"
+		if _gun_held():
+			return "trigger" if (pose in AIM_POSES or _act.begins_with("recoil")) else "trigger_safe"
+		if pose in ["drive", "drive_tesbih"]:
+			return "wheel"
+		if _act in FIST_ACTS or pose in ["guard", "block", "punch", "punch_l", "windup"]:
+			return "fist"
+		if pose in ["sit_eat"]:
+			return "eat"
+		if pose in ["sit_cologne", "sit_hold"]:
+			return "drink"
+		return "relax"
+	# sol el
+	if _tesbih != null:
+		return "tesbih"
+	if pose in ["drive", "drive_tesbih"]:
+		return "wheel"
+	if _gun_held():
+		if _act == "reload" or _act.begins_with("reload"):
+			return "support"
+		if pose == "aim2" or (pose in ["aim", "crouch_aim"] and weapon_id in ["tarama", "piyade", "pompali"]):
+			return "handguard"
+		if pose in ["aim", "crouch_aim"]:
+			return "support"
+		return "relax"
+	if weapon_id == "sopa" and (pose == "bat_guard" or _act in BAT_ACTS):
+		return "bat"
+	if weapon_id == "bicak" and (pose == "knife_guard" or _act in FIST_ACTS):
+		return "fist"
+	if unarmed and (_act in FIST_ACTS or pose in ["guard", "block", "punch", "punch_l", "windup"]):
+		return "fist"
+	return "relax"
+
 func _update_hands(delta: float) -> void :
 	if _hand_fingers.is_empty():
 		return
 	_hand_t += delta
-	var tr: = 0.22
-	var tl: = 0.22
-	if weapon_id != "" or food_id != "" or _phone_prop != null:
-		tr = 0.82
-	if pose == "guard" or _act in ["punch", "jab", "cross", "hook", "uppercut", "upper2", "haymaker", "body", "heavy", "strike"]:
-		tr = 0.98
-		tl = 0.98
-	if pose in ["drive", "sit_hold", "sit_eat", "sit_cologne"]:
-		tr = maxf(tr, 0.7)
-		tl = maxf(tl, 0.7)
 	var tes: = _tesbih != null
-	if tes:
-		tl = 0.55
-	var kk: = minf(1.0, delta * 9.0)
-	_grip["r"] = lerpf(_grip["r"], tr, kk)
-	_grip["l"] = lerpf(_grip["l"], tl, kk)
+	# vuruş anında parmaklar hızlı kapanır, gevşerken yavaş açılır
+	var fast: = _act in FIST_ACTS or _act in BAT_ACTS
+	var kk: = minf(1.0, delta * (18.0 if fast else 9.0))
 	for side in ["l", "r"]:
 		var fl: Array = _hand_fingers.get(side, [])
-		var g: float = _grip[side]
+		if fl.is_empty():
+			continue
+		var prof: Dictionary = HAND_PROFILES[hand_profile(side)]
+		if not _hand_cur.has(side):
+			_hand_cur[side] = {"f": (HAND_PROFILES["relax"]["f"] as Array).duplicate(true), "t": (HAND_PROFILES["relax"]["t"] as Array).duplicate(), "sp": 0.035}
+		var cur: Dictionary = _hand_cur[side]
+		var cf: Array = cur["f"]
+		var tf: Array = prof["f"]
+		for fi in 4:
+			for j in 3:
+				cf[fi][j] = lerpf(float(cf[fi][j]), float(tf[fi][j]), kk)
+		for j in 3:
+			cur["t"][j] = lerpf(float(cur["t"][j]), float(prof["t"][j]), kk)
+		cur["sp"] = lerpf(float(cur["sp"]), float(prof["sp"]), kk)
+		_grip[side] = clampf(float(cf[1][0]) / 1.4, 0.0, 1.0)
+		var sgn: float = -1.0 if side == "l" else 1.0
 		for fi in fl.size():
 			var chain: Array = fl[fi]
 			var extra: = 0.0
@@ -2114,15 +2199,14 @@ func _update_hands(delta: float) -> void :
 				elif fi == 0:
 					extra = 0.16 * sin(_hand_t * 2.4 + 1.6)
 			if fi < 4:
-				var spread: float = (fi - 1.5) * 0.04 * (1.0 - g)
-				var c1: = -(0.15 + 1.05 * g) - extra
-				(chain[0] as Node3D).rotation = Vector3(c1, 0, spread)
-				(chain[1] as Node3D).rotation = Vector3(-(0.12 + 1.25 * g) - extra * 0.8, 0, 0)
-				(chain[2] as Node3D).rotation = Vector3(-(0.08 + 0.85 * g) - extra * 0.5, 0, 0)
+				var spread: float = (fi - 1.5) * float(cur["sp"])
+				(chain[0] as Node3D).rotation = Vector3(-float(cf[fi][0]) - extra, 0, spread)
+				(chain[1] as Node3D).rotation = Vector3(-float(cf[fi][1]) - extra * 0.8, 0, 0)
+				(chain[2] as Node3D).rotation = Vector3(-float(cf[fi][2]) - extra * 0.5, 0, 0)
 			else:
-				var sgn: float = -1.0 if side == "l" else 1.0
-				(chain[0] as Node3D).rotation = Vector3(0.5 - 0.35 * g, 0, sgn * (0.55 - 0.35 * g)) + Vector3(extra * 0.4, 0, 0)
-				(chain[1] as Node3D).rotation = Vector3(-(0.1 + 0.6 * g) - extra, 0, 0)
+				var th: Array = cur["t"]
+				(chain[0] as Node3D).rotation = Vector3(float(th[0]) + extra * 0.4, 0, sgn * float(th[1]))
+				(chain[1] as Node3D).rotation = Vector3(-float(th[2]) - extra, 0, 0)
 	if _tesbih != null:
 		_tesbih.rotation = Vector3(0.12 * sin(_hand_t * 1.3), 0, 0.2 * sin(_hand_t * 0.9))
 

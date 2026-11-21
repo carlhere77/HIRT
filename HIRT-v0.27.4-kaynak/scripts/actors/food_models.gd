@@ -65,7 +65,8 @@ static func duration(id: String) -> float:
 
 static func build(id: String) -> Node3D:
 	var n: = Node3D.new()
-	n.position = Vector3(0, -0.07, 0.045)
+	# v0.67.0: nesne kıvrılan parmakların arasına, avuç tarafına oturur (eskiden parmakların önünde havada kalıyordu)
+	n.position = Vector3(-0.034, -0.062, -0.004)
 	match id:
 		"simit":
 			var t: = TorusMesh.new()
