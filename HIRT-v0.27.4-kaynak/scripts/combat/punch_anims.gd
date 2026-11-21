@@ -10,8 +10,8 @@ static func V(x: float, y: float, z: float) -> Vector3:
 
 # dövüş duruşu (gard): eller çenede, dizler hafif bükülü
 const GUARD: = {
-	"sr": Vector3(-1.05, 0.0, -0.06), "er": Vector3(-2.4, 0.0, 0.0),
-	"sl": Vector3(-1.05, 0.0, 0.09), "el": Vector3(-2.44, 0.0, 0.0),
+	"sr": Vector3(-0.6, -0.5, 0.0), "er": Vector3(-2.35, 0.0, 0.0),
+	"sl": Vector3(-0.6, 0.5, 0.0), "el": Vector3(-2.35, 0.0, 0.0),
 	"torso": Vector3(0.06, 0.0, 0.0), "head": Vector3(0.06, 0.0, 0.0),
 	"hr": Vector3(0.12, 0.0, 0.0), "kr": Vector3(0.3, 0.0, 0.0),
 	"hl": Vector3(-0.16, 0.0, 0.0), "kl": Vector3(0.3, 0.0, 0.0),

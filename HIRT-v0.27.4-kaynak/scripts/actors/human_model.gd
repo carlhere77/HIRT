@@ -2386,17 +2386,20 @@ func animate(speed: float, delta: float, airborne: bool = false) -> void :
 			hr = Vector3(-0.3, 0, 0);kr = Vector3(0.3, 0, 0)
 		"block":
 			# v0.38.0: yüksek gard (CMU 144_26 savunma kaydı referanslı) — ön kollar yüzü kapatır, dirsekler içe, çene gömük, çömelik
-			sl = Vector3(-1.52, 0, 0.4);el = Vector3(-2.55, 0, 0)
-			sr = Vector3(-1.46, 0, -0.38);er = Vector3(-2.58, 0, 0)
-			torso = Vector3(0.2, 0.18, 0)
+			# v0.68.0: yüksek gard — ön kollar dikey, yüzün önünde; yumruklar alın hizasında, dirsekler göğsün önünde birbirine yakın
+			sl = Vector3(-1.20, 0.70, -0.10);el = Vector3(-2.10, 0, 0)
+			sr = Vector3(-1.20, -0.70, 0.10);er = Vector3(-2.10, 0, 0)
+			torso = Vector3(0.2, 0.16, 0)
 			hl = Vector3(-0.2, 0, 0);hr = Vector3(0.14, 0, 0)
 			kl = Vector3(0.42, 0, 0);kr = Vector3(0.36, 0, 0)
 		"guard":
 			# v0.33.0: dövüş duruşu — sol omuz önde, sağ yumruk çenede, dizler esnek ve hafif yaylanma
 			var bnc: = sin(Time.get_ticks_msec() * 0.0072 + _bob_seed)
-			sl = Vector3(-1.38, 0, 0.22);el = Vector3(-2.0, 0, 0)
-			sr = Vector3(-1.05, 0, -0.12);er = Vector3(-2.45, 0, 0)
-			torso = Vector3(0.1, 0.32, 0)
+			# v0.68.0: gerçekçi boks gardı — yumruklar çenenin önünde (sol el biraz önde), dirsekler aşağıda ve
+			# kaburgaya yakın, omuzlar hafif içe; eski duruşta yumruklar kulak hizasında ve dirsekler yana açıktı
+			sl = Vector3(-0.95, 0.40, 0.0);el = Vector3(-1.80, 0, 0)
+			sr = Vector3(-0.60, -0.50, 0.0);er = Vector3(-2.35, 0, 0)
+			torso = Vector3(0.12, 0.26, 0)
 			if amp < 0.05:
 				hl = Vector3(-0.28, 0, 0);hr = Vector3(0.18, 0, 0)
 				kl = Vector3(0.36 + bnc * 0.05, 0, 0);kr = Vector3(0.32 + bnc * 0.05, 0, 0)
@@ -2416,7 +2419,7 @@ func animate(speed: float, delta: float, airborne: bool = false) -> void :
 		"knife_guard":
 			var bnk: = sin(Time.get_ticks_msec() * 0.0065 + _bob_seed)
 			sr = Vector3(-1.0, 0, 0.15);er = Vector3(-1.35, 0, 0)
-			sl = Vector3(-1.3, 0, 0.3);el = Vector3(-1.95, 0, 0)
+			sl = Vector3(-0.95, 0.35, 0.0);el = Vector3(-1.75, 0, 0)
 			torso = Vector3(0.16, 0.28, 0)
 			if amp < 0.05:
 				hl = Vector3(-0.3, 0, 0);hr = Vector3(0.2, 0, 0)
