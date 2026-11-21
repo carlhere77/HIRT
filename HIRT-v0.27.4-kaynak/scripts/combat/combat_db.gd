@@ -105,7 +105,8 @@ static func build_default() -> CombatLibrary:
 	A.append(_a("cross", "Sağ direkt", "cross", false, 0.34, 0.13, 0.24, 1.05, 1.75, 6.0, "bas", "punch", "hand_r", {"knockback": 1.8}))
 	A.append(_a("hook", "Kroşe", "hook", true, 0.38, 0.17, 0.28, 1.2, 1.55, 7.0, "bas", "punch", "hand_l", {"knockback": 2.2, "poise": 1.2}))
 	A.append(_a("hook_r", "Sağ kroşe", "hook", false, 0.38, 0.17, 0.28, 1.25, 1.55, 7.0, "bas", "punch", "hand_r", {"knockback": 2.2, "poise": 1.2}))
-	A.append(_a("upper", "Aparkat", "uppercut", false, 0.48, 0.24, 0.38, 1.55, 1.5, 10.0, "bas", "punch", "hand_r", {"heavy": true, "poise": 1.5, "knockback": 3.0, "effect": "stun"}))
+	A.append(_a("upper_l", "Sol aparkat", "uppercut", true, 0.48, 0.24, 0.38, 1.5, 1.5, 9.0, "bas", "punch", "hand_l", {"heavy": true, "poise": 1.4, "knockback": 2.8, "effect": "stun"}))
+	A.append(_a("upper", "Sağ aparkat", "uppercut", false, 0.48, 0.24, 0.38, 1.55, 1.5, 10.0, "bas", "punch", "hand_r", {"heavy": true, "poise": 1.5, "knockback": 3.0, "effect": "stun"}))
 	A.append(_a("body", "Karaciğer yumruğu", "body", false, 0.4, 0.16, 0.3, 1.0, 1.5, 6.0, "govde", "punch", "hand_r", {"poise": 1.6}))
 	A.append(_a("haymaker", "Ağır yumruk", "haymaker", false, 0.62, 0.3, 0.5, 2.2, 1.9, 16.0, "bas", "punch", "hand_r", {"heavy": true, "poise": 2.0, "knockback": 4.0, "lunge": 3.2}))
 	A.append(_a("quick", "Hızlı yumruk", "jab", true, 0.24, 0.09, 0.16, 0.6, 1.7, 3.0, "bas", "punch", "hand_l", {"knockback": 0.8, "poise": 0.5}))
@@ -159,6 +160,13 @@ static func default_combos() -> Array[Dictionary]:
 	var add: = func(name: String, seq: Array, moves: Array, bonus: float, style: String = "") -> void:
 		C.append({"name": name, "seq": seq, "moves": moves, "bonus": bonus, "style": style})
 	add.call("Bir-iki", ["L", "L"], ["jab", "cross"], 1.1)
+	# v0.66.0 kroşe (HK) ve aparkat (UC) tuşlarıyla kombinasyonlar
+	add.call("Kroşe-aparkat", ["HK", "UC"], ["hook", "upper"], 1.3)
+	add.call("Direkt-kroşe", ["L", "HK"], ["jab", "hook_r"], 1.15)
+	add.call("Direkt-direkt-kroşe-aparkat", ["L", "L", "HK", "UC"], ["jab", "cross", "hook", "upper"], 1.4)
+	add.call("Direkt-kroşe-kroşe", ["L", "HK", "HK"], ["jab", "hook_r", "hook"], 1.3)
+	add.call("Aparkat-direkt-kroşe", ["UC", "L", "HK"], ["upper_l", "cross", "hook"], 1.3)
+	add.call("Kroşe-aparkat-direkt", ["HK", "UC", "L"], ["hook", "upper", "cross"], 1.35)
 	add.call("Bir-iki-kroşe", ["L", "L", "L"], ["jab", "cross", "hook"], 1.25)
 	add.call("Mahalle dörtlüsü", ["L", "L", "L", "L"], ["jab", "cross", "hook", "upper"], 1.35)
 	add.call("Bir-iki-aparkat", ["L", "L", "H"], ["jab", "cross", "upper"], 1.3)

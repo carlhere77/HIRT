@@ -22,6 +22,7 @@ var held: NPC = null
 var held_t: = 0.0
 var _chain: = 0
 var _chain_until: = 0.0
+var _side: = false            # kroşe/aparkat sol-sağ dönüşümü
 var _hold_t: = -1.0           # sol tık basılı süresi (ağır yumruk için)
 var _hit_count: = 0
 var last_move: = ""
@@ -67,18 +68,23 @@ func vitals(delta: float) -> void:
 		p.main.cam.fov_extra = CombatCamera.fov_extra(p, vit)
 
 func _input(delta: float) -> void:
-	# --- hafif / ağır (basılı tutma) ---
+	# --- hafif (basınca HEMEN) / ağır (basılı tutma) --- v0.66.0: yumruk tuşu bırakınca değil basınca atılır
 	if Input.is_action_just_pressed("attack"):
 		_hold_t = 0.0
+		_request("P" if p.blocking else "L")
 	if _hold_t >= 0.0:
 		_hold_t += delta
 		if not Input.is_action_pressed("attack"):
-			if _hold_t < 0.34:
-				_request("P" if p.blocking else "L")
 			_hold_t = -1.0
-		elif _hold_t >= 0.34:
+		elif _hold_t >= 0.5:
 			_hold_t = -1.0
-			_request("H")
+			if not p.blocking:
+				_request("H")
+	# kroşe / aparkat tuşları (sol-sağ dönüşümlü)
+	if Input.is_action_just_pressed("hook_attack"):
+		_request("HK")
+	if Input.is_action_just_pressed("upper_attack"):
+		_request("UC")
 	if Input.is_action_just_pressed("heavy_attack"):
 		_request("H")
 	# F ve E araç / etkileşimle paylaşılır: yakında düşman yoksa o işlevlere bırakılır
@@ -116,6 +122,16 @@ func _move_default(tok: String) -> String:
 				return "body"
 			var chn: = ["jab", "cross", "hook", "cross", "upper"]
 			return chn[_chain % chn.size()]
+		"HK":
+			if kn:
+				return "k_slash"
+			_side = not _side
+			return "hook" if _side else "hook_r"
+		"UC":
+			if kn:
+				return "k_thrust"
+			_side = not _side
+			return "upper_l" if _side else "upper"
 		"H":
 			if kn:
 				return "k_overhead" if p.crouching or _chain >= 2 else "k_lunge"

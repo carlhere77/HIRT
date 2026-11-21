@@ -22,16 +22,16 @@ const REBINDABLE: = {
 	"crouch": "Eğil", "whistle": "Islık (ekip çağır)", "dismiss": "Ekibi dağıt", "inventory": "Envanter", 
 	"slot1": "Kutucuk 1", "slot2": "Kutucuk 2", "slot3": "Kutucuk 3", "slot4": "Kutucuk 4", "slot5": "Kutucuk 5", "reload": "Şarjör doldur", "use_heal": "Hızlı iyileş", "weapon_next": "Silah değiştir", 
 	"attack": "Vur (hafif)", "block": "Savun / hedefe kilitlen", "map": "Büyük harita", "phone": "Telefon", 
-	"heavy_attack": "Ağır vuruş", "kick": "Tekme", "grab": "Yakala / etkileşim", "dodge": "Kaçın", "holster": "Silahı kılıfla", "weapon_wheel": "Silah çarkı", "shoulder_swap": "Omuz değiştir", 
+	"heavy_attack": "Ağır vuruş", "hook_attack": "Kroşe (sol/sağ)", "upper_attack": "Aparkat (sol/sağ)", "kick": "Tekme", "grab": "Yakala / etkileşim", "dodge": "Kaçın", "holster": "Silahı kılıfla", "weapon_wheel": "Silah çarkı", "shoulder_swap": "Omuz değiştir", 
 }
 const DEFAULT_KEYS: = {
 	"move_forward": KEY_W, "move_back": KEY_S, "move_left": KEY_A, "move_right": KEY_D, 
 	"run": KEY_SHIFT, "jump": KEY_SPACE, "brake": KEY_SPACE, "interact": KEY_E, 
 	"vehicle": KEY_F, "horn": KEY_H, "pause": KEY_ESCAPE, "camera_mode": KEY_V, "relations": KEY_N, 
-	"crouch": KEY_C, "whistle": KEY_Y, "dismiss": KEY_G, "inventory": KEY_I, 
+	"crouch": KEY_C, "whistle": KEY_Q, "dismiss": KEY_G, "inventory": KEY_I, 
 	"slot1": KEY_1, "slot2": KEY_2, "slot3": KEY_3, "slot4": KEY_4, "slot5": KEY_5, "reload": KEY_R, "use_heal": KEY_B, "weapon_next": KEY_T, 
 	"attack": "mouse:1", "block": "mouse:2", "map": KEY_M, "phone": KEY_P, 
-	"heavy_attack": KEY_Q, "kick": KEY_F, "grab": KEY_E, "dodge": KEY_ALT, "holster": KEY_X, "weapon_wheel": KEY_TAB, "shoulder_swap": KEY_Z, 
+	"heavy_attack": KEY_U, "hook_attack": KEY_J, "upper_attack": KEY_Y, "kick": KEY_F, "grab": KEY_E, "dodge": KEY_ALT, "holster": KEY_X, "weapon_wheel": KEY_TAB, "shoulder_swap": KEY_Z, 
 }
 const MOUSE_NAMES: = {1: "Sol tık", 2: "Sağ tık", 3: "Orta tık (tekerlek)", 4: "Tekerlek yukarı", 5: "Tekerlek aşağı", 8: "Fare yan tuşu 1", 9: "Fare yan tuşu 2"}
 
@@ -113,6 +113,10 @@ func _load() -> void :
 		# v0.64.0: savaş tuşları geldi — Q/TAB/X çakışmaları yeni varsayılana taşınır (ıslık Y, mahalle paneli N, iyileş B)
 		for a in ["whistle", "relations", "use_heal"]:
 			keys[a] = DEFAULT_KEYS[a]
+	# v0.65.1: Q yine ıslık. Eski v0.64 kayıtlarında Q "ağır vuruş" olmuştu; ağır vuruş U'ya, ıslık Q'ya döner.
+	if keys.get("heavy_attack") == KEY_Q:
+		keys["heavy_attack"] = KEY_U
+		keys["whistle"] = KEY_Q
 	for a in DEFAULT_KEYS:
 		if not keys.has(a):
 			keys[a] = DEFAULT_KEYS[a]

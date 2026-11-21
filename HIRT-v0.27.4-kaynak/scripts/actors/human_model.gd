@@ -78,7 +78,7 @@ const IMP_RANGE: = 36.0
 
 
 const ADDITIVE_ACTS: = ["recoil", "recoil_big", "recoil_shotgun", "recoil_smg", "pump"]
-const MELEE_ACTS: = ["kick_front", "kick_round", "kick_low", "stomp", "knee", "elbow", "headbutt", "shove", "grab", "throw", "sweep", "run_attack", "dodge_back", "dodge_side", "slip", "parry", "knife_overhead", "jab", "cross", "hook", "uppercut", "body", "haymaker", "slash", "backslash", "thrust", "lunge_stab", "stab", "swing", "swing_back", "bat_chop", "bat_power"]
+const MELEE_ACTS: = ["kick_front", "kick_round", "kick_low", "stomp", "knee", "elbow", "headbutt", "shove", "grab", "throw", "sweep", "run_attack", "dodge_back", "dodge_side", "slip", "parry", "knife_overhead", "jab", "cross", "hook", "uppercut", "upper2", "body", "haymaker", "slash", "backslash", "thrust", "lunge_stab", "stab", "swing", "swing_back", "bat_chop", "bat_power"]
 
 # v0.38.0: jab, cross (düz sağ), kroşe ve aparkat gerçek boks hareket kaydından (CMU Graphics Lab
 # Motion Capture Database, kayıt 14_01, 144_13, 144_20) bu modelin eklemlerine aktarıldı; bıçak (02_07 kılıç oyunu) ve sopa (124_07 beyzbol vuruşu) hareketlerine kayıttan bacak/kalça/gövde dinamiği eklendi; CMU verisi kullanım kısıtı olmadan serbest.
@@ -1843,7 +1843,7 @@ func _show_phone(on: bool) -> void :
 
 
 func play_action(a: String, dur: float, start_u: float = 0.0, mirror: bool = false) -> void :
-	if not ACTIONS.has(a):
+	if not ACTIONS.has(a) and not PunchAnims.has(a):
 		return
 	_act = a
 	_act_dur = maxf(0.05, dur)
@@ -2089,7 +2089,7 @@ func _update_hands(delta: float) -> void :
 	var tl: = 0.22
 	if weapon_id != "" or food_id != "" or _phone_prop != null:
 		tr = 0.82
-	if pose == "guard" or _act in ["punch", "jab", "cross", "hook", "uppercut", "heavy", "strike"]:
+	if pose == "guard" or _act in ["punch", "jab", "cross", "hook", "uppercut", "upper2", "haymaker", "body", "heavy", "strike"]:
 		tr = 0.98
 		tl = 0.98
 	if pose in ["drive", "sit_hold", "sit_eat", "sit_cologne"]:
@@ -2560,7 +2560,7 @@ func animate(speed: float, delta: float, airborne: bool = false) -> void :
 
 
 func _sample_action(a: String, u: float, base: Dictionary) -> Dictionary:
-	var keys: Array = ACTIONS[a]
+	var keys: Array = PunchAnims.keys()[a] if PunchAnims.has(a) else ACTIONS[a]
 	var i: = 0
 	while i < keys.size() - 2 and u > float(keys[i + 1][0]):
 		i += 1
