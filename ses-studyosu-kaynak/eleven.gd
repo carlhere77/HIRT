@@ -8,8 +8,9 @@ const CFG: = "user://elevenlabs.cfg"
 
 
 const PRESETS: = {
-	"anlatici": ["Hırt (anlatıcı)", "6otQIgz9ndZeRUV1PwDM"],
-	"ara": ["Kaba Dayı", "C5yujGhMLvq49dicVcja"],
+	"anlatici": ["Oğuz Delioğlu (anlatıcı · spiker sesi)", "jXQQtt6VqErg2FxVySNR"],
+	"kd": ["Kaba Dayı", "C5yujGhMLvq49dicVcja"],
+	"hirt": ["Hırt", "6otQIgz9ndZeRUV1PwDM"],
 	"dede": ["Hasan amca (dede)", "uiNu8DcmQreCPxsp3O4Y"],
 	"cemil": ["Erol Tüm (Cemil)", "wCaFiI0U575UUEW1DSAY"],
 	"necmi": ["Hakan Çakır (Necmi)", "waEMM0EdseMf8IGzvYc6"],
@@ -61,8 +62,8 @@ func load_cfg() -> void:
 	speaker_model = c.get_value("sesler", "model", { })
 	speaker_settings = c.get_value("sesler", "settings", { })
 
-	# v2: "Hırt" sesi artık serbest; anlatıcı Hırt'ın sesiyle okur, ara kartlar (anlatıcı 5-6) ayrı rol
-	if int(c.get_value("surum", "v", 1)) < 2:
+	# v3: anlatıcı spiker sesiyle (Oğuz Delioğlu); yalnızca anlatıcı 2 ve 3 Kaba Dayı sesiyle ("kd" rolü)
+	if int(c.get_value("surum", "v", 1)) < 3:
 		speaker_voice["anlatici"] = PRESETS["anlatici"][1]
 		speaker_model.erase("anlatici")
 		speaker_settings.erase("anlatici")
@@ -79,7 +80,7 @@ func save_cfg() -> void:
 	c.set_value("sesler", "voice", speaker_voice)
 	c.set_value("sesler", "model", speaker_model)
 	c.set_value("sesler", "settings", speaker_settings)
-	c.set_value("surum", "v", 2)
+	c.set_value("surum", "v", 3)
 	c.save_encrypted_pass(CFG, _pass())
 
 func voice_for(sp: String) -> String:
@@ -90,7 +91,7 @@ func voice_for(sp: String) -> String:
 func model_for(sp: String) -> String:
 	if speaker_model.has(sp):
 		return speaker_model[sp]
-	if sp == "anlatici":
+	if sp in ["anlatici", "kd"]:
 		return "eleven_multilingual_v2"
 	return "eleven_v3"
 

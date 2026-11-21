@@ -279,7 +279,7 @@ static func voice_dir() -> String:
 	return d
 
 func _ready() -> void:
-	get_window().title = "HIRT Ses Stüdyosu v2"
+	get_window().title = "HIRT Ses Stüdyosu v3"
 	get_window().min_size = Vector2i(960, 600)
 	var bg: = ColorRect.new()
 	bg.color = Color(0.05, 0.05, 0.06)
@@ -700,7 +700,7 @@ func _model_option(sel: String) -> OptionButton:
 			ob.select(i)
 	return ob
 
-const SPEAKER_NAMES: = { "anlatici": "Anlatıcı (Hırt sesi)", "ara": "Anlatıcı ara kartlar (5 ve 6)", "dede": "Dede Hırt Hasan", "cemil": "Kara Cemil", "necmi": "Çakal Necmi", "necati": "Çaycı Necati", "ben": "Ben (Kaba Dayı sesi)", "bedri": "Kör Bedri", "husamettin": "Hüsamettin Amca", "selim": "Drift Selim", "kenan": "Kurt Kenan", "imam": "İmam Efendi" }
+const SPEAKER_NAMES: = { "anlatici": "Anlatıcı (spiker sesi)", "kd": "Anlatıcı 2 ve 3 (Kaba Dayı)", "dede": "Dede Hırt Hasan", "cemil": "Kara Cemil", "necmi": "Çakal Necmi", "necati": "Çaycı Necati", "ben": "Ben (Kaba Dayı sesi)", "bedri": "Kör Bedri", "husamettin": "Hüsamettin Amca", "selim": "Drift Selim", "kenan": "Kurt Kenan", "imam": "İmam Efendi" }
 
 func _open_settings() -> void:
 	var v: = _make_overlay("ElevenLabs bağlantısı", 820)
@@ -826,11 +826,11 @@ func _save_voice_changes() -> void:
 			row.add_child(lb)
 			row.add_child(_btn("Hepsini yeni sesle üret (≈%d kredi)" % chars, func(): _regen_speaker(sp), Color(0.3, 0.12, 0.38)))
 
-## v2: ara kartlar (anlatici_5, anlatici_6) ayrı rol, kendi sesi seçilebilir
-const ARA_KART: = ["anlatici_5", "anlatici_6"]
+## v3: yalnızca anlatıcı 2 ve 3 Kaba Dayı sesiyle (ayrı rol); diğer bütün anlatıcılar spiker sesiyle
+const KD_ANLATICI: = ["anlatici_2", "anlatici_3"]
 func _spk(id: String) -> String:
-	if id in ARA_KART:
-		return "ara"
+	if id in KD_ANLATICI:
+		return "kd"
 	return id.get_slice("_", 0)
 
 func _lines_of(sp: String) -> Array:
