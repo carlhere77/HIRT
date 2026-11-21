@@ -824,6 +824,16 @@ func _boot_probe() -> void :
 	get_tree().quit()
 
 
+## v0.69.0: ara sahnelerde (açılış, görev sinematikleri) ve hastane içinde fon müziği hiç çalmaz
+func _music_blocked() -> bool:
+	if intro != null and intro.active:
+		return true
+	if cutscene != null and cutscene.active:
+		return true
+	if get("hospital") != null and hospital.has_method("inside") and hospital.inside():
+		return true
+	return false
+
 static func is_script_run() -> bool:
 	for a in OS.get_cmdline_args():
 		if a.ends_with(".gd"):
@@ -2882,11 +2892,11 @@ func _process(delta: float) -> void :
 		hud.speed_lbl.text = "%d km/sa   %s" % [int(absf(car.speed) * 3.6), "G" if car.gear == 0 else "%d. vites" % car.gear]
 		Sfx.set_engine(true, clampf(absf(car.speed) / car.vmax, 0.0, 1.0), car.last_throttle, car.rpm01, car.gear)
 		Sfx.set_skid(clampf((car.slip - 2.5) / 6.0, 0.0, 1.0) + (0.6 if Input.is_action_pressed("brake") and absf(car.speed) > 9.0 else 0.0))
-		Sfx.set_music(bool(Game.flags.get("tel_muzik", false)), -9.0)   # v0.24.5: yalnızca telefondan Mahalle FM açılırsa
+		Sfx.set_music(bool(Game.flags.get("tel_muzik", false)) and not _music_blocked(), -9.0)   # v0.24.5: yalnızca telefondan Mahalle FM açılırsa
 	else:
 		hud.speed_lbl.text = ""
 		Sfx.set_engine(false)
-		Sfx.set_music(Game.has_meta("trailer_music") or bool(Game.flags.get("tel_muzik", false)), -8.0)
+		Sfx.set_music((Game.has_meta("trailer_music") or bool(Game.flags.get("tel_muzik", false))) and not _music_blocked(), -8.0)
 	police.process_police(delta)
 	territory.process_war(delta)
 	territory.process_district(delta)

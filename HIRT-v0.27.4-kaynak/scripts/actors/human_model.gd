@@ -1272,7 +1272,8 @@ func _build() -> void :
 	if look.get("tesbih", false):
 		var m_bead: = _mat("bead", Color(0.12, 0.35, 0.3), "metal")
 		_tesbih = Node3D.new()
-		_tesbih.position = Vector3(0, -0.36, 0.02)
+		# v0.69.0: tespih kıvrık parmakların arasında (avuç tarafı), boncuk halkası yerçekimiyle aşağı sarkar
+		_tesbih.position = Vector3(0.026, -0.392, 0.004)
 		_el_l.add_child(_tesbih)
 		for k in 11:
 			var a2: = k / 11.0 * TAU
@@ -2207,8 +2208,17 @@ func _update_hands(delta: float) -> void :
 				var th: Array = cur["t"]
 				(chain[0] as Node3D).rotation = Vector3(float(th[0]) + extra * 0.4, 0, sgn * float(th[1]))
 				(chain[1] as Node3D).rotation = Vector3(-float(th[2]) - extra, 0, 0)
-	if _tesbih != null:
-		_tesbih.rotation = Vector3(0.12 * sin(_hand_t * 1.3), 0, 0.2 * sin(_hand_t * 0.9))
+	if _tesbih != null and _tesbih.is_inside_tree():
+		# halka her zaman dünya aşağısına sarkar (kol dönünce tespih dönüp havada kalmaz); yalnızca çok hafif salınım
+		var hx: Vector3 = _el_l.global_basis.x
+		hx.y = 0.0
+		if hx.length() < 0.01:
+			hx = Vector3.RIGHT
+		hx = hx.normalized()
+		var zz: = hx.cross(Vector3.UP).normalized()
+		var sc: Vector3 = _el_l.global_basis.get_scale()
+		var sway: = 0.035 * sin(_hand_t * 1.7)
+		_tesbih.global_basis = (Basis(hx, Vector3.UP, zz) * Basis(Vector3.RIGHT, sway)).scaled(sc)
 
 func animate(speed: float, delta: float, airborne: bool = false) -> void :
 	if _hip_l == null:

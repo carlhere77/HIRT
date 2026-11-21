@@ -610,14 +610,20 @@ func _timed(lines: Array, extra: Callable = Callable(), warp: bool = true) -> Ca
 
 
 func _move(n: Node3D, a: Vector3, b: Vector3, t: float, t0: float, t1: float, spd: float) -> void :
+	# v0.69.0: doğal yürüyüş — yumuşak hızlanma/yavaşlama, adım hızı gerçek yer hızına eşit (ayak kayması yok),
+	# yüz yürüme yönüne yumuşakça döner. (spd artık yalnızca üst sınır; eskiden sabit koşu animasyonu oynuyordu)
 	if n == null or not is_instance_valid(n):
 		return
-	var k: = clampf((t - t0) / maxf(0.01, t1 - t0), 0.0, 1.0)
+	var dur: = maxf(0.01, t1 - t0)
+	var u: = clampf((t - t0) / dur, 0.0, 1.0)
+	var k: = u * u * (3.0 - 2.0 * u)
 	n.global_position = a.lerp(b, k)
 	if n.get("model") != null:
-		if k > 0.0 and k < 1.0:
-			n.model.rotation.y = bc_dir(a, b)
-			_walk[n.model] = spd
+		if u > 0.0 and u < 1.0:
+			var v: float = a.distance_to(b) / dur * 6.0 * u * (1.0 - u)
+			var want: = bc_dir(a, b)
+			n.model.rotation.y = lerp_angle(n.model.rotation.y, want, 0.18)
+			_walk[n.model] = minf(v, maxf(spd, 1.0))
 		else:
 			_walk.erase(n.model)
 
@@ -722,12 +728,103 @@ func _place(n: Node3D, p: Vector3, yaw: float) -> void :
 
 
 var _boss_boarding: = false
+## v0.69.0: kapı animasyonu yok — Necmi sürücü kapısının önüne yürür, eğilip koltuğa geçer
+func _board(n: Node3D, idx: int, pose_after: String = "") -> void :
+	if _car == null or not is_instance_valid(_car) or n == null or not is_instance_valid(n):
+		return
+	var sp: Dictionary = CarModels.seat_points(str(_car.get("model_id")))
+	if idx >= (sp["seats"] as Array).size():
+		return
+	var seat_l: Vector3 = sp["seats"][idx]
+	var sd: float = signf(seat_l.x) if absf(seat_l.x) > 0.01 else -1.0
+	var host: Node3D = CarSeats._host(_car)
+	var out_w: Vector3 = host.to_global(Vector3(sd * 1.05, 0.0, seat_l.z - 0.15))
+	out_w.y = n.global_position.y
+	var a: Vector3 = n.global_position
+	var dur: = clampf(a.distance_to(out_w) / 1.5, 0.25, 2.5)
+	var t: = 0.0
+	while t < dur:
+		await get_tree().process_frame
+		if not active:
+			return
+		t += get_process_delta_time()
+		_move(n, a, out_w, t, 0.0, dur, 1.6)
+	_walk.erase(n.model)
+	var in_w: Vector3 = host.to_global(Vector3(seat_l.x, 0.0, seat_l.z))
+	n.model.rotation.y = bc_dir(out_w, Vector3(in_w.x, out_w.y, in_w.z))
+	n.model.crouch = true
+	t = 0.0
+	while t < 0.3:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+	n.model.crouch = false
+	CarSeats.seat(_car, n.model, idx)
+	if pose_after != "":
+		n.model.set_pose(pose_after)
+
 func _boss_board() -> void :
 	_boss_boarding = true
 	_boss.model.set_weapon("")
-	await CarDoorAnim.enter(_car, _boss.model, 0, _boss)
-	_boss.model.set_pose("drive_tesbih")
+	await _board(_boss, 0, "drive_tesbih")
 	_boss_boarding = false
+
+var _cover_prop: Node3D = null
+## Devrilmiş çay masası: yan yatmış yuvarlak tabla (siper) + havaya bakan ayak
+func _cover_table(at: Vector3, yaw: float) -> void :
+	if _cover_prop != null and is_instance_valid(_cover_prop):
+		_cover_prop.queue_free()
+	var root: = Node3D.new()
+	root.name = "IntroSiperMasa"
+	main.add_child(root)
+	root.global_position = at
+	root.rotation.y = yaw
+	var wood: = StandardMaterial3D.new()
+	wood.albedo_color = Color(0.36, 0.22, 0.12)
+	wood.roughness = 0.7
+	var metal: = StandardMaterial3D.new()
+	metal.albedo_color = Color(0.18, 0.18, 0.2)
+	metal.metallic = 0.6
+	metal.roughness = 0.4
+	for k in 2:
+		var top: = MeshInstance3D.new()
+		var cy: = CylinderMesh.new()
+		cy.top_radius = 0.48
+		cy.bottom_radius = 0.48
+		cy.height = 0.04
+		top.mesh = cy
+		top.material_override = wood
+		top.rotation.x = PI * 0.5
+		top.position = Vector3((k - 0.5) * 0.9, 0.48, 0.0)
+		root.add_child(top)
+		var leg: = MeshInstance3D.new()
+		var lg: = CylinderMesh.new()
+		lg.top_radius = 0.025
+		lg.bottom_radius = 0.025
+		lg.height = 0.68
+		leg.mesh = lg
+		leg.material_override = metal
+		leg.rotation.x = PI * 0.5
+		leg.position = Vector3((k - 0.5) * 0.9, 0.48, -0.36)
+		root.add_child(leg)
+		var foot: = MeshInstance3D.new()
+		var ft: = CylinderMesh.new()
+		ft.top_radius = 0.2
+		ft.bottom_radius = 0.2
+		ft.height = 0.03
+		foot.mesh = ft
+		foot.material_override = metal
+		foot.rotation.x = PI * 0.5
+		foot.position = Vector3((k - 0.5) * 0.9, 0.48, -0.7)
+		root.add_child(foot)
+	_cover_prop = root
+
+## Siperdeki karakteri ayakta görünmeden doğrudan çömelik başlat
+func _snap_crouch(n: NPC) -> void :
+	if n == null or not is_instance_valid(n):
+		return
+	var hs: float = n.model.scale.y
+	n.model.set("_seat_drop", -0.52 * hs)
+	n.model.position.y = -0.52 * hs
 
 static func bc_dir(a: Vector3, b: Vector3) -> float:
 	var d: = b - a
@@ -988,6 +1085,7 @@ func _run() -> void :
 			pass  # v0.25.3: Necmi sahnesi lastik sesi kaldırıldı
 	_say_clear()
 	if not await _shot(cam_a, Vector3(front.x - 30, 1.0, road_z), cam_a + Vector3(1.5, 0.1, 0), car_stop + Vector3(0, 0.8, 0), 6.2, arrive): return
+	_drive_car(car_stop)
 	if not skid_done[0]:
 		pass  # v0.25.3: Necmi sahnesi lastik sesi kaldırıldı
 
@@ -1075,6 +1173,7 @@ func _run() -> void :
 				_cine_glass(-4.0)
 			elif fire_n[0] %3 == 2:
 				_cine(["wood_0", "wood_1", "plate_0", "metal_0"][randi() % 4], -7.0, randf_range(0.9, 1.15))
+	_cover_table(_L(2.75, 4.05), bc_dir(_L(2.75, 4.05), dview))
 	var run_in: = func(t: float):
 		_move(_boss, p_bs, p_bs2, t, 0.2, 1.2, 3.0)
 		if _cemil != null:
@@ -1097,9 +1196,11 @@ func _run() -> void :
 	if _cemil != null:
 		_place(_cemil, p_cc, 0.0)
 		_cover(_cemil, true, dview)
+		_snap_crouch(_cemil)
 	if nec != null:
 		_place(nec, p_nn, 0.0)
 		_cover(nec, true, dview)
+		_snap_crouch(nec)
 	var back_n: = [0]
 	var rnext: = [0.0]
 	var return_fire: = func(t: float, out_shot: bool):
@@ -1122,8 +1223,8 @@ func _run() -> void :
 	if Engine.has_meta("intro_to_cover") and not Engine.has_meta("intro_audit"):
 		_ff = false
 	_say(nec, "Çaycı Necati", "Abi, bunlar delirmiş!", 2.5)
-	var cvl: = _L(2.0, 2.0, 1.0)
-	if not await _shot(_L(4.2, 8.0, 1.35), cvl, _L(4.0, 7.7, 1.3), cvl, 12.5, _timed([
+	# v0.69.0: yandan, alçak açı — devrilmiş masanın arkasındaki Cemil ve Necati, camın ardında Necmi'nin adamları
+	if not await _shot(_L(6.4, 4.0, 1.05), _L(2.4, 4.3, 0.95), _L(6.1, 5.0, 1.0), _L(2.2, 3.6, 1.05), 12.5, _timed([
 		_at(3.2, _cemil, "Kara Cemil", "Hasan Abi'nin ocağına kurşun sıkılmaz! Ver ateşi Necati!")], in_fight, false)): return
 
 	var p_bcar: = car_stop + Vector3(0.7, 0, side * 1.5)
@@ -1137,9 +1238,12 @@ func _run() -> void :
 			var g: GangMember = men[k]
 			if t >= 3.4 and g.model.pose == "aim":
 				g.model.set_pose("")
-			_move(g, p_men[k], p_mcar[k], t, 3.4 + k * 0.4, 5.6 + k * 0.4, 5.0)
-			if t >= 5.6 + k * 0.4:
-				g.visible = false
+			if not g.has_meta("intro_boarding"):
+				_move(g, p_men[k], p_mcar[k], t, 3.4 + k * 0.5, 5.8 + k * 0.5, 2.6)
+				if t >= 5.8 + k * 0.5:
+					g.set_meta("intro_boarding", true)
+					g.model.set_weapon("")
+					_board(g, k + 1)
 		if t >= 5.0:
 			_boss.model.rotation.y = bc_dir(_boss.global_position, front)
 	_say_clear()
@@ -1147,8 +1251,11 @@ func _run() -> void :
 	if not await _shot(sc, front + Vector3(-1.5, 1.1, - side * 4.5), sc + Vector3(-0.5, 0.0, side * 0.3), car_stop + Vector3(1.5, 1.0, side * 1.2), 6.6, _timed([
 		_at(3.0, _boss, "Çakal Necmi", "Çekilin! Binin arabaya!")], flee, false)): return
 	_music(-40.0, -16.0)
-	for g in men:
-		(g as Node3D).visible = false
+	for k in men.size():
+		var g: GangMember = men[k]
+		if not CarSeats.is_seated(g.model):
+			g.model.set_weapon("")
+			CarSeats.seat(_car, g.model, k + 1)
 	_cover(_cemil, true, dview)
 	_cover(nec, true, dview)
 
@@ -1201,6 +1308,10 @@ func _run() -> void :
 		CarSeats.unseat(_boss.model)
 		_boss.visible = false
 	if _car != null and is_instance_valid(_car):
+		CarSeats.release_all(_car)
+		for g in _spawned:
+			if is_instance_valid(g):
+				(g as Node3D).visible = false
 		main.remove_car(_car)
 		_car = null
 
@@ -1282,6 +1393,9 @@ func _finish() -> void :
 			main.npcs.erase(g)
 			g.queue_free()
 	_spawned.clear()
+	if _cover_prop != null and is_instance_valid(_cover_prop):
+		_cover_prop.queue_free()
+	_cover_prop = null
 	if _boss != null and is_instance_valid(_boss):
 		if _boss_was:
 			_boss.global_position = _boss_home
@@ -1296,6 +1410,10 @@ func _finish() -> void :
 	if _boss != null and is_instance_valid(_boss) and CarSeats.is_seated(_boss.model):
 		CarSeats.unseat(_boss.model)
 	if _car != null and is_instance_valid(_car):
+		CarSeats.release_all(_car)
+		for g in _spawned:
+			if is_instance_valid(g):
+				(g as Node3D).visible = false
 		main.remove_car(_car)
 	_car = null
 	if _cemil != null and is_instance_valid(_cemil):
