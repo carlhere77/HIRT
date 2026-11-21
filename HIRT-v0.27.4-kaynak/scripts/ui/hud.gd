@@ -87,7 +87,7 @@ func update_gun(player: Node) -> void :
 		return
 	var w: Dictionary = Game.ITEMS[Game.equipped]
 	var moving: bool = Vector2(player.velocity.x, player.velocity.z).length() > 1.0
-	crosshair.spread = float(w["dagilim"]) * (1.0 if player.aiming else 2.3) * (1.7 if moving else 1.0) + player._bloom
+	crosshair.spread = float(w["dagilim"]) * (1.0 if player.aiming else 2.3) * (1.7 if moving else 1.0) * player.melee.vit.aim_spread_mult() + player._bloom
 	crosshair.hit = player.last_hit_marker
 	crosshair.head = player.last_hit_head
 	crosshair.kill = player.last_kill_marker

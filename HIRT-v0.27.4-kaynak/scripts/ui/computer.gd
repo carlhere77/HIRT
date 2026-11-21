@@ -50,7 +50,7 @@ const STORE_APPS: = [
 	["coin", "HırtCoin", Color(0.85, 0.6, 0.1), 0, "Mahallenin kripto parası. Fiyatı her gün değişir: ucuzken al, pahalıyken sat."], 
 	["cctv", "Mahalle Kameraları", Color(0.3, 0.32, 0.36), 300, "Semtin güvenlik kameraları: hangi bölgede kaç Çakal, kaç polis var."], 
 ]
-const DARK_ITEMS: = [["tabanca", 1.15], ["altipatlar", 1.15], ["pompali", 1.1], ["tarama", 1.05], ["mermi_9", 1.3], ["mermi_38", 1.3], ["fisek_12", 1.3]]
+const DARK_ITEMS: = [["tabanca", 1.15], ["altipatlar", 1.15], ["pompali", 1.1], ["tarama", 1.05], ["piyade", 1.0], ["mermi_9", 1.3], ["mermi_556", 1.3], ["mermi_38", 1.3], ["fisek_12", 1.3]]
 var _cmd_log: RichTextLabel
 var _cmd_in: LineEdit
 var appwin: Panel

@@ -1,0 +1,881 @@
+[gd_resource type="Resource" script_class="CombatLibrary" format=3]
+
+[ext_resource type="Script" path="res://scripts/combat/attack_data.gd" id="1_u3reg"]
+[ext_resource type="Script" path="res://scripts/combat/combat_library.gd" id="2_t5i65"]
+[ext_resource type="Script" path="res://scripts/combat/weapon_data.gd" id="3_cxvlh"]
+
+[sub_resource type="Resource" id="Resource_y3m1i"]
+script = ExtResource("1_u3reg")
+id = "jab"
+display_name = "Sol direkt"
+anim = "jab"
+mirror = true
+duration = 0.32
+hit_time = 0.12
+recovery = 0.22
+damage = 0.85
+reach = 1.75
+stamina = 5.0
+poise = 0.8
+knockback = 1.4
+limb = "hand_l"
+
+[sub_resource type="Resource" id="Resource_b45yn"]
+script = ExtResource("1_u3reg")
+id = "cross"
+display_name = "Sağ direkt"
+anim = "cross"
+duration = 0.34
+hit_time = 0.13
+recovery = 0.24
+damage = 1.05
+reach = 1.75
+knockback = 1.8
+
+[sub_resource type="Resource" id="Resource_t8gdq"]
+script = ExtResource("1_u3reg")
+id = "hook"
+display_name = "Kroşe"
+anim = "hook"
+mirror = true
+duration = 0.38
+hit_time = 0.17
+recovery = 0.28
+damage = 1.2
+reach = 1.55
+stamina = 7.0
+poise = 1.2
+knockback = 2.2
+limb = "hand_l"
+
+[sub_resource type="Resource" id="Resource_cyblh"]
+script = ExtResource("1_u3reg")
+id = "hook_r"
+display_name = "Sağ kroşe"
+anim = "hook"
+duration = 0.38
+hit_time = 0.17
+recovery = 0.28
+damage = 1.25
+reach = 1.55
+stamina = 7.0
+poise = 1.2
+knockback = 2.2
+
+[sub_resource type="Resource" id="Resource_s0kxi"]
+script = ExtResource("1_u3reg")
+id = "upper"
+display_name = "Aparkat"
+anim = "uppercut"
+duration = 0.48
+hit_time = 0.24
+recovery = 0.38
+damage = 1.55
+reach = 1.5
+stamina = 10.0
+heavy = true
+poise = 1.5
+knockback = 3.0
+effect = "stun"
+
+[sub_resource type="Resource" id="Resource_t644g"]
+script = ExtResource("1_u3reg")
+id = "body"
+display_name = "Karaciğer yumruğu"
+anim = "body"
+hit_time = 0.16
+reach = 1.5
+zone = "govde"
+poise = 1.6
+
+[sub_resource type="Resource" id="Resource_3l30e"]
+script = ExtResource("1_u3reg")
+id = "haymaker"
+display_name = "Ağır yumruk"
+anim = "haymaker"
+duration = 0.62
+hit_time = 0.3
+recovery = 0.5
+damage = 2.2
+reach = 1.9
+stamina = 16.0
+heavy = true
+poise = 2.0
+knockback = 4.0
+lunge = 3.2
+
+[sub_resource type="Resource" id="Resource_wlu4n"]
+script = ExtResource("1_u3reg")
+id = "quick"
+display_name = "Hızlı yumruk"
+anim = "jab"
+mirror = true
+duration = 0.24
+hit_time = 0.09
+recovery = 0.16
+damage = 0.6
+stamina = 3.0
+poise = 0.5
+knockback = 0.8
+limb = "hand_l"
+
+[sub_resource type="Resource" id="Resource_wwpfl"]
+script = ExtResource("1_u3reg")
+id = "counter"
+display_name = "Karşı vuruş"
+anim = "cross"
+duration = 0.3
+hit_time = 0.1
+recovery = 0.24
+damage = 1.8
+reach = 1.8
+heavy = true
+poise = 1.8
+knockback = 3.0
+effect = "counter"
+
+[sub_resource type="Resource" id="Resource_ytlqa"]
+script = ExtResource("1_u3reg")
+id = "kick_front"
+display_name = "Ön tekme"
+anim = "kick_front"
+duration = 0.55
+hit_time = 0.23
+recovery = 0.42
+damage = 1.4
+reach = 2.1
+stamina = 10.0
+zone = "govde"
+poise = 1.6
+knockback = 4.5
+effect = "push"
+lunge = 2.2
+limb = "foot_r"
+kind = "kick"
+sound = "kick"
+
+[sub_resource type="Resource" id="Resource_xs4o7"]
+script = ExtResource("1_u3reg")
+id = "kick_round"
+display_name = "Döner tekme"
+anim = "kick_round"
+duration = 0.62
+hit_time = 0.27
+recovery = 0.48
+damage = 1.75
+reach = 2.0
+stamina = 13.0
+heavy = true
+zone = "govde"
+poise = 1.9
+knockback = 3.5
+effect = "stun"
+limb = "foot_r"
+kind = "kick"
+unlock = "tekme_donerek"
+sound = "kick"
+
+[sub_resource type="Resource" id="Resource_0y3r1"]
+script = ExtResource("1_u3reg")
+id = "kick_low"
+display_name = "Alçak tekme"
+anim = "kick_low"
+duration = 0.5
+hit_time = 0.23
+recovery = 0.36
+reach = 1.85
+stamina = 8.0
+zone = "bacak"
+poise = 1.4
+knockback = 1.0
+limb = "foot_r"
+kind = "kick"
+unlock = "alcak_tekme"
+sound = "kick"
+
+[sub_resource type="Resource" id="Resource_bdcc3"]
+script = ExtResource("1_u3reg")
+id = "stomp"
+display_name = "Yerdekine tekme"
+anim = "stomp"
+duration = 0.6
+hit_time = 0.3
+recovery = 0.45
+damage = 1.6
+reach = 1.5
+stamina = 9.0
+zone = "govde"
+knockback = 0.2
+limb = "foot_r"
+kind = "kick"
+sound = "kick"
+
+[sub_resource type="Resource" id="Resource_8bhaa"]
+script = ExtResource("1_u3reg")
+id = "knee"
+display_name = "Diz darbesi"
+anim = "knee"
+duration = 0.5
+hit_time = 0.21
+recovery = 0.38
+damage = 1.5
+reach = 1.25
+stamina = 9.0
+zone = "govde"
+poise = 1.8
+limb = "knee_r"
+kind = "knee"
+sound = "kick"
+
+[sub_resource type="Resource" id="Resource_c7kle"]
+script = ExtResource("1_u3reg")
+id = "elbow"
+display_name = "Dirsek"
+anim = "elbow"
+duration = 0.42
+hit_time = 0.18
+recovery = 0.32
+damage = 1.45
+reach = 1.2
+stamina = 8.0
+poise = 1.6
+effect = "stun"
+limb = "elbow_r"
+kind = "elbow"
+unlock = "dirsek"
+
+[sub_resource type="Resource" id="Resource_ndv6t"]
+script = ExtResource("1_u3reg")
+id = "headbutt"
+display_name = "Kafa atma"
+anim = "headbutt"
+duration = 0.55
+hit_time = 0.25
+recovery = 0.42
+damage = 1.7
+reach = 1.05
+stamina = 10.0
+heavy = true
+poise = 2.2
+knockback = 2.5
+effect = "stun"
+limb = "head"
+kind = "head"
+unlock = "kafa"
+
+[sub_resource type="Resource" id="Resource_x0x7v"]
+script = ExtResource("1_u3reg")
+id = "shove"
+display_name = "İtme"
+anim = "shove"
+duration = 0.5
+hit_time = 0.21
+recovery = 0.36
+damage = 0.35
+reach = 1.55
+stamina = 7.0
+zone = "govde"
+poise = 2.4
+knockback = 6.5
+effect = "push"
+kind = "push"
+
+[sub_resource type="Resource" id="Resource_e633p"]
+script = ExtResource("1_u3reg")
+id = "grab"
+display_name = "Yakadan tutma"
+anim = "grab"
+duration = 0.45
+hit_time = 0.16
+recovery = 0.4
+damage = 0.0
+reach = 1.35
+stamina = 8.0
+zone = "govde"
+poise = 0.0
+knockback = 0.0
+effect = "grab"
+kind = "grab"
+
+[sub_resource type="Resource" id="Resource_5i52e"]
+script = ExtResource("1_u3reg")
+id = "throw"
+display_name = "Yere fırlatma"
+anim = "throw"
+duration = 0.6
+hit_time = 0.35
+recovery = 0.5
+damage = 1.1
+reach = 1.4
+stamina = 12.0
+zone = "govde"
+knockback = 6.0
+effect = "throw"
+kind = "grab"
+unlock = "firlatma"
+
+[sub_resource type="Resource" id="Resource_1t0o3"]
+script = ExtResource("1_u3reg")
+id = "sweep"
+display_name = "Ayak süpürme"
+anim = "sweep"
+duration = 0.6
+hit_time = 0.3
+recovery = 0.48
+damage = 0.6
+stamina = 12.0
+zone = "bacak"
+knockback = 1.0
+effect = "sweep"
+limb = "foot_r"
+kind = "kick"
+unlock = "supurme"
+sound = "kick"
+
+[sub_resource type="Resource" id="Resource_4c6gr"]
+script = ExtResource("1_u3reg")
+id = "run_attack"
+display_name = "Koşarak saldırı"
+anim = "run_attack"
+duration = 0.55
+hit_time = 0.23
+recovery = 0.42
+damage = 1.6
+reach = 2.5
+stamina = 12.0
+heavy = true
+poise = 2.0
+knockback = 5.0
+effect = "push"
+lunge = 4.5
+unlock = "kosu"
+
+[sub_resource type="Resource" id="Resource_dk04v"]
+script = ExtResource("1_u3reg")
+id = "dodge_back"
+display_name = "Geri kaçınma"
+anim = "dodge_back"
+duration = 0.34
+hit_time = 0.0
+recovery = 0.28
+damage = 0.0
+reach = 0.0
+stamina = 14.0
+zone = ""
+limb = ""
+kind = "dodge"
+
+[sub_resource type="Resource" id="Resource_fw7st"]
+script = ExtResource("1_u3reg")
+id = "dodge_side"
+display_name = "Yana kaçınma"
+anim = "dodge_side"
+duration = 0.32
+hit_time = 0.0
+recovery = 0.26
+damage = 0.0
+reach = 0.0
+stamina = 13.0
+zone = ""
+limb = ""
+kind = "dodge"
+
+[sub_resource type="Resource" id="Resource_icjpr"]
+script = ExtResource("1_u3reg")
+id = "slip"
+display_name = "Eğilerek sıyrılma"
+anim = "slip"
+duration = 0.3
+hit_time = 0.0
+recovery = 0.22
+damage = 0.0
+reach = 0.0
+stamina = 9.0
+zone = ""
+limb = ""
+kind = "dodge"
+unlock = "siyrilma"
+
+[sub_resource type="Resource" id="Resource_kkfjk"]
+script = ExtResource("1_u3reg")
+id = "parry"
+display_name = "Savuşturma"
+anim = "parry"
+duration = 0.3
+hit_time = 0.0
+recovery = 0.2
+damage = 0.0
+reach = 0.0
+stamina = 4.0
+zone = ""
+limb = ""
+kind = "parry"
+
+[sub_resource type="Resource" id="Resource_ec3sm"]
+script = ExtResource("1_u3reg")
+id = "k_slash"
+display_name = "Kesme"
+anim = "slash"
+duration = 0.36
+recovery = 0.26
+damage = 0.9
+reach = 1.5
+zone = "govde"
+knockback = 1.0
+limb = "blade"
+kind = "knife"
+sound = "stab"
+
+[sub_resource type="Resource" id="Resource_7dlax"]
+script = ExtResource("1_u3reg")
+id = "k_backslash"
+display_name = "Ters kesme"
+anim = "backslash"
+duration = 0.36
+recovery = 0.26
+reach = 1.5
+zone = "kol"
+knockback = 1.0
+limb = "blade"
+kind = "knife"
+sound = "stab"
+
+[sub_resource type="Resource" id="Resource_64vev"]
+script = ExtResource("1_u3reg")
+id = "k_thrust"
+display_name = "Saplama"
+anim = "thrust"
+hit_time = 0.18
+recovery = 0.32
+damage = 1.35
+reach = 1.55
+stamina = 8.0
+zone = "govde"
+knockback = 1.5
+limb = "blade"
+kind = "knife"
+sound = "stab"
+
+[sub_resource type="Resource" id="Resource_rc6c1"]
+script = ExtResource("1_u3reg")
+id = "k_lunge"
+display_name = "Atılarak saplama"
+anim = "lunge_stab"
+duration = 0.62
+hit_time = 0.13
+recovery = 0.5
+damage = 2.1
+reach = 1.9
+stamina = 13.0
+heavy = true
+zone = "govde"
+lunge = 3.4
+limb = "blade"
+kind = "knife"
+sound = "stab"
+
+[sub_resource type="Resource" id="Resource_aubk6"]
+script = ExtResource("1_u3reg")
+id = "k_overhead"
+display_name = "Tepeden saplama"
+anim = "knife_overhead"
+duration = 0.55
+hit_time = 0.27
+recovery = 0.45
+damage = 2.3
+reach = 1.45
+stamina = 14.0
+heavy = true
+poise = 2.0
+limb = "blade"
+kind = "knife"
+sound = "stab"
+
+[sub_resource type="Resource" id="Resource_fhlm1"]
+script = ExtResource("1_u3reg")
+id = "k_run"
+display_name = "Koşarken kesme"
+anim = "slash"
+damage = 1.3
+reach = 2.0
+stamina = 9.0
+zone = "govde"
+lunge = 4.0
+limb = "blade"
+kind = "knife"
+sound = "stab"
+
+[sub_resource type="Resource" id="Resource_neap8"]
+script = ExtResource("3_cxvlh")
+id = "tabanca"
+damage = 34.0
+recoil = 0.035
+spread = 1.1
+reload_time = 1.35
+weight = 0.9
+draw_time = 0.3
+
+[sub_resource type="Resource" id="Resource_qbtjg"]
+script = ExtResource("3_cxvlh")
+id = "altipatlar"
+weapon_class = "revolver"
+damage = 64.0
+fire_interval = 0.55
+recoil = 0.085
+spread = 0.6
+magazine = 6
+reload_time = 2.3
+range_m = 85.0
+noise = 75.0
+weight = 1.2
+draw_time = 0.38
+
+[sub_resource type="Resource" id="Resource_cwqwb"]
+script = ExtResource("3_cxvlh")
+id = "pompali"
+weapon_class = "pompali"
+damage = 15.0
+fire_interval = 0.9
+recoil = 0.13
+spread = 4.8
+magazine = 6
+reload_time = 2.7
+range_m = 32.0
+noise = 85.0
+weight = 3.4
+draw_time = 0.55
+pellets = 8
+move_spread = 2.2
+
+[sub_resource type="Resource" id="Resource_1klm7"]
+script = ExtResource("3_cxvlh")
+id = "tarama"
+weapon_class = "hafif_makineli"
+damage = 20.0
+fire_interval = 0.085
+recoil = 0.024
+spread = 2.4
+magazine = 30
+reload_time = 2.0
+range_m = 55.0
+noise = 70.0
+weight = 2.6
+draw_time = 0.45
+automatic = true
+move_spread = 2.2
+
+[sub_resource type="Resource" id="Resource_wjeen"]
+script = ExtResource("3_cxvlh")
+id = "piyade"
+weapon_class = "otomatik_tufek"
+damage = 28.0
+fire_interval = 0.11
+recoil = 0.032
+spread = 1.5
+magazine = 30
+reload_time = 2.4
+range_m = 110.0
+noise = 95.0
+weight = 3.6
+draw_time = 0.6
+automatic = true
+move_spread = 2.2
+
+[resource]
+script = ExtResource("2_t5i65")
+attacks = Array[ExtResource("1_u3reg")]([SubResource("Resource_y3m1i"), SubResource("Resource_b45yn"), SubResource("Resource_t8gdq"), SubResource("Resource_cyblh"), SubResource("Resource_s0kxi"), SubResource("Resource_t644g"), SubResource("Resource_3l30e"), SubResource("Resource_wlu4n"), SubResource("Resource_wwpfl"), SubResource("Resource_ytlqa"), SubResource("Resource_xs4o7"), SubResource("Resource_0y3r1"), SubResource("Resource_bdcc3"), SubResource("Resource_8bhaa"), SubResource("Resource_c7kle"), SubResource("Resource_ndv6t"), SubResource("Resource_x0x7v"), SubResource("Resource_e633p"), SubResource("Resource_5i52e"), SubResource("Resource_1t0o3"), SubResource("Resource_4c6gr"), SubResource("Resource_dk04v"), SubResource("Resource_fw7st"), SubResource("Resource_icjpr"), SubResource("Resource_kkfjk"), SubResource("Resource_ec3sm"), SubResource("Resource_7dlax"), SubResource("Resource_64vev"), SubResource("Resource_rc6c1"), SubResource("Resource_aubk6"), SubResource("Resource_fhlm1")])
+weapons = Array[ExtResource("3_cxvlh")]([SubResource("Resource_neap8"), SubResource("Resource_qbtjg"), SubResource("Resource_cwqwb"), SubResource("Resource_1klm7"), SubResource("Resource_wjeen")])
+combos = Array[Dictionary]([{
+"bonus": 1.1,
+"moves": ["jab", "cross"],
+"name": "Bir-iki",
+"seq": ["L", "L"],
+"style": ""
+}, {
+"bonus": 1.25,
+"moves": ["jab", "cross", "hook"],
+"name": "Bir-iki-kroşe",
+"seq": ["L", "L", "L"],
+"style": ""
+}, {
+"bonus": 1.35,
+"moves": ["jab", "cross", "hook", "upper"],
+"name": "Mahalle dörtlüsü",
+"seq": ["L", "L", "L", "L"],
+"style": ""
+}, {
+"bonus": 1.3,
+"moves": ["jab", "cross", "upper"],
+"name": "Bir-iki-aparkat",
+"seq": ["L", "L", "H"],
+"style": ""
+}, {
+"bonus": 1.4,
+"moves": ["jab", "cross", "upper", "kick_round"],
+"name": "Sağ-aparkat-tekme",
+"seq": ["L", "L", "H", "K"],
+"style": ""
+}, {
+"bonus": 1.3,
+"moves": ["jab", "cross", "kick_round"],
+"name": "Bir-iki-tekme",
+"seq": ["L", "L", "K"],
+"style": "kickboks"
+}, {
+"bonus": 1.2,
+"moves": ["jab", "kick_low"],
+"name": "Direkt-alçak tekme",
+"seq": ["L", "K"],
+"style": ""
+}, {
+"bonus": 1.35,
+"moves": ["jab", "cross", "hook", "elbow"],
+"name": "Seri + dirsek",
+"seq": ["L", "L", "L", "H"],
+"style": "sokak"
+}, {
+"bonus": 1.5,
+"moves": ["jab", "cross", "hook", "upper", "kick_round"],
+"name": "Kickboks beşlisi",
+"seq": ["L", "L", "L", "L", "K"],
+"style": "kickboks"
+}, {
+"bonus": 1.2,
+"moves": ["kick_front", "cross"],
+"name": "Tekme-yumruk",
+"seq": ["K", "L"],
+"style": ""
+}, {
+"bonus": 1.3,
+"moves": ["kick_low", "jab", "cross"],
+"name": "Tekme + bir-iki",
+"seq": ["K", "L", "L"],
+"style": ""
+}, {
+"bonus": 1.3,
+"moves": ["kick_low", "kick_round"],
+"name": "Çift tekme",
+"seq": ["K", "K"],
+"style": "kickboks"
+}, {
+"bonus": 1.4,
+"moves": ["parry", "counter"],
+"name": "Savunma + karşı",
+"seq": ["B", "L"],
+"style": ""
+}, {
+"bonus": 1.45,
+"moves": ["parry", "upper"],
+"name": "Karşı aparkat",
+"seq": ["B", "H"],
+"style": ""
+}, {
+"bonus": 1.35,
+"moves": ["parry", "kick_front"],
+"name": "Karşı tekme",
+"seq": ["B", "K"],
+"style": ""
+}, {
+"bonus": 1.4,
+"moves": ["dodge", "haymaker"],
+"name": "Kaçınma + ağır",
+"seq": ["D", "H"],
+"style": ""
+}, {
+"bonus": 1.3,
+"moves": ["dodge", "hook_r"],
+"name": "Kaçıp yapıştır",
+"seq": ["D", "L"],
+"style": ""
+}, {
+"bonus": 1.35,
+"moves": ["dodge", "kick_round"],
+"name": "Kaçıp tekme",
+"seq": ["D", "K"],
+"style": ""
+}, {
+"bonus": 1.25,
+"moves": ["shove", "quick"],
+"name": "İt + hızlı",
+"seq": ["P", "L"],
+"style": ""
+}, {
+"bonus": 1.35,
+"moves": ["shove", "quick", "cross"],
+"name": "İt + seri",
+"seq": ["P", "L", "L"],
+"style": ""
+}, {
+"bonus": 1.35,
+"moves": ["shove", "kick_front"],
+"name": "İt + tekme",
+"seq": ["P", "K"],
+"style": ""
+}, {
+"bonus": 1.3,
+"moves": ["grab", "knee"],
+"name": "Yaka + diz",
+"seq": ["G", "L"],
+"style": ""
+}, {
+"bonus": 1.45,
+"moves": ["grab", "knee", "knee"],
+"name": "Çift diz",
+"seq": ["G", "L", "L"],
+"style": ""
+}, {
+"bonus": 1.45,
+"moves": ["grab", "headbutt"],
+"name": "Yaka + kafa",
+"seq": ["G", "H"],
+"style": "sokak"
+}, {
+"bonus": 1.55,
+"moves": ["grab", "knee", "headbutt"],
+"name": "Diz + kafa",
+"seq": ["G", "L", "H"],
+"style": "sokak"
+}, {
+"bonus": 1.3,
+"moves": ["grab", "throw"],
+"name": "Yaka + fırlat",
+"seq": ["G", "K"],
+"style": ""
+}, {
+"bonus": 1.3,
+"moves": ["run_attack", "hook"],
+"name": "Koşu + kroşe",
+"seq": ["R", "L"],
+"style": ""
+}, {
+"bonus": 1.35,
+"moves": ["run_attack", "kick_front"],
+"name": "Koşarak tekme",
+"seq": ["R", "K"],
+"style": ""
+}, {
+"bonus": 1.25,
+"moves": ["haymaker", "hook"],
+"name": "Ağır + kroşe",
+"seq": ["H", "L"],
+"style": "guc"
+}, {
+"bonus": 1.45,
+"moves": ["dodge", "hook_r", "upper"],
+"name": "Kaçış serisi",
+"seq": ["D", "L", "L"],
+"style": "hiz"
+}, {
+"bonus": 1.35,
+"moves": ["jab", "body", "hook"],
+"name": "Gövde + baş",
+"seq": ["L", "H", "L"],
+"style": "boks"
+}])
+styles = {
+"boks": {
+"aciklama": "Yumruklar %20 sert ve hızlı, savuşturma penceresi geniş. Tekmeler zayıf.",
+"ad": "Boks",
+"block": 0.9,
+"counter": 1.25,
+"dirty": 0.9,
+"heavy": 1.05,
+"kick": 0.75,
+"parry": 1.4,
+"poise": 1.0,
+"punch": 1.2,
+"speed": 1.08,
+"stamina": 0.95,
+"ucret": 600
+},
+"guc": {
+"aciklama": "Ağır vuruşlar %35 sert, savunma kırar; ama yavaşsın ve çabuk yorulursun.",
+"ad": "Güç odaklı",
+"block": 1.0,
+"counter": 1.0,
+"dirty": 1.1,
+"heavy": 1.35,
+"kick": 1.1,
+"parry": 0.85,
+"poise": 1.4,
+"punch": 1.1,
+"speed": 0.88,
+"stamina": 1.12,
+"ucret": 700
+},
+"hiz": {
+"aciklama": "%18 daha hızlı vurur, az yorulursun; vuruşlar biraz hafif.",
+"ad": "Hız odaklı",
+"block": 1.0,
+"counter": 1.1,
+"dirty": 0.9,
+"heavy": 0.85,
+"kick": 0.9,
+"parry": 1.15,
+"poise": 0.85,
+"punch": 0.9,
+"speed": 1.18,
+"stamina": 0.85,
+"ucret": 700
+},
+"kickboks": {
+"aciklama": "Tekmeler %30 sert ve daha az yorar; yumruk-tekme kombinasyonları.",
+"ad": "Kickboks",
+"block": 1.0,
+"counter": 1.0,
+"dirty": 0.9,
+"heavy": 1.0,
+"kick": 1.3,
+"parry": 1.0,
+"poise": 1.1,
+"punch": 0.95,
+"speed": 1.0,
+"stamina": 0.9,
+"ucret": 800
+},
+"mahalle": {
+"aciklama": "Dengeli. Her şeyden biraz: yumruk, ön tekme, yaka.",
+"ad": "Mahalle kavgası",
+"block": 1.0,
+"counter": 1.0,
+"dirty": 1.0,
+"heavy": 1.0,
+"kick": 1.0,
+"parry": 1.0,
+"poise": 1.0,
+"punch": 1.0,
+"speed": 1.0,
+"stamina": 1.0,
+"ucret": 0
+},
+"savunma": {
+"aciklama": "Savunma %35 az yorar, savuşturma kolay, karşı vuruşlar %30 sert.",
+"ad": "Savunma odaklı",
+"block": 0.65,
+"counter": 1.3,
+"dirty": 0.95,
+"heavy": 0.95,
+"kick": 0.95,
+"parry": 1.6,
+"poise": 1.0,
+"punch": 0.95,
+"speed": 1.0,
+"stamina": 0.95,
+"ucret": 650
+},
+"sokak": {
+"aciklama": "Kafa, dirsek, diz ve yaka %35 sert; duvara çarptırmak daha çok acıtır.",
+"ad": "Sokak dövüşü",
+"block": 1.05,
+"counter": 1.0,
+"dirty": 1.35,
+"heavy": 1.1,
+"kick": 0.95,
+"parry": 0.9,
+"poise": 1.15,
+"punch": 1.0,
+"speed": 1.0,
+"stamina": 1.0,
+"ucret": 500
+}
+}

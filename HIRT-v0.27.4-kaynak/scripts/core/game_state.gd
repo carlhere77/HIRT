@@ -127,6 +127,10 @@ const ITEMS: = {
 	"tarama": {"ad": "Akrep Makineli", "tur": "ates", "fiyat": 5200, "hasar": 20.0, "sarjor": 30, "kalibre": "9mm", "atis": 0.085, 
 		"dagilim": 2.4, "menzil": 55.0, "dolum": 2.0, "ses": "smg", "otomatik": true, "sacma": 1, "geri": 0.024, "tepme": "recoil_smg", 
 		"aciklama": "Seri atış, 30'luk şarjör. Mermiyi çabuk bitirir, dağılır."}, 
+	"piyade": {"ad": "Demirkartal Piyade Tüfeği", "tur": "ates", "fiyat": 7800, "hasar": 28.0, "sarjor": 30, "kalibre": "556", "atis": 0.11, 
+		"dagilim": 1.5, "menzil": 110.0, "dolum": 2.4, "ses": "smg", "otomatik": true, "sacma": 1, "geri": 0.032, "tepme": "recoil_smg", 
+		"aciklama": "Uzun menzilli otomatik tüfek. Güçlü ve gürültülü, ağır taşınır."}, 
+	"mermi_556": {"ad": "5.56 Mermi (30'luk kutu)", "tur": "mermi", "kalibre": "556", "adet": 30, "fiyat": 260, "aciklama": "Piyade tüfeği için."}, 
 	"mermi_9": {"ad": "9 mm Mermi (30'luk kutu)", "tur": "mermi", "kalibre": "9mm", "adet": 30, "fiyat": 150, "aciklama": "Tabanca ve makineli için."}, 
 	"mermi_38": {"ad": ".38 Fişek (18'lik kutu)", "tur": "mermi", "kalibre": "38", "adet": 18, "fiyat": 180, "aciklama": "Altıpatlar için."}, 
 	"fisek_12": {"ad": "12 Kalibre Fişek (12'lik kutu)", "tur": "mermi", "kalibre": "12", "adet": 12, "fiyat": 200, "aciklama": "Pompalı için."}, 
@@ -228,7 +232,7 @@ func stamina_mult() -> float:
 
 func power_mult() -> float:
 	return 1.0 + 0.06 * int(flags.get("guc", 0))
-const GUNS: = ["tabanca", "altipatlar", "pompali", "tarama"]
+const GUNS: = ["tabanca", "altipatlar", "pompali", "tarama", "piyade"]
 var ammo: Dictionary = {}
 var mag: Dictionary = {}
 

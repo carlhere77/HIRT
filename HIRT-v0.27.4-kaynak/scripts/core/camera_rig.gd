@@ -17,6 +17,11 @@ var _shake: = 0.0
 var lock_target: Node3D = null
 var _pending: = Vector2.ZERO
 var aiming: = false
+var shoulder_side: = 1.0
+var roll_kick: = 0.0    # v0.64.0: darbe yalpası
+var fov_punch: = 0.0    # v0.64.0: darbede kısa FOV genişlemesi
+var fov_extra: = 0.0    # v0.64.0: dinamik görüş alanı (hedef)
+var _fov_extra_cur: = 0.0
 var _aim_k: = 0.0
 var _cur_len: = -1.0
 var _drop: = 0.0
@@ -301,14 +306,17 @@ func _process(delta: float) -> void :
 	if shoulder:
 		base = 2.1
 	_aim_k = move_toward(_aim_k, 1.0 if (aiming and not _vehicle) else 0.0, delta * 6.0)
-	var sx: = lerpf(0.55 if shoulder else 0.0, 0.62, _aim_k)
+	var sx: = lerpf(0.55 if shoulder else 0.0, 0.62, _aim_k) * shoulder_side
 	arm.position.x = lerpf(arm.position.x, sx, minf(1.0, delta * 10.0))
 	var want: = (base * 1.75 if _vehicle else base) + zoom
 	want = lerpf(want, 1.55, _aim_k)
 	var fov_base: float = float(Settings.get_v("fov"))
-	camera.fov = lerpf(fov_base, fov_base * 0.72, _aim_k)
+	_fov_extra_cur = lerpf(_fov_extra_cur, fov_extra, minf(1.0, delta * 3.0))
+	fov_punch = lerpf(fov_punch, 0.0, minf(1.0, delta * 9.0))
+	roll_kick = lerpf(roll_kick, 0.0, minf(1.0, delta * 8.0))
+	camera.fov = lerpf(fov_base, fov_base * 0.72, _aim_k) + _fov_extra_cur + fov_punch
 	_distance = lerpf(_distance, maxf(1.2, want), delta * (12.0 if aiming else 6.0))
-	rotation = Vector3(pitch, yaw, 0)
+	rotation = Vector3(pitch, yaw, roll_kick)
 	arm.spring_length = _cam_len(delta)
 	if _shake > 0.0:
 		_shake = maxf(0.0, _shake - delta * 2.5)

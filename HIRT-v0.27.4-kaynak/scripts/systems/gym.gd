@@ -356,4 +356,57 @@ class RhythmBar extends Control:
 			draw_circle(Vector2(x0 + w * 0.5 + (k - (gym.REPS_NEED - 1) * 0.5) * 26.0, y0 + h + 24), 8.0, c)
 
 func keeper_talk() -> void:
-	main.hud.show_dialog("Hoca Tarık", "Burada üyelik yok, para yok evlat. Mahallenin çocuğu ücretsiz çalışır. Koşu bandı, bisiklet, kürek, ip, hız topu kondisyonu; kum torbası, bench, squat, dambıl, lat, leg press, barfiks gücü geliştirir. Aletin başına geç, etkileşime bas. Her aleti günde bir kez kullan, fazlası sakatlar.\n\n" + progress_text(), [["Eyvallah hocam.", Callable()]])
+	main.hud.show_dialog("Hoca Tarık", "Burada üyelik yok, para yok evlat. Mahallenin çocuğu ücretsiz çalışır. Koşu bandı, bisiklet, kürek, ip, hız topu kondisyonu; kum torbası, bench, squat, dambıl, lat, leg press, barfiks gücü geliştirir. Aletin başına geç, etkileşime bas. Her aleti günde bir kez kullan, fazlası sakatlar.\n\n" + progress_text(), [["Dövüş dersleri almak istiyorum.", _fight_lessons], ["Eyvallah hocam.", Callable()]])
+
+## v0.64.0: Hoca Tarık'ın dövüş dersleri — stil ve hareket öğrenme (ücretli)
+func _fight_lessons() -> void:
+	var d: Dictionary = CombatProgression.data()
+	var ch: Array = []
+	for sid in CombatDB.lib().styles.keys():
+		var st: Dictionary = CombatDB.style(sid)
+		var own: bool = CombatProgression.own_style(sid)
+		var cur: bool = CombatProgression.style() == sid
+		var label: String = "Stil: %s%s" % [st["ad"], " (seçili)" if cur else (" — sahipsin" if own else " — %d ₺" % int(st["ucret"]))]
+		ch.append([label, _style_pick.bind(sid)])
+	ch.append(["Hareket öğren", _moves_menu])
+	ch.append(["Sonra hocam.", Callable()])
+	main.hud.show_dialog("Hoca Tarık", "Dövüş seviyen %d (%d puan). Stil seç: her stilin gücü ve zayıflığı var. Seçili stil: %s." % [CombatProgression.level(), int(d.get("xp", 0)), CombatProgression.style_data().get("ad", "")], ch)
+
+func _style_pick(sid: String) -> void:
+	var st: Dictionary = CombatDB.style(sid)
+	if CombatProgression.own_style(sid):
+		CombatProgression.set_style(sid)
+		main.hud.show_notify("Stil: %s" % st["ad"])
+		return
+	var fee: = int(st["ucret"])
+	if Game.money < fee:
+		main.hud.show_notify("Ders ücreti %d ₺ — paran yetmiyor." % fee)
+		return
+	if Game.spend(fee, "Dövüş dersi"):
+		CombatProgression.buy_style(sid)
+		main.hud.show_notify("Yeni stil: %s. %s" % [st["ad"], st["aciklama"]])
+
+func _moves_menu() -> void:
+	var ch: Array = []
+	for mid in CombatProgression.MOVES.keys():
+		var mv: Array = CombatProgression.MOVES[mid]
+		var has: bool = CombatProgression.knows(mid)
+		var need: int = int(mv[2])
+		var lbl: String = "%s — %s" % [mv[0], "biliyorsun" if has else ("seviye %d gerek" % need if CombatProgression.level() < need else "%d ₺" % int(mv[1]))]
+		ch.append([lbl, _learn_move.bind(mid)])
+	ch.append(["Geri", _fight_lessons])
+	main.hud.show_dialog("Hoca Tarık", "Hangi hareketi göstereyim? Öğrendiğin hareket kombolara girer.", ch)
+
+func _learn_move(mid: String) -> void:
+	var mv: Array = CombatProgression.MOVES[mid]
+	if CombatProgression.knows(mid):
+		main.hud.show_notify("Bu hareketi zaten biliyorsun: %s" % mv[3])
+		return
+	if CombatProgression.level() < int(mv[2]):
+		main.hud.show_notify("Önce dövüş seviyeni yükselt (seviye %d)." % int(mv[2]))
+		return
+	if Game.spend(int(mv[1]), "Dövüş dersi"):
+		CombatProgression.learn(mid)
+		main.hud.show_notify("Öğrendin: %s. %s" % [mv[0], mv[3]])
+	else:
+		main.hud.show_notify("Ders ücreti %d ₺ — paran yetmiyor." % int(mv[1]))

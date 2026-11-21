@@ -196,7 +196,7 @@ static func get_model(id: String) -> Dictionary:
 			muz = _revolver(sts)
 		"pompali":
 			muz = _shotgun(sts)
-		"tarama":
+		"tarama", "piyade":
 			muz = _smg(sts)
 		"anahtar", "cekic", "supurge", "tornavida", "zimpara", "kaynak", "yag_bidonu", "bijon", "boya_tab":
 

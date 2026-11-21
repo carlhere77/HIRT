@@ -31,7 +31,6 @@ Settings="*res://scripts/core/settings.gd"
 I18n="*res://scripts/core/i18n.gd"
 Game="*res://scripts/core/game_state.gd"
 Sfx="*res://scripts/core/audio.gd"
-MediaManager="*res://scripts/media/media_manager.gd"
 
 [display]
 
@@ -62,7 +61,3 @@ anti_aliasing/quality/msaa_3d=2
 environment/defaults/default_clear_color=Color(0.55, 0.68, 0.82, 1)
 occlusion_culling/use_occlusion_culling=true
 
-[godot_cef]
-
-advanced/custom_command_line_switches="autoplay-policy=no-user-gesture-required"
-storage/data_path="user://cef-data"

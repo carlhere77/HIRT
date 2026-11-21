@@ -94,6 +94,13 @@ var _dodge_t: = 0.0
 var _side_sign: = 1.0
 var _stuck_n: = 0
 var _knock: = Vector3.ZERO
+# v0.64.0: gelişmiş dövüş — bölgesel yaralanma, geçici yere düşme, yakalanma
+var inj: = StaminaSystem.new()
+var _floor_t: = 0.0
+var _floor_total: = 0.0
+var _held_by: Node3D = null
+var _held_t: = 0.0
+var _move: Dictionary = {}
 var _dodge_dir: = Vector3.ZERO
 var _strafe: = 1.0
 var _strafe_t: = 0.0
@@ -591,8 +598,12 @@ func _physics_process(delta: float) -> void :
 		if _dead_t > 600.0 and not visible_on_screen and main and (player == null or global_position.distance_to(player.global_position) > 40.0):
 			main.remove_npc(self)
 		return
+	if _floor_t > 0.0 or _held_t > 0.0:
+		if _combat_floor(delta):
+			return
 	state_t += delta
 	_combat_tick(delta)
+	inj.tick(delta, state == S.FIGHT, 60.0)
 	_chat_cd -= delta
 	_greet_cd -= delta
 	_attack_cd -= delta
@@ -603,6 +614,8 @@ func _physics_process(delta: float) -> void :
 		_sense_t = interval * randf_range(0.8, 1.2)
 		_sense()
 	var hv: = _brain(delta)
+	if not inj.inj.is_empty():
+		hv *= inj.speed_mult()
 
 	if _seated and hv.length() < 0.01:
 		global_position.y = 0.0
@@ -1155,6 +1168,9 @@ func _fight(delta: float) -> Vector3:
 				_fight_target = e
 				return Vector3.ZERO
 
+	if not is_crew and NpcCombatAI.decide(self, t):
+		_windup = -1.0
+		return Vector3.ZERO
 	if is_crew and crew_gun != "" and t != player and d > 3.0 and d < 24.0:
 		_cg_cd -= delta
 		var eye: = global_position + Vector3(0, 1.5, 0)
@@ -1193,7 +1209,7 @@ func _fight(delta: float) -> Vector3:
 	var threat_wind: bool = t.has_method("is_winding_up") and t.is_winding_up()
 	if threat_wind and d < 2.3 and _block_t <= 0.0 and _windup < 0.0:
 		# v0.46.1: uzun dövüşte rakibini okur (_read) — hep aynı şekilde vuran oyuncuya karşı daha çok savunur
-		var defend: float = traits["cesaret"] * 0.5 + (0.25 if health < 50.0 else 0.0) + (0.15 if traits["sabir"] > 0.5 else 0.0) + _read * 0.3
+		var defend: float = (traits["cesaret"] * 0.5 + (0.25 if health < 50.0 else 0.0) + (0.15 if traits["sabir"] > 0.5 else 0.0) + _read * 0.3) * NpcCombatAI.block_scale(self)
 		var heavy_in: bool = t == player and (player.get("_charge_t") >= 0.16 or player.get("_punch_heavy"))
 		var r: = randf()
 		if heavy_in and r < defend:
@@ -1259,14 +1275,17 @@ func _fight(delta: float) -> Vector3:
 					_punch_i = (_punch_i + 1) % 3
 					model.play_action(["swing", "swing_back", "bat_chop"][_punch_i], 0.42)
 				_:
-
-					_punch_i = (_punch_i + 1) % 4
-					model.play_action(["jab", "cross", "hook", "uppercut"][_punch_i], 0.38, 0.0, _punch_i % 2 == 0)
+					if _move.is_empty():
+						_move = NpcCombatAI.pick_move(self, d, false)
+					model.play_action(str(_move["anim"]), float(_move["dur"]), 0.0, bool(_move["mirror"]))
 		if _windup > hit_at:
 			_windup = -1.0
 			var heavy_hit: = _heavy_next
 			_heavy_next = false
 			var reach: = (1.7 if weapon != "sopa" else 2.1) + (0.25 if heavy_hit else 0.0)
+			if weapon == "" and not _move.is_empty():
+				reach = maxf(reach, float(_move["reach"]))
+				heavy_hit = heavy_hit or bool(_move["heavy"])
 			if d < reach and to.normalized().dot(Vector3(sin(model.rotation.y), 0, cos(model.rotation.y))) > 0.5:
 				var dmg: float = randf_range(7.0, 12.0) * (0.75 + traits["saldirganlik"] * 0.5)
 				if weapon == "bicak":
@@ -1277,6 +1296,8 @@ func _fight(delta: float) -> Vector3:
 					dmg *= 0.7   # seri vuruşun devamı daha hafif
 				if heavy_hit:
 					dmg *= 1.3
+				if weapon == "" and not _move.is_empty():
+					dmg *= float(_move["mult"])
 				if t.has_method("take_hit"):
 					t.take_hit(self, dmg, weapon == "sopa" or heavy_hit, weapon != "")
 			else:
@@ -1286,7 +1307,9 @@ func _fight(delta: float) -> Vector3:
 				_chain_left -= 1
 				_windup = 0.12
 				return to.normalized() * 1.2
-			_attack_cd = randf_range(0.9, 1.7) * (1.3 - traits["saldirganlik"] * 0.5) * (0.7 if _rage else 1.0) * (1.0 + 0.25 * _chain_n)
+			_move = {}
+			NpcCombatAI.release_token(self, t)
+			_attack_cd = randf_range(0.9, 1.7) * (1.3 - traits["saldirganlik"] * 0.5) * (0.7 if _rage else 1.0) * (1.0 + 0.25 * _chain_n) * NpcCombatAI.cd_scale(self)
 			if t == player and Game.stamina < 15.0:
 				_attack_cd *= 0.7   # nefesi kesilen oyuncuya yüklenir
 			if is_crew and main and main.get("crew_talk") != null:
@@ -1302,6 +1325,11 @@ func _fight(delta: float) -> Vector3:
 		return _avoid(app) if is_crew else app
 	if d < 0.9:
 		return - to.normalized() * 1.5
+	if _attack_cd <= 0.0 and _block_t <= 0.0 and not is_crew and not NpcCombatAI.request_token(self, t):
+		# sıra bende değil: dışarıda dolaş, arkadaşı saldırırken bekle
+		_attack_cd = 0.25
+		var ring: = to.normalized().rotated(Vector3.UP, PI * 0.5) * _strafe * 1.4
+		return ring - to.normalized() * (0.8 if d < 2.6 else -0.3)
 	if _attack_cd <= 0.0 and _block_t <= 0.0:
 		_windup = 0.0
 		_heavy_next = _watch_block > 0.9 and randf() < 0.75
@@ -1436,6 +1464,8 @@ func npc_fire(target: Node3D, gun_id: String, acc: float, dmg: float) -> void :
 			chance *= 0.55
 		if player.crouching:
 			chance *= 0.75
+		if player.in_cover_from(muzzle):
+			chance *= 0.35   # v0.64.0: alçak siperin arkasında
 		if player.aiming:
 			chance *= 1.1
 	var los: bool = main.has_los(muzzle, aim)
@@ -1799,3 +1829,118 @@ func _crew_follow(delta: float) -> Vector3:
 
 	var spd: = 7.2 if d > 7.0 else (4.0 if d > 2.5 else 2.2)
 	return _avoid(to.normalized() * spd)
+
+
+# ------------------------------------------------------------------ v0.64.0: gelişmiş dövüş tepkileri
+## Yerdeyken / tutulurken her karede. true dönerse bu kare başka iş yapılmaz.
+func _combat_floor(delta: float) -> bool:
+	if _held_t > 0.0:
+		_held_t -= delta
+		if _held_by == null or not is_instance_valid(_held_by) or state in [S.DEAD, S.DOWN]:
+			released()
+			return false
+		var fw: = Vector3(sin(_held_by.model.rotation.y), 0, cos(_held_by.model.rotation.y))
+		var want: Vector3 = _held_by.global_position + fw * 0.85
+		global_position = global_position.lerp(Vector3(want.x, global_position.y, want.z), minf(1.0, delta * 14.0))
+		model.rotation.y = lerp_angle(model.rotation.y, _held_by.model.rotation.y + PI, minf(1.0, delta * 10.0))
+		velocity = Vector3.ZERO
+		_windup = -1.0
+		model.animate(0.0, delta)
+		if _held_t <= 0.0:
+			released()
+		return true
+	if _floor_t > 0.0:
+		var down_now: = RagdollController.tick(self, delta)
+		if not is_on_floor():
+			velocity.y -= gravity * delta
+		else:
+			velocity.y = -0.2
+		velocity.x = _knock.x
+		velocity.z = _knock.z
+		_knock = _knock.move_toward(Vector3.ZERO, delta * 9.0)
+		move_and_slide()
+		model.animate(0.0, delta)
+		return down_now
+	return false
+
+func grabbed_by(who: Node3D, dur: float) -> void:
+	if state in [S.DEAD, S.DOWN] or is_crew:
+		return
+	_held_by = who
+	_held_t = dur
+	_windup = -1.0
+	_attack_cd = maxf(_attack_cd, dur)
+	model.set_pose("")
+	model.play_action("hit_body", 0.5)
+	if main and who == player:
+		remember("kavga", 1.0)
+		change(10.0, 16.0, -8.0, -2.0, -4.0)
+		if state != S.FIGHT and traits["cesaret"] > 0.45:
+			start_fight(who)
+
+func released() -> void:
+	_held_by = null
+	_held_t = 0.0
+	_attack_cd = maxf(_attack_cd, 0.7)
+
+func _floor_up() -> void:
+	_attack_cd = maxf(_attack_cd, 0.9)
+	_windup = -1.0
+	inj.balance = 60.0
+
+## Oyuncu vuruşunun bölgesel etkisi (DamageSystem.melee_hit çağırır)
+func combat_effect(info: Dictionary) -> void:
+	if state in [S.DEAD, S.DOWN, S.HOME]:
+		return
+	var a: AttackData = info.get("attack")
+	var zone: String = str(info.get("zone", "govde"))
+	var dir: Vector3 = info.get("dir", Vector3.FORWARD)
+	var dmg: float = float(info.get("dmg", 5.0))
+	inj.injure(zone, dmg)
+	var eff: = a.effect if a else ""
+	var kb: float = a.knockback if a else 2.0
+	var poise_k: float = a.poise if a else 1.0
+	if is_blocking():
+		return
+	# tepki animasyonu
+	var local: Vector3 = global_transform.basis.inverse() * (-dir)
+	var mir: = local.x < 0.0
+	if _floor_t <= 0.0:
+		if zone.ends_with("bacak"):
+			model.play_action("hit_leg", 0.5, 0.0, mir)
+		elif eff == "push" or kb >= 4.0:
+			model.play_action("hit_knockback", 0.6, 0.0, mir)
+		elif zone == "govde" and poise_k >= 1.4:
+			model.play_action("hit_gut", 0.5, 0.0, mir)
+		elif eff == "stun" or (a and a.heavy):
+			model.play_action("hit_spin", 0.55, 0.0, mir)
+	if a and (a.heavy or poise_k >= 1.5):
+		_windup = -1.0
+		_attack_cd = maxf(_attack_cd, 0.5 + poise_k * 0.3)
+	# etkiler
+	match eff:
+		"stun":
+			if stun_t <= 0.0:
+				_stun(info.get("attacker"))
+		"push":
+			_knock = dir * kb * 1.5
+		"sweep", "knockdown":
+			RagdollController.knock_down(self, dir, kb * 1.5, 1.8)
+		"throw":
+			RagdollController.knock_down(self, dir, kb * 1.4, 2.3)
+		"counter":
+			_knock = dir * kb * 1.2
+	if eff == "" or eff == "push":
+		_knock = dir * kb
+	# denge ve duvara çarpma
+	if _floor_t <= 0.0 and inj.hit_balance(poise_k * 14.0 + dmg * 0.6):
+		RagdollController.knock_down(self, dir, kb * 1.2, 1.6)
+	if kb >= 3.0 and _floor_t <= 0.0 or eff == "push":
+		var kind: = DamageSystem.impact_environment(main, self, dir, kb * 1.5)
+		if kind != "":
+			health -= DamageSystem.WALL_DMG
+			DamageSystem.apply_environment(main, self, kind, global_position + Vector3(0, 1.0, 0) + dir * 0.5)
+			RagdollController.knock_down(self, dir * -0.2, 0.5, 1.8)
+			if health <= 0.0:
+				health = 1.0
+				knock_out(info.get("attacker"))

@@ -56,6 +56,9 @@ var _fight_scan: = 0.0
 var _in_fight: = false
 var _lunge_t: = 0.0
 var _lunge_v: = Vector3.ZERO
+var melee: MeleeSystem
+var _floor_t: = 0.0
+var _floor_total: = 0.0
 var _bleeds: Array = []   # [npc, kalan sn, saniyede hasar]
 static var _hs_n: = 0
 
@@ -98,6 +101,7 @@ func _ready() -> void :
 	model = HumanModel.new()
 	add_child(model)
 	model.setup_appearance(_look_for(Game.outfit))
+	melee = MeleeSystem.new(self)
 	detector = Area3D.new()
 	detector.collision_layer = 0
 	detector.collision_mask = 1 << 5
@@ -162,6 +166,15 @@ func _physics_process(delta: float) -> void :
 		velocity.y -= gravity * delta
 	_dodge_t = maxf(0.0, _dodge_t - delta)
 	_dodge_cd = maxf(0.0, _dodge_cd - delta)
+	if _floor_t > 0.0:   # v0.64.0: yere düştü — ragdoll
+		_no_dmg_t += delta
+		_stagger -= delta
+		RagdollController.tick(self, delta)
+		velocity.x = move_toward(velocity.x, 0.0, 12.0 * delta)
+		velocity.z = move_toward(velocity.z, 0.0, 12.0 * delta)
+		move_and_slide()
+		model.animate(0.0, delta)
+		return
 	_combat(delta)
 	var inp: = Vector2.ZERO if (frozen or down) else get_input_vector()
 	_eat_tick(delta)
@@ -182,6 +195,9 @@ func _physics_process(delta: float) -> void :
 		Game.use_stamina(14.0 * delta)
 	else:
 		Game.regen_stamina(9.0 * delta)
+	speed *= melee.vit.speed_mult()
+	if Game.is_gun(Game.equipped) and vehicle == null:
+		speed *= 1.0 - 0.014 * float(CombatDB.weapon(Game.equipped).weight) if CombatDB.weapon(Game.equipped) != null else 1.0
 	var target: = dir * speed
 	var hv: = Vector3(velocity.x, 0, velocity.z)
 	hv = hv.move_toward(target, ACCEL * delta * (1.0 if is_on_floor() else 0.35) * speed)
@@ -291,6 +307,7 @@ func _combat(delta: float) -> void :
 	_stagger -= delta
 	_no_dmg_t += delta
 	_fire_cd -= delta
+	melee.vitals(delta)
 	_bloom = maxf(0.0, _bloom - delta * 2.6)
 	if _no_dmg_t > 6.0 and Game.health < 100.0:
 		Game.health = minf(100.0, Game.health + 1.5 * delta)
@@ -311,6 +328,8 @@ func _combat(delta: float) -> void :
 		return
 	if Game.is_gun(Game.equipped):
 		blocking = false
+		if Input.is_action_just_pressed("dodge"):
+			melee._dodge()
 		_gun(delta)
 		return
 	_set_aiming(false)
@@ -333,10 +352,9 @@ func _combat(delta: float) -> void :
 	_parry_t -= delta
 
 
-	if Game.equipped == "" and tool_override == "":
-		_fists(delta)
-	elif Game.equipped == "bicak" and tool_override == "":
-		_knife(delta)
+	if (Game.equipped == "" or Game.equipped == "bicak") and tool_override == "":
+		melee.tick(delta)
+		return
 	elif Game.equipped == "sopa" and tool_override == "":
 		_bat(delta)
 	elif Input.is_action_just_pressed("attack") and _attack_cd <= 0.0 and _windup < 0.0 and _stagger <= 0.0 and Game.stamina > 4.0:
@@ -546,7 +564,7 @@ func _hitstop(dur: float) -> void:
 static func _hitstop_end() -> void:
 	_hs_n = maxi(0, _hs_n - 1)
 	if _hs_n == 0:
-		Engine.time_scale = 1.0
+		Engine.time_scale = CombatCamera.base_scale()
 
 
 func _tick_bleeds(delta: float) -> void:
@@ -580,7 +598,7 @@ func _set_aiming(v: bool) -> void :
 func _gun(delta: float) -> void :
 	var id: String = Game.equipped
 	var w: Dictionary = Game.ITEMS[id]
-	var two_hand: bool = id in ["pompali", "tarama"]
+	var two_hand: bool = id in ["pompali", "tarama", "piyade"]
 	_set_aiming(Input.is_action_pressed("block") and vehicle == null)
 	var cam_fwd: = Vector3.FORWARD.rotated(Vector3.UP, cam_yaw)
 	if main:
@@ -659,7 +677,7 @@ func fire(w: Dictionary) -> void :
 	Game.use_round(id)
 	_fire_cd = float(w["atis"])
 	var moving: = Vector2(velocity.x, velocity.z).length() > 1.0
-	var spread_deg: float = float(w["dagilim"]) * (1.0 if aiming else 2.3) * (1.7 if moving else 1.0) * (0.75 if crouching else 1.0) + _bloom
+	var spread_deg: float = float(w["dagilim"]) * (1.0 if aiming else 2.3) * (1.7 if moving else 1.0) * (0.75 if crouching else 1.0) * melee.vit.aim_spread_mult() + _bloom
 	# v0.47.0: sakin, nişan alarak atılan ilk mermi daha isabetli (tetik disiplini ödüllenir)
 	if aiming and not moving and _since_shot > 0.45:
 		spread_deg *= 0.45
@@ -963,6 +981,7 @@ func _find_target(rng: float, cone: float) -> Node3D:
 func take_hit(attacker: Node3D, dmg: float, heavy: bool, lethal: bool = false) -> void :
 	if _dodge_t > 0.08 and not lethal:
 		return
+	dmg *= melee.vit.damage_taken_mult()
 	if down:
 		return
 	if Game.has_meta("trailer_god"):
@@ -980,8 +999,8 @@ func take_hit(attacker: Node3D, dmg: float, heavy: bool, lethal: bool = false) -
 		var to_a: = attacker.global_position - global_position
 		to_a.y = 0
 		var fwd: = Vector3(sin(model.rotation.y), 0, cos(model.rotation.y))
-		var melee: = to_a.length() < 3.2
-		if melee and (to_a.length() < 0.05 or fwd.dot(to_a.normalized()) > -0.1):
+		var in_melee: = to_a.length() < 3.2
+		if in_melee and (to_a.length() < 0.05 or fwd.dot(to_a.normalized()) > -0.1):
 			# v0.46.1: ağır vuruşu bloklamak çok daha fazla dayanıklılık yer ve sarsar
 			var bcost: = 15.0 if heavy else 5.0
 			if heavy:
@@ -1000,6 +1019,7 @@ func take_hit(attacker: Node3D, dmg: float, heavy: bool, lethal: bool = false) -
 				if attacker.has_method("blocked_by_target"):
 					attacker.blocked_by_target()
 				_parry_t = 0.45
+				melee.on_block()
 				if wpn == "bicak":   # v0.33.0: çıplak elle bıçak tam karşılanmaz — kolun kesilir
 					Game.health = maxf(1.0, Game.health - dmg * 0.35)
 					_no_dmg_t = 0.0
@@ -1024,6 +1044,7 @@ func take_hit(attacker: Node3D, dmg: float, heavy: bool, lethal: bool = false) -
 	if attacker is NPC and attacker.get("_chain_n") != null and int(attacker._chain_left) < int(attacker._chain_n):
 		_stagger = minf(_stagger, 0.12)
 	_windup = -1.0
+	melee.on_hurt(attacker, dmg, heavy)
 	_eat_cancel()
 	if crouching:
 		set_crouch(false)
@@ -1130,9 +1151,62 @@ func _process(delta: float) -> void :
 				_draw_anim(want)
 
 func _draw_anim(id: String) -> void:
-	var back: bool = id in ["pompali", "tarama", "sopa"]
+	var back: bool = id in ["pompali", "tarama", "piyade", "sopa"]
 	model.set_pose("")
 	model.play_action("draw_back" if back else "draw", 0.42 if back else 0.32)
 	_fire_cd = maxf(_fire_cd, 0.35 if back else 0.26)
 	_attack_cd = maxf(_attack_cd, 0.3)
 	Sfx.play("click", -9.0, 0.8 if back else 1.4)
+
+
+# ------------------------------------------------------------------ v0.64.0
+func _floor_up() -> void:
+	_stagger = 0.2
+	_attack_cd = maxf(_attack_cd, 0.3)
+
+## Arkadan farkında olmayan hedefe sessiz bayıltma / infaz. true: yapıldı
+func try_takedown() -> bool:
+	var t: = _find_target(1.7, 0.45)
+	if t == null or not (t is NPC) or not _is_unaware_behind(t):
+		return false
+	model.play_action("takedown", 0.9)
+	_attack_cd = 0.9
+	if Game.equipped == "bicak":
+		Sfx.play_at("stab", t.global_position + Vector3(0, 1.2, 0), get_parent(), -6.0)
+		if main:
+			main.hud.show_notify("Sessiz infaz.")
+			var fwd: = Vector3(sin(model.rotation.y), 0, cos(model.rotation.y))
+			main.fx.blood(t.global_position + Vector3(0, 1.25, 0), fwd, 1.2, t.global_position.y)
+		t.die(self)
+	else:
+		if main:
+			main.hud.show_notify("Sessizce bayılttın.")
+		t.health = 0.0
+		t.knock_out(self)
+	return true
+
+## Yakında vuruşa hazır bir düşman var mı (F/E tuşları araç/etkileşimle paylaşılır; kavgada dövüş kazanır)
+func fight_target_near() -> bool:
+	if vehicle != null or main == null:
+		return false
+	if not (Game.equipped == "" or Game.equipped == "bicak") or tool_override != "":
+		return false
+	return melee.held != null or _find_target(2.4, -1.0) != null
+
+## v0.64.0: eğilmiş ve atış hattında göğüs yüksekliğinde alçak bir engel (duvar, araç, kasa) varsa siper sayılır
+func in_cover_from(shooter_pos: Vector3) -> bool:
+	if not crouching or vehicle != null:
+		return false
+	var space: = get_world_3d().direct_space_state
+	var to: = shooter_pos - global_position
+	to.y = 0.0
+	if to.length() < 2.0:
+		return false
+	var dir: = to.normalized()
+	var low: = PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 0.5, 0), global_position + Vector3(0, 0.5, 0) + dir * 1.1, 1 | (1 << 2))
+	low.exclude = [get_rid()]
+	if space.intersect_ray(low).is_empty():
+		return false
+	var high: = PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 1.65, 0), global_position + Vector3(0, 1.65, 0) + dir * 1.1, 1 | (1 << 2))
+	high.exclude = [get_rid()]
+	return space.intersect_ray(high).is_empty()

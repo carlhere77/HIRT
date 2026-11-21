@@ -587,7 +587,7 @@ func talk_bedri() -> void :
 	# v0.23.2: Bedri artık silah satmaz (Hırt Hasan'a söz vermiş); yalnız mermi
 	var ch: Array = []
 	var gorev: = stage() == 11 and flag("m11_done") and not flag("m11_mermi")
-	for id in ["mermi_9", "mermi_38", "fisek_12"]:
+	for id in ["mermi_9", "mermi_38", "fisek_12", "mermi_556"]:
 		var it: Dictionary = Game.ITEMS[id]
 		ch.append(["%s — %d ₺" % [it["ad"], it["fiyat"]], _bedri_buy.bind(id, gorev)])
 	if gorev and Game.money < int(Game.ITEMS["mermi_9"]["fiyat"]):

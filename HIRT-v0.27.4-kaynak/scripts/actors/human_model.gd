@@ -63,6 +63,7 @@ var _act_t: = 0.0
 var _bob_seed: = randf() * TAU
 var _act_dur: = 0.0
 var _act_mirror: = false
+var _drop: = 0.0
 var aim_pitch: = 0.0
 var muzzle: Marker3D = null
 
@@ -73,27 +74,139 @@ const IMP_RANGE: = 36.0
 
 
 const ADDITIVE_ACTS: = ["recoil", "recoil_big", "recoil_shotgun", "recoil_smg", "pump"]
-const MELEE_ACTS: = ["jab", "cross", "hook", "uppercut", "body", "haymaker", "slash", "backslash", "thrust", "lunge_stab", "stab", "swing", "swing_back", "bat_chop", "bat_power"]
+const MELEE_ACTS: = ["kick_front", "kick_round", "kick_low", "stomp", "knee", "elbow", "headbutt", "shove", "grab", "throw", "sweep", "run_attack", "dodge_back", "dodge_side", "slip", "parry", "knife_overhead", "jab", "cross", "hook", "uppercut", "body", "haymaker", "slash", "backslash", "thrust", "lunge_stab", "stab", "swing", "swing_back", "bat_chop", "bat_power"]
 
 # v0.38.0: jab, cross (düz sağ), kroşe ve aparkat gerçek boks hareket kaydından (CMU Graphics Lab
 # Motion Capture Database, kayıt 14_01, 144_13, 144_20) bu modelin eklemlerine aktarıldı; bıçak (02_07 kılıç oyunu) ve sopa (124_07 beyzbol vuruşu) hareketlerine kayıttan bacak/kalça/gövde dinamiği eklendi; CMU verisi kullanım kısıtı olmadan serbest.
 const ACTIONS: = {
-	"jab": [[0.0, {}], 
-		[0.060, {"torso": Vector3(0.082, 0.051, -0.001), "sr": Vector3(-1.037, 0.000, -0.064), "er": Vector3(-2.404, 0.000, -0.066), "sl": Vector3(-1.038, 0.000, 0.089), "el": Vector3(-2.436, 0.000, 0.065), "hr": Vector3(-0.055, 0.000, 0.063), "kr": Vector3(0.298, 0.000, 0.011), "hl": Vector3(-0.251, 0.000, 0.015), "kl": Vector3(0.306, 0.000, -0.025), "head": Vector3(0.030, 0.000, 0.000), "lunge": 0.000}], 
-		[0.128, {"torso": Vector3(0.181, -0.009, -0.003), "sr": Vector3(-1.081, 0.000, -0.037), "er": Vector3(-2.262, 0.000, -0.066), "sl": Vector3(-1.046, 0.000, 0.087), "el": Vector3(-2.446, 0.000, 0.083), "hr": Vector3(-0.116, 0.000, 0.120), "kr": Vector3(0.662, 0.000, 0.041), "hl": Vector3(-0.545, 0.000, 0.016), "kl": Vector3(0.635, 0.000, -0.037), "head": Vector3(0.030, 0.000, 0.000), "lunge": -0.001}], 
-		[0.195, {"torso": Vector3(0.277, -0.202, -0.005), "sr": Vector3(-1.131, 0.000, -0.005), "er": Vector3(-2.112, 0.000, -0.058), "sl": Vector3(-1.044, 0.000, 0.072), "el": Vector3(-2.441, 0.000, 0.100), "hr": Vector3(-0.183, 0.000, 0.169), "kr": Vector3(1.042, 0.000, 0.079), "hl": Vector3(-0.870, 0.000, -0.014), "kl": Vector3(0.980, 0.000, -0.029), "head": Vector3(0.045, 0.000, 0.000), "lunge": -0.002}], 
-		[0.263, {"torso": Vector3(0.311, -0.424, -0.005), "sr": Vector3(-1.184, 0.000, 0.011), "er": Vector3(-1.926, 0.000, -0.049), "sl": Vector3(-1.046, 0.000, 0.065), "el": Vector3(-2.444, 0.000, 0.107), "hr": Vector3(-0.209, 0.000, 0.181), "kr": Vector3(1.205, 0.000, 0.111), "hl": Vector3(-1.014, 0.000, -0.023), "kl": Vector3(1.119, 0.000, -0.023), "head": Vector3(0.087, 0.000, 0.000), "lunge": -0.004}], 
-		[0.331, {"torso": Vector3(0.320, -0.550, -0.009), "sr": Vector3(-1.479, 0.000, -0.003), "er": Vector3(-0.677, 0.000, -0.026), "sl": Vector3(-1.052, 0.000, 0.055), "el": Vector3(-2.444, 0.000, 0.122), "hr": Vector3(-0.243, 0.000, 0.186), "kr": Vector3(1.250, 0.000, 0.113), "hl": Vector3(-1.039, 0.000, -0.048), "kl": Vector3(1.132, 0.000, -0.004), "head": Vector3(0.092, 0.000, 0.000), "lunge": -0.004}], 
-		[0.398, {"torso": Vector3(0.350, -0.550, 0.009), "sr": Vector3(-1.590, 0.000, -0.006), "er": Vector3(-0.210, 0.000, 0.000), "sl": Vector3(-1.067, 0.000, 0.051), "el": Vector3(-2.453, 0.000, 0.126), "hr": Vector3(-0.271, 0.000, 0.196), "kr": Vector3(1.285, 0.000, 0.111), "hl": Vector3(-1.031, 0.000, -0.050), "kl": Vector3(1.113, 0.000, -0.002), "head": Vector3(0.057, 0.000, 0.000), "lunge": -0.014}], 
-		[0.466, {"torso": Vector3(0.350, -0.550, 0.009), "sr": Vector3(-1.490, 0.000, -0.018), "er": Vector3(-0.531, 0.000, 0.013), "sl": Vector3(-1.060, 0.000, 0.046), "el": Vector3(-2.458, 0.000, 0.122), "hr": Vector3(-0.284, 0.000, 0.205), "kr": Vector3(1.312, 0.000, 0.104), "hl": Vector3(-1.053, 0.000, -0.057), "kl": Vector3(1.135, 0.000, 0.006), "head": Vector3(0.085, 0.000, 0.000), "lunge": -0.014}], 
-		[0.534, {"torso": Vector3(0.350, -0.521, 0.030), "sr": Vector3(-1.410, 0.000, -0.031), "er": Vector3(-0.789, 0.000, 0.003), "sl": Vector3(-1.062, 0.000, 0.049), "el": Vector3(-2.454, 0.000, 0.127), "hr": Vector3(-0.304, 0.000, 0.209), "kr": Vector3(1.316, 0.000, 0.104), "hl": Vector3(-1.073, 0.000, -0.055), "kl": Vector3(1.161, 0.000, -0.004), "head": Vector3(0.057, 0.000, 0.000), "lunge": -0.014}], 
-		[0.602, {"torso": Vector3(0.350, -0.363, 0.031), "sr": Vector3(-1.378, 0.000, -0.044), "er": Vector3(-0.919, 0.000, -0.001), "sl": Vector3(-1.057, 0.000, 0.049), "el": Vector3(-2.447, 0.000, 0.102), "hr": Vector3(-0.319, 0.000, 0.229), "kr": Vector3(1.312, 0.000, 0.079), "hl": Vector3(-1.055, 0.000, -0.020), "kl": Vector3(1.170, 0.000, -0.025), "head": Vector3(0.063, 0.000, 0.000), "lunge": -0.022}], 
-		[0.669, {"torso": Vector3(0.350, -0.174, 0.006), "sr": Vector3(-1.321, 0.000, -0.052), "er": Vector3(-1.170, 0.000, -0.018), "sl": Vector3(-1.053, 0.000, 0.060), "el": Vector3(-2.437, 0.000, 0.089), "hr": Vector3(-0.340, 0.000, 0.254), "kr": Vector3(1.279, 0.000, 0.060), "hl": Vector3(-1.036, 0.000, 0.024), "kl": Vector3(1.187, 0.000, -0.071), "head": Vector3(0.031, 0.000, 0.000), "lunge": -0.019}], 
-		[0.737, {"torso": Vector3(0.350, 0.018, -0.042), "sr": Vector3(-1.245, 0.000, -0.060), "er": Vector3(-1.504, 0.000, -0.037), "sl": Vector3(-1.049, 0.000, 0.075), "el": Vector3(-2.437, 0.000, 0.064), "hr": Vector3(-0.347, 0.000, 0.279), "kr": Vector3(1.257, 0.000, 0.032), "hl": Vector3(-1.002, 0.000, 0.077), "kl": Vector3(1.207, 0.000, -0.117), "head": Vector3(0.030, 0.000, 0.000), "lunge": -0.024}], 
-		[0.805, {"torso": Vector3(0.274, 0.158, -0.031), "sr": Vector3(-1.163, 0.000, -0.067), "er": Vector3(-1.856, 0.000, -0.046), "sl": Vector3(-1.047, 0.000, 0.076), "el": Vector3(-2.441, 0.000, 0.043), "hr": Vector3(-0.276, 0.000, 0.237), "kr": Vector3(0.946, 0.000, 0.008), "hl": Vector3(-0.745, 0.000, 0.093), "kl": Vector3(0.954, 0.000, -0.120), "head": Vector3(0.030, 0.000, 0.000), "lunge": -0.012}], 
-		[0.872, {"torso": Vector3(0.179, 0.191, -0.045), "sr": Vector3(-1.100, 0.000, -0.062), "er": Vector3(-2.168, 0.000, -0.063), "sl": Vector3(-1.057, 0.000, 0.084), "el": Vector3(-2.441, 0.000, 0.020), "hr": Vector3(-0.174, 0.000, 0.172), "kr": Vector3(0.597, 0.000, -0.008), "hl": Vector3(-0.479, 0.000, 0.079), "kl": Vector3(0.635, 0.000, -0.097), "head": Vector3(0.030, 0.000, 0.000), "lunge": -0.006}], 
-		[0.940, {"torso": Vector3(0.084, 0.120, -0.021), "sr": Vector3(-1.053, 0.000, -0.062), "er": Vector3(-2.391, 0.000, -0.071), "sl": Vector3(-1.054, 0.000, 0.086), "el": Vector3(-2.440, 0.000, 0.006), "hr": Vector3(-0.081, 0.000, 0.083), "kr": Vector3(0.279, 0.000, -0.008), "hl": Vector3(-0.220, 0.000, 0.039), "kl": Vector3(0.299, 0.000, -0.048), "head": Vector3(0.030, 0.000, 0.000), "lunge": -0.003}], 
-		[1.0, {}]], 
+	# v0.64.0: dövüş sistemi — tekmeler, diz, dirsek, kafa, itme, yaka, fırlatma, süpürme, koşu saldırısı,
+	# kaçınma, savuşturma, yeni darbe tepkileri, sırtüstü kalkma, bıçakla tepeden saplama (prosedürel anahtar kareler)
+	"kick_front": [[0.000, {}], 
+		[0.180, {"sr": Vector3(-1.050, 0.000, -0.060), "er": Vector3(-2.400, 0.000, 0.000), "sl": Vector3(-1.050, 0.000, 0.090), "el": Vector3(-2.440, 0.000, 0.000), "torso": Vector3(-0.120, 0.050, 0.000), "hr": Vector3(-1.350, 0.000, 0.050), "kr": Vector3(1.950, 0.000, 0.000), "hl": Vector3(0.050, 0.000, 0.000), "kl": Vector3(0.250, 0.000, 0.000), "drop": 0.030, "head": Vector3(0.150, 0.000, 0.000)}, "in"], 
+		[0.420, {"sr": Vector3(-1.050, 0.000, -0.060), "er": Vector3(-2.400, 0.000, 0.000), "sl": Vector3(-1.050, 0.000, 0.090), "el": Vector3(-2.440, 0.000, 0.000), "torso": Vector3(-0.320, 0.100, 0.000), "hr": Vector3(-1.600, 0.000, 0.040), "kr": Vector3(0.120, 0.000, 0.000), "hl": Vector3(0.120, 0.000, 0.000), "kl": Vector3(0.180, 0.000, 0.000), "lunge": 0.120, "head": Vector3(0.250, 0.000, 0.000)}, "in"], 
+		[0.580, {"sr": Vector3(-1.050, 0.000, -0.060), "er": Vector3(-2.400, 0.000, 0.000), "sl": Vector3(-1.050, 0.000, 0.090), "el": Vector3(-2.440, 0.000, 0.000), "torso": Vector3(-0.280, 0.100, 0.000), "hr": Vector3(-1.550, 0.000, 0.040), "kr": Vector3(0.200, 0.000, 0.000), "hl": Vector3(0.100, 0.000, 0.000), "kl": Vector3(0.200, 0.000, 0.000), "lunge": 0.120}], 
+		[0.780, {"sr": Vector3(-1.050, 0.000, -0.060), "er": Vector3(-2.400, 0.000, 0.000), "sl": Vector3(-1.050, 0.000, 0.090), "el": Vector3(-2.440, 0.000, 0.000), "torso": Vector3(-0.050, 0.000, 0.000), "hr": Vector3(-0.900, 0.000, 0.000), "kr": Vector3(1.600, 0.000, 0.000), "kl": Vector3(0.250, 0.000, 0.000), "drop": 0.020}, "out"], 
+		[1.000, {}]], 
+	"kick_round": [[0.000, {}], 
+		[0.200, {"sr": Vector3(-1.050, 0.000, -0.060), "er": Vector3(-2.400, 0.000, 0.000), "sl": Vector3(-1.050, 0.000, 0.090), "el": Vector3(-2.440, 0.000, 0.000), "torso": Vector3(-0.100, 0.350, 0.150), "hr": Vector3(-0.900, 0.000, 0.950), "kr": Vector3(2.000, 0.000, 0.000), "hl": Vector3(0.050, 0.000, -0.050), "kl": Vector3(0.300, 0.000, 0.000), "drop": 0.040}, "in"], 
+		[0.440, {"sr": Vector3(-0.400, 0.000, 0.500), "er": Vector3(-0.900, 0.000, 0.000), "sl": Vector3(-1.050, 0.000, 0.090), "el": Vector3(-2.440, 0.000, 0.000), "torso": Vector3(-0.100, -0.700, 0.450), "hr": Vector3(-0.750, 0.000, 1.500), "kr": Vector3(0.200, 0.000, 0.000), "hl": Vector3(0.100, 0.000, -0.150), "kl": Vector3(0.220, 0.000, 0.000), "lunge": 0.060, "head": Vector3(0.100, 0.400, -0.300)}, "in"], 
+		[0.600, {"sr": Vector3(-0.400, 0.000, 0.500), "er": Vector3(-0.900, 0.000, 0.000), "sl": Vector3(-1.050, 0.000, 0.090), "el": Vector3(-2.440, 0.000, 0.000), "torso": Vector3(-0.100, -0.850, 0.400), "hr": Vector3(-0.700, 0.000, 1.350), "kr": Vector3(0.500, 0.000, 0.000), "hl": Vector3(0.100, 0.000, -0.150), "kl": Vector3(0.250, 0.000, 0.000), "lunge": 0.050}], 
+		[0.800, {"sr": Vector3(-1.050, 0.000, -0.060), "er": Vector3(-2.400, 0.000, 0.000), "sl": Vector3(-1.050, 0.000, 0.090), "el": Vector3(-2.440, 0.000, 0.000), "torso": Vector3(0.000, -0.300, 0.050), "hr": Vector3(-0.400, 0.000, 0.200), "kr": Vector3(1.200, 0.000, 0.000), "kl": Vector3(0.250, 0.000, 0.000)}, "out"], 
+		[1.000, {}]], 
+	"kick_low": [[0.000, {}], 
+		[0.220, {"sr": Vector3(-1.050, 0.000, -0.060), "er": Vector3(-2.400, 0.000, 0.000), "sl": Vector3(-1.050, 0.000, 0.090), "el": Vector3(-2.440, 0.000, 0.000), "torso": Vector3(0.000, 0.300, 0.000), "hr": Vector3(-0.200, 0.000, 0.450), "kr": Vector3(1.200, 0.000, 0.000), "kl": Vector3(0.400, 0.000, 0.000), "drop": 0.050}, "in"], 
+		[0.460, {"sr": Vector3(-1.050, 0.000, -0.060), "er": Vector3(-2.400, 0.000, 0.000), "sl": Vector3(-1.050, 0.000, 0.090), "el": Vector3(-2.440, 0.000, 0.000), "torso": Vector3(0.050, -0.600, 0.100), "hr": Vector3(-0.550, 0.000, 0.750), "kr": Vector3(0.200, 0.000, 0.000), "hl": Vector3(0.050, 0.000, 0.000), "kl": Vector3(0.400, 0.000, 0.000), "drop": 0.060, "lunge": 0.060}, "in"], 
+		[0.620, {"sr": Vector3(-1.050, 0.000, -0.060), "er": Vector3(-2.400, 0.000, 0.000), "sl": Vector3(-1.050, 0.000, 0.090), "el": Vector3(-2.440, 0.000, 0.000), "torso": Vector3(0.050, -0.700, 0.080), "hr": Vector3(-0.400, 0.000, 0.500), "kr": Vector3(0.400, 0.000, 0.000), "kl": Vector3(0.400, 0.000, 0.000), "drop": 0.050}], 
+		[0.850, {"sr": Vector3(-1.050, 0.000, -0.060), "er": Vector3(-2.400, 0.000, 0.000), "sl": Vector3(-1.050, 0.000, 0.090), "el": Vector3(-2.440, 0.000, 0.000), "torso": Vector3(0.000, -0.150, 0.000), "hr": Vector3(-0.100, 0.000, 0.100), "kr": Vector3(0.600, 0.000, 0.000), "kl": Vector3(0.300, 0.000, 0.000)}, "out"], 
+		[1.000, {}]], 
+	"stomp": [[0.000, {}], 
+		[0.300, {"sr": Vector3(-1.050, 0.000, -0.060), "er": Vector3(-2.400, 0.000, 0.000), "sl": Vector3(-1.050, 0.000, 0.090), "el": Vector3(-2.440, 0.000, 0.000), "torso": Vector3(0.350, 0.000, 0.000), "head": Vector3(0.500, 0.000, 0.000), "hr": Vector3(-1.300, 0.000, 0.000), "kr": Vector3(1.900, 0.000, 0.000), "kl": Vector3(0.300, 0.000, 0.000), "drop": 0.040}, "in"], 
+		[0.500, {"sr": Vector3(-1.050, 0.000, -0.060), "er": Vector3(-2.400, 0.000, 0.000), "sl": Vector3(-1.050, 0.000, 0.090), "el": Vector3(-2.440, 0.000, 0.000), "torso": Vector3(0.400, 0.000, 0.000), "head": Vector3(0.550, 0.000, 0.000), "hr": Vector3(-0.450, 0.000, 0.000), "kr": Vector3(0.200, 0.000, 0.000), "kl": Vector3(0.450, 0.000, 0.000), "drop": 0.080, "lunge": 0.120}, "in"], 
+		[0.750, {"sr": Vector3(-1.050, 0.000, -0.060), "er": Vector3(-2.400, 0.000, 0.000), "sl": Vector3(-1.050, 0.000, 0.090), "el": Vector3(-2.440, 0.000, 0.000), "torso": Vector3(0.250, 0.000, 0.000), "hr": Vector3(-0.200, 0.000, 0.000), "kr": Vector3(0.400, 0.000, 0.000), "kl": Vector3(0.300, 0.000, 0.000)}, "out"], 
+		[1.000, {}]], 
+	"knee": [[0.000, {}], 
+		[0.200, {"sr": Vector3(-1.350, 0.000, -0.250), "er": Vector3(-1.100, 0.000, 0.000), "sl": Vector3(-1.350, 0.000, 0.250), "el": Vector3(-1.100, 0.000, 0.000), "torso": Vector3(0.150, 0.000, 0.000), "lunge": 0.120, "hr": Vector3(-0.500, 0.000, 0.000), "kr": Vector3(1.000, 0.000, 0.000), "kl": Vector3(0.200, 0.000, 0.000)}], 
+		[0.420, {"sr": Vector3(-0.950, 0.000, -0.200), "er": Vector3(-1.600, 0.000, 0.000), "sl": Vector3(-0.950, 0.000, 0.200), "el": Vector3(-1.600, 0.000, 0.000), "torso": Vector3(0.320, 0.000, 0.000), "lunge": 0.200, "hr": Vector3(-1.850, 0.000, 0.000), "kr": Vector3(2.250, 0.000, 0.000), "hl": Vector3(0.120, 0.000, 0.000), "kl": Vector3(0.150, 0.000, 0.000), "head": Vector3(0.250, 0.000, 0.000)}, "in"], 
+		[0.600, {"sr": Vector3(-1.000, 0.000, -0.200), "er": Vector3(-1.500, 0.000, 0.000), "sl": Vector3(-1.000, 0.000, 0.200), "el": Vector3(-1.500, 0.000, 0.000), "torso": Vector3(0.280, 0.000, 0.000), "lunge": 0.180, "hr": Vector3(-1.600, 0.000, 0.000), "kr": Vector3(2.100, 0.000, 0.000), "kl": Vector3(0.200, 0.000, 0.000)}], 
+		[0.820, {"sr": Vector3(-1.050, 0.000, -0.060), "er": Vector3(-2.400, 0.000, 0.000), "sl": Vector3(-1.050, 0.000, 0.090), "el": Vector3(-2.440, 0.000, 0.000), "torso": Vector3(0.080, 0.000, 0.000), "hr": Vector3(-0.400, 0.000, 0.000), "kr": Vector3(0.700, 0.000, 0.000), "kl": Vector3(0.200, 0.000, 0.000), "lunge": 0.050}, "out"], 
+		[1.000, {}]], 
+	"elbow": [[0.000, {}], 
+		[0.220, {"sr": Vector3(-1.000, 0.000, 0.300), "er": Vector3(-2.600, 0.000, 0.000), "sl": Vector3(-1.050, 0.000, 0.090), "el": Vector3(-2.440, 0.000, 0.000), "torso": Vector3(0.050, 0.350, 0.000), "hr": Vector3(-0.100, 0.000, 0.100), "kr": Vector3(0.350, 0.000, 0.000), "kl": Vector3(0.300, 0.000, 0.000), "drop": 0.030}, "in"], 
+		[0.420, {"sr": Vector3(-1.500, 0.000, 1.250), "er": Vector3(-2.750, 0.000, 0.000), "sl": Vector3(-1.050, 0.000, 0.090), "el": Vector3(-2.440, 0.000, 0.000), "torso": Vector3(0.180, -0.800, 0.050), "hr": Vector3(-0.250, 0.000, 0.120), "kr": Vector3(0.450, 0.000, 0.000), "hl": Vector3(-0.200, 0.000, 0.000), "kl": Vector3(0.400, 0.000, 0.000), "lunge": 0.160, "drop": 0.040, "head": Vector3(0.100, -0.300, 0.000)}, "in"], 
+		[0.580, {"sr": Vector3(-1.450, 0.000, 1.100), "er": Vector3(-2.750, 0.000, 0.000), "sl": Vector3(-1.050, 0.000, 0.090), "el": Vector3(-2.440, 0.000, 0.000), "torso": Vector3(0.180, -0.900, 0.050), "kr": Vector3(0.400, 0.000, 0.000), "kl": Vector3(0.350, 0.000, 0.000), "lunge": 0.150}], 
+		[0.820, {"sr": Vector3(-1.050, 0.000, -0.060), "er": Vector3(-2.400, 0.000, 0.000), "sl": Vector3(-1.050, 0.000, 0.090), "el": Vector3(-2.440, 0.000, 0.000), "torso": Vector3(0.050, -0.250, 0.000), "kr": Vector3(0.300, 0.000, 0.000), "kl": Vector3(0.300, 0.000, 0.000)}, "out"], 
+		[1.000, {}]], 
+	"headbutt": [[0.000, {}], 
+		[0.280, {"sr": Vector3(-1.350, 0.000, -0.300), "er": Vector3(-1.000, 0.000, 0.000), "sl": Vector3(-1.350, 0.000, 0.300), "el": Vector3(-1.000, 0.000, 0.000), "torso": Vector3(-0.300, 0.000, 0.000), "head": Vector3(-0.350, 0.000, 0.000), "lunge": 0.050, "kl": Vector3(0.250, 0.000, 0.000), "kr": Vector3(0.250, 0.000, 0.000)}], 
+		[0.450, {"sr": Vector3(-1.100, 0.000, -0.300), "er": Vector3(-1.600, 0.000, 0.000), "sl": Vector3(-1.100, 0.000, 0.300), "el": Vector3(-1.600, 0.000, 0.000), "torso": Vector3(0.550, 0.000, 0.000), "head": Vector3(0.450, 0.000, 0.000), "lunge": 0.260, "hl": Vector3(-0.300, 0.000, 0.000), "kl": Vector3(0.450, 0.000, 0.000), "kr": Vector3(0.350, 0.000, 0.000), "drop": 0.030}, "in"], 
+		[0.600, {"sr": Vector3(-1.100, 0.000, -0.300), "er": Vector3(-1.600, 0.000, 0.000), "sl": Vector3(-1.100, 0.000, 0.300), "el": Vector3(-1.600, 0.000, 0.000), "torso": Vector3(0.450, 0.000, 0.000), "head": Vector3(0.300, 0.000, 0.000), "lunge": 0.220, "kl": Vector3(0.400, 0.000, 0.000), "kr": Vector3(0.300, 0.000, 0.000)}], 
+		[0.850, {"sr": Vector3(-1.050, 0.000, -0.060), "er": Vector3(-2.400, 0.000, 0.000), "sl": Vector3(-1.050, 0.000, 0.090), "el": Vector3(-2.440, 0.000, 0.000), "torso": Vector3(0.100, 0.000, 0.000), "lunge": 0.060}, "out"], 
+		[1.000, {}]], 
+	"shove": [[0.000, {}], 
+		[0.220, {"sr": Vector3(-1.050, 0.000, -0.200), "er": Vector3(-2.200, 0.000, 0.000), "sl": Vector3(-1.050, 0.000, 0.200), "el": Vector3(-2.200, 0.000, 0.000), "torso": Vector3(-0.050, 0.000, 0.000), "hl": Vector3(-0.200, 0.000, 0.000), "kl": Vector3(0.350, 0.000, 0.000), "kr": Vector3(0.300, 0.000, 0.000), "drop": 0.030}], 
+		[0.420, {"sr": Vector3(-1.550, 0.000, -0.180), "er": Vector3(-0.150, 0.000, 0.000), "sl": Vector3(-1.550, 0.000, 0.180), "el": Vector3(-0.150, 0.000, 0.000), "torso": Vector3(0.300, 0.000, 0.000), "lunge": 0.320, "hl": Vector3(-0.650, 0.000, 0.000), "kl": Vector3(0.450, 0.000, 0.000), "hr": Vector3(0.300, 0.000, 0.000), "kr": Vector3(0.250, 0.000, 0.000), "drop": 0.050}, "in"], 
+		[0.600, {"sr": Vector3(-1.500, 0.000, -0.180), "er": Vector3(-0.300, 0.000, 0.000), "sl": Vector3(-1.500, 0.000, 0.180), "el": Vector3(-0.300, 0.000, 0.000), "torso": Vector3(0.250, 0.000, 0.000), "lunge": 0.300, "hl": Vector3(-0.600, 0.000, 0.000), "kl": Vector3(0.400, 0.000, 0.000), "hr": Vector3(0.300, 0.000, 0.000), "kr": Vector3(0.250, 0.000, 0.000)}], 
+		[0.850, {"sr": Vector3(-1.050, 0.000, -0.060), "er": Vector3(-2.400, 0.000, 0.000), "sl": Vector3(-1.050, 0.000, 0.090), "el": Vector3(-2.440, 0.000, 0.000), "torso": Vector3(0.050, 0.000, 0.000), "lunge": 0.080, "kl": Vector3(0.200, 0.000, 0.000)}, "out"], 
+		[1.000, {}]], 
+	"grab": [[0.000, {}], 
+		[0.350, {"sr": Vector3(-1.550, 0.000, -0.150), "er": Vector3(-0.600, 0.000, 0.000), "sl": Vector3(-1.550, 0.000, 0.150), "el": Vector3(-0.600, 0.000, 0.000), "torso": Vector3(0.250, 0.000, 0.000), "lunge": 0.300, "hl": Vector3(-0.500, 0.000, 0.000), "kl": Vector3(0.400, 0.000, 0.000), "kr": Vector3(0.250, 0.000, 0.000), "drop": 0.030}, "in"], 
+		[0.700, {"sr": Vector3(-1.350, 0.000, -0.350), "er": Vector3(-1.250, 0.000, 0.000), "sl": Vector3(-1.350, 0.000, 0.350), "el": Vector3(-1.250, 0.000, 0.000), "torso": Vector3(0.120, 0.000, 0.000), "lunge": 0.120, "kl": Vector3(0.250, 0.000, 0.000), "kr": Vector3(0.250, 0.000, 0.000)}], 
+		[1.000, {"sr": Vector3(-1.350, 0.000, -0.350), "er": Vector3(-1.250, 0.000, 0.000), "sl": Vector3(-1.350, 0.000, 0.350), "el": Vector3(-1.250, 0.000, 0.000), "torso": Vector3(0.100, 0.000, 0.000), "lunge": 0.080}]], 
+	"throw": [[0.000, {"sr": Vector3(-1.350, 0.000, -0.350), "er": Vector3(-1.250, 0.000, 0.000), "sl": Vector3(-1.350, 0.000, 0.350), "el": Vector3(-1.250, 0.000, 0.000), "torso": Vector3(0.100, 0.000, 0.000)}], 
+		[0.300, {"sr": Vector3(-1.200, 0.000, 0.200), "er": Vector3(-1.400, 0.000, 0.000), "sl": Vector3(-1.400, 0.000, 0.500), "el": Vector3(-1.000, 0.000, 0.000), "torso": Vector3(0.150, 0.550, 0.000), "hl": Vector3(-0.300, 0.000, 0.000), "kl": Vector3(0.550, 0.000, 0.000), "kr": Vector3(0.500, 0.000, 0.000), "drop": 0.080}], 
+		[0.580, {"sr": Vector3(-0.600, 0.000, 0.600), "er": Vector3(-0.800, 0.000, 0.000), "sl": Vector3(-1.600, 0.000, -0.200), "el": Vector3(-0.500, 0.000, 0.000), "torso": Vector3(0.350, -0.900, 0.100), "hr": Vector3(-0.300, 0.000, 0.300), "kl": Vector3(0.500, 0.000, 0.000), "kr": Vector3(0.400, 0.000, 0.000), "drop": 0.080, "lunge": 0.150}, "in"], 
+		[0.850, {"sr": Vector3(-1.050, 0.000, -0.060), "er": Vector3(-2.400, 0.000, 0.000), "sl": Vector3(-1.050, 0.000, 0.090), "el": Vector3(-2.440, 0.000, 0.000), "torso": Vector3(0.150, -0.400, 0.000), "kl": Vector3(0.300, 0.000, 0.000), "kr": Vector3(0.300, 0.000, 0.000)}, "out"], 
+		[1.000, {}]], 
+	"sweep": [[0.000, {}], 
+		[0.250, {"sr": Vector3(-1.050, 0.000, -0.060), "er": Vector3(-2.400, 0.000, 0.000), "sl": Vector3(-0.600, 0.000, -0.300), "el": Vector3(-1.400, 0.000, 0.000), "torso": Vector3(0.350, 0.400, 0.000), "hl": Vector3(-0.700, 0.000, 0.000), "kl": Vector3(1.350, 0.000, 0.000), "hr": Vector3(-0.400, 0.000, 0.600), "kr": Vector3(0.600, 0.000, 0.000), "drop": 0.220}], 
+		[0.500, {"sr": Vector3(-1.050, 0.000, -0.060), "er": Vector3(-2.400, 0.000, 0.000), "sl": Vector3(-0.500, 0.000, -0.400), "el": Vector3(-1.200, 0.000, 0.000), "torso": Vector3(0.400, -0.700, 0.000), "hl": Vector3(-0.750, 0.000, 0.000), "kl": Vector3(1.450, 0.000, 0.000), "hr": Vector3(-0.500, 0.000, -0.400), "kr": Vector3(0.150, 0.000, 0.000), "drop": 0.260, "lunge": 0.100}, "in"], 
+		[0.720, {"sr": Vector3(-1.050, 0.000, -0.060), "er": Vector3(-2.400, 0.000, 0.000), "sl": Vector3(-1.050, 0.000, 0.090), "el": Vector3(-2.440, 0.000, 0.000), "torso": Vector3(0.300, -0.800, 0.000), "hl": Vector3(-0.600, 0.000, 0.000), "kl": Vector3(1.200, 0.000, 0.000), "hr": Vector3(-0.300, 0.000, -0.200), "kr": Vector3(0.600, 0.000, 0.000), "drop": 0.200}], 
+		[1.000, {}]], 
+	"run_attack": [[0.000, {}], 
+		[0.200, {"sr": Vector3(-0.700, 0.000, 0.150), "er": Vector3(-2.000, 0.000, 0.000), "sl": Vector3(-1.050, 0.000, 0.090), "el": Vector3(-2.440, 0.000, 0.000), "torso": Vector3(0.150, 0.400, 0.000), "hl": Vector3(-0.800, 0.000, 0.000), "kl": Vector3(0.350, 0.000, 0.000), "hr": Vector3(0.450, 0.000, 0.000), "kr": Vector3(1.200, 0.000, 0.000), "drop": 0.040}], 
+		[0.420, {"sl": Vector3(-1.100, 0.000, 0.120), "el": Vector3(-2.400, 0.000, 0.000), "sr": Vector3(-1.600, 0.000, 0.000), "er": Vector3(-0.120, 0.000, 0.000), "torso": Vector3(0.380, -0.650, 0.050), "lunge": 0.420, "hl": Vector3(-0.900, 0.000, 0.000), "kl": Vector3(0.450, 0.000, 0.000), "hr": Vector3(0.500, 0.000, 0.000), "kr": Vector3(0.600, 0.000, 0.000), "head": Vector3(0.150, 0.000, 0.000), "drop": 0.050}, "in"], 
+		[0.600, {"sl": Vector3(-1.100, 0.000, 0.120), "el": Vector3(-2.400, 0.000, 0.000), "sr": Vector3(-1.500, 0.000, 0.000), "er": Vector3(-0.300, 0.000, 0.000), "torso": Vector3(0.320, -0.600, 0.050), "lunge": 0.380, "hl": Vector3(-0.800, 0.000, 0.000), "kl": Vector3(0.450, 0.000, 0.000), "hr": Vector3(0.400, 0.000, 0.000), "kr": Vector3(0.500, 0.000, 0.000)}], 
+		[0.850, {"sr": Vector3(-1.050, 0.000, -0.060), "er": Vector3(-2.400, 0.000, 0.000), "sl": Vector3(-1.050, 0.000, 0.090), "el": Vector3(-2.440, 0.000, 0.000), "torso": Vector3(0.100, -0.150, 0.000), "lunge": 0.100}, "out"], 
+		[1.000, {}]], 
+	"dodge_back": [[0.000, {}], 
+		[0.250, {"sr": Vector3(-1.050, 0.000, -0.060), "er": Vector3(-2.400, 0.000, 0.000), "sl": Vector3(-1.050, 0.000, 0.090), "el": Vector3(-2.440, 0.000, 0.000), "torso": Vector3(-0.300, 0.000, 0.000), "head": Vector3(-0.250, 0.000, 0.000), "hl": Vector3(0.350, 0.000, 0.000), "kl": Vector3(0.600, 0.000, 0.000), "hr": Vector3(-0.200, 0.000, 0.000), "kr": Vector3(0.500, 0.000, 0.000), "lunge": -0.180, "drop": 0.080}, "in"], 
+		[0.600, {"sr": Vector3(-1.050, 0.000, -0.060), "er": Vector3(-2.400, 0.000, 0.000), "sl": Vector3(-1.050, 0.000, 0.090), "el": Vector3(-2.440, 0.000, 0.000), "torso": Vector3(-0.150, 0.000, 0.000), "hl": Vector3(0.200, 0.000, 0.000), "kl": Vector3(0.450, 0.000, 0.000), "kr": Vector3(0.450, 0.000, 0.000), "lunge": -0.100, "drop": 0.060}], 
+		[1.000, {}]], 
+	"dodge_side": [[0.000, {}], 
+		[0.250, {"sr": Vector3(-1.050, 0.000, -0.060), "er": Vector3(-2.400, 0.000, 0.000), "sl": Vector3(-1.050, 0.000, 0.090), "el": Vector3(-2.440, 0.000, 0.000), "torso": Vector3(0.150, 0.200, 0.350), "head": Vector3(0.100, 0.000, 0.200), "hl": Vector3(-0.150, 0.000, -0.300), "kl": Vector3(0.750, 0.000, 0.000), "hr": Vector3(-0.100, 0.000, 0.150), "kr": Vector3(0.600, 0.000, 0.000), "drop": 0.140}, "in"], 
+		[0.600, {"sr": Vector3(-1.050, 0.000, -0.060), "er": Vector3(-2.400, 0.000, 0.000), "sl": Vector3(-1.050, 0.000, 0.090), "el": Vector3(-2.440, 0.000, 0.000), "torso": Vector3(0.100, 0.100, 0.250), "hl": Vector3(-0.100, 0.000, -0.200), "kl": Vector3(0.600, 0.000, 0.000), "kr": Vector3(0.500, 0.000, 0.000), "drop": 0.100}], 
+		[1.000, {}]], 
+	"slip": [[0.000, {}], 
+		[0.300, {"sr": Vector3(-1.050, 0.000, -0.060), "er": Vector3(-2.400, 0.000, 0.000), "sl": Vector3(-1.050, 0.000, 0.090), "el": Vector3(-2.440, 0.000, 0.000), "torso": Vector3(0.380, 0.250, 0.250), "head": Vector3(0.200, 0.000, 0.000), "kl": Vector3(0.850, 0.000, 0.000), "kr": Vector3(0.800, 0.000, 0.000), "hl": Vector3(-0.450, 0.000, 0.000), "hr": Vector3(-0.300, 0.000, 0.000), "drop": 0.180}, "in"], 
+		[0.650, {"sr": Vector3(-1.050, 0.000, -0.060), "er": Vector3(-2.400, 0.000, 0.000), "sl": Vector3(-1.050, 0.000, 0.090), "el": Vector3(-2.440, 0.000, 0.000), "torso": Vector3(0.300, 0.100, 0.150), "kl": Vector3(0.700, 0.000, 0.000), "kr": Vector3(0.650, 0.000, 0.000), "hl": Vector3(-0.350, 0.000, 0.000), "hr": Vector3(-0.250, 0.000, 0.000), "drop": 0.140}], 
+		[1.000, {}]], 
+	"parry": [[0.000, {}], 
+		[0.250, {"sr": Vector3(-1.050, 0.000, -0.060), "er": Vector3(-2.400, 0.000, 0.000), "sl": Vector3(-1.700, 0.000, -0.700), "el": Vector3(-1.400, 0.000, 0.000), "torso": Vector3(-0.050, 0.300, 0.000)}, "in"], 
+		[0.500, {"sr": Vector3(-1.050, 0.000, -0.060), "er": Vector3(-2.400, 0.000, 0.000), "sl": Vector3(-1.200, 0.000, 0.450), "el": Vector3(-1.800, 0.000, 0.000), "torso": Vector3(0.050, 0.450, 0.000), "kl": Vector3(0.300, 0.000, 0.000), "kr": Vector3(0.300, 0.000, 0.000)}], 
+		[1.000, {}]], 
+	"hit_gut": [[0.000, {}], 
+		[0.180, {"torso": Vector3(0.850, 0.000, 0.000), "head": Vector3(0.300, 0.000, 0.000), "sl": Vector3(-0.600, 0.000, 0.550), "el": Vector3(-2.000, 0.000, 0.000), "sr": Vector3(-0.600, 0.000, -0.550), "er": Vector3(-2.000, 0.000, 0.000), "kl": Vector3(0.700, 0.000, 0.000), "kr": Vector3(0.700, 0.000, 0.000), "hl": Vector3(-0.350, 0.000, 0.000), "hr": Vector3(-0.350, 0.000, 0.000), "drop": 0.120, "lunge": -0.100}, "in"], 
+		[0.550, {"torso": Vector3(0.700, 0.000, 0.000), "head": Vector3(0.150, 0.000, 0.000), "sl": Vector3(-0.500, 0.000, 0.500), "el": Vector3(-2.000, 0.000, 0.000), "sr": Vector3(-0.500, 0.000, -0.500), "er": Vector3(-2.000, 0.000, 0.000), "kl": Vector3(0.600, 0.000, 0.000), "kr": Vector3(0.600, 0.000, 0.000), "hl": Vector3(-0.300, 0.000, 0.000), "hr": Vector3(-0.300, 0.000, 0.000), "drop": 0.100}], 
+		[0.850, {"torso": Vector3(0.300, 0.000, 0.000), "kl": Vector3(0.300, 0.000, 0.000), "kr": Vector3(0.300, 0.000, 0.000)}, "out"], 
+		[1.000, {}]], 
+	"hit_knockback": [[0.000, {}], 
+		[0.120, {"torso": Vector3(-0.500, 0.150, 0.000), "head": Vector3(-0.600, 0.000, 0.000), "sl": Vector3(-0.500, 0.000, -0.900), "sr": Vector3(-0.600, 0.000, 0.900), "el": Vector3(-0.500, 0.000, 0.000), "er": Vector3(-0.500, 0.000, 0.000), "lunge": -0.250, "hr": Vector3(0.350, 0.000, 0.000), "kr": Vector3(0.300, 0.000, 0.000), "kl": Vector3(0.400, 0.000, 0.000)}, "in"], 
+		[0.350, {"torso": Vector3(-0.300, 0.050, 0.000), "head": Vector3(-0.200, 0.000, 0.000), "sl": Vector3(-0.400, 0.000, -0.600), "sr": Vector3(-0.400, 0.000, 0.600), "lunge": -0.180, "hl": Vector3(0.400, 0.000, 0.000), "kl": Vector3(0.500, 0.000, 0.000), "hr": Vector3(-0.200, 0.000, 0.000), "kr": Vector3(0.300, 0.000, 0.000), "drop": 0.050}], 
+		[0.600, {"torso": Vector3(0.000, 0.000, 0.000), "hr": Vector3(0.300, 0.000, 0.000), "kr": Vector3(0.500, 0.000, 0.000), "kl": Vector3(0.300, 0.000, 0.000), "lunge": -0.060, "drop": 0.040}], 
+		[1.000, {}]], 
+	"hit_leg": [[0.000, {}], 
+		[0.200, {"torso": Vector3(0.250, 0.000, -0.200), "head": Vector3(0.150, 0.000, 0.000), "hl": Vector3(-0.600, 0.000, 0.000), "kl": Vector3(1.400, 0.000, 0.000), "kr": Vector3(0.400, 0.000, 0.000), "drop": 0.160, "sl": Vector3(-0.400, 0.000, -0.600), "el": Vector3(-0.800, 0.000, 0.000)}, "in"], 
+		[0.600, {"torso": Vector3(0.150, 0.000, -0.100), "hl": Vector3(-0.400, 0.000, 0.000), "kl": Vector3(1.000, 0.000, 0.000), "kr": Vector3(0.350, 0.000, 0.000), "drop": 0.100}], 
+		[1.000, {}]], 
+	"hit_spin": [[0.000, {}], 
+		[0.160, {"torso": Vector3(-0.100, 1.000, 0.150), "head": Vector3(0.000, 0.700, 0.000), "sl": Vector3(-0.400, 0.000, -0.900), "sr": Vector3(-0.700, 0.000, 0.600), "el": Vector3(-0.600, 0.000, 0.000), "er": Vector3(-0.900, 0.000, 0.000), "kl": Vector3(0.500, 0.000, 0.000), "kr": Vector3(0.300, 0.000, 0.000), "drop": 0.050}, "in"], 
+		[0.500, {"torso": Vector3(0.150, 0.500, 0.100), "head": Vector3(0.150, 0.300, 0.000), "kl": Vector3(0.450, 0.000, 0.000), "kr": Vector3(0.350, 0.000, 0.000), "drop": 0.060}], 
+		[1.000, {}]], 
+	"hit_wall": [[0.000, {}], 
+		[0.100, {"torso": Vector3(-0.350, 0.000, 0.000), "head": Vector3(-0.500, 0.000, 0.000), "sl": Vector3(-0.200, 0.000, -1.000), "sr": Vector3(-0.200, 0.000, 1.000), "el": Vector3(-0.300, 0.000, 0.000), "er": Vector3(-0.300, 0.000, 0.000), "lunge": -0.200}, "in"], 
+		[0.350, {"torso": Vector3(0.500, 0.000, 0.000), "head": Vector3(0.400, 0.000, 0.000), "sl": Vector3(-0.300, 0.000, -0.300), "sr": Vector3(-0.300, 0.000, 0.300), "kl": Vector3(0.800, 0.000, 0.000), "kr": Vector3(0.750, 0.000, 0.000), "hl": Vector3(-0.400, 0.000, 0.000), "hr": Vector3(-0.350, 0.000, 0.000), "drop": 0.150}, "out"], 
+		[0.750, {"torso": Vector3(0.300, 0.000, 0.000), "kl": Vector3(0.500, 0.000, 0.000), "kr": Vector3(0.500, 0.000, 0.000), "hl": Vector3(-0.250, 0.000, 0.000), "hr": Vector3(-0.250, 0.000, 0.000), "drop": 0.080}], 
+		[1.000, {}]], 
+	"getup_back": [[0.000, {"hl": Vector3(-1.600, 0.000, -0.200), "hr": Vector3(-1.400, 0.000, 0.200), "kl": Vector3(2.300, 0.000, 0.000), "kr": Vector3(2.200, 0.000, 0.000), "torso": Vector3(0.300, 0.000, 0.000), "sl": Vector3(0.300, 0.000, -0.500), "sr": Vector3(0.300, 0.000, 0.500), "el": Vector3(-0.300, 0.000, 0.000), "er": Vector3(-0.300, 0.000, 0.000), "drop": 0.550}], 
+		[0.350, {"hl": Vector3(-1.500, 0.000, -0.200), "hr": Vector3(-0.600, 0.000, 0.100), "kl": Vector3(2.100, 0.000, 0.000), "kr": Vector3(1.000, 0.000, 0.000), "torso": Vector3(0.550, 0.000, 0.000), "sl": Vector3(-0.400, 0.000, -0.400), "sr": Vector3(0.200, 0.000, 0.400), "el": Vector3(-0.400, 0.000, 0.000), "drop": 0.420}], 
+		[0.650, {"hl": Vector3(-0.900, 0.000, 0.000), "hr": Vector3(-0.500, 0.000, 0.000), "kl": Vector3(1.300, 0.000, 0.000), "kr": Vector3(0.900, 0.000, 0.000), "torso": Vector3(0.450, 0.000, 0.000), "sl": Vector3(-0.900, 0.000, -0.200), "sr": Vector3(-0.600, 0.000, 0.200), "el": Vector3(-1.000, 0.000, 0.000), "er": Vector3(-1.000, 0.000, 0.000), "drop": 0.200}], 
+		[0.880, {"sr": Vector3(-1.050, 0.000, -0.060), "er": Vector3(-2.400, 0.000, 0.000), "sl": Vector3(-1.050, 0.000, 0.090), "el": Vector3(-2.440, 0.000, 0.000), "hl": Vector3(-0.300, 0.000, 0.000), "kl": Vector3(0.500, 0.000, 0.000), "kr": Vector3(0.400, 0.000, 0.000), "torso": Vector3(0.150, 0.000, 0.000), "drop": 0.050}, "out"], 
+		[1.000, {}]], 
+	"knife_overhead": [[0.000, {}], 
+		[0.300, {"sr": Vector3(-2.800, 0.000, 0.200), "er": Vector3(-1.300, 0.000, 0.000), "sl": Vector3(-1.200, 0.000, 0.300), "el": Vector3(-1.500, 0.000, 0.000), "torso": Vector3(-0.200, 0.250, 0.000), "head": Vector3(0.100, 0.000, 0.000), "kl": Vector3(0.250, 0.000, 0.000), "kr": Vector3(0.250, 0.000, 0.000)}], 
+		[0.500, {"sr": Vector3(-0.900, 0.000, 0.000), "er": Vector3(-0.400, 0.000, 0.000), "sl": Vector3(-0.900, 0.000, 0.300), "el": Vector3(-1.800, 0.000, 0.000), "torso": Vector3(0.450, -0.350, 0.000), "lunge": 0.280, "hl": Vector3(-0.500, 0.000, 0.000), "kl": Vector3(0.450, 0.000, 0.000), "kr": Vector3(0.300, 0.000, 0.000), "drop": 0.050}, "in"], 
+		[0.800, {"sr": Vector3(-0.900, 0.000, 0.000), "er": Vector3(-0.600, 0.000, 0.000), "torso": Vector3(0.300, -0.200, 0.000), "lunge": 0.150}, "out"], 
+		[1.000, {}]], 
+	"taunt": [[0.000, {}], 
+		[0.200, {"sr": Vector3(-1.300, 0.000, 0.300), "er": Vector3(-0.600, 0.000, 0.000), "torso": Vector3(-0.100, 0.000, 0.000), "head": Vector3(-0.150, 0.000, 0.000)}], 
+		[0.400, {"sr": Vector3(-1.400, 0.000, 0.300), "er": Vector3(-1.900, 0.000, 0.000), "torso": Vector3(-0.120, 0.000, 0.000), "head": Vector3(-0.150, 0.000, 0.000)}], 
+		[0.600, {"sr": Vector3(-1.300, 0.000, 0.300), "er": Vector3(-0.600, 0.000, 0.000), "torso": Vector3(-0.100, 0.000, 0.000)}], 
+		[0.800, {"sr": Vector3(-1.400, 0.000, 0.300), "er": Vector3(-1.900, 0.000, 0.000)}], 
+		[1.000, {}]], 
+	"pickup": [[0.000, {}], 
+		[0.400, {"torso": Vector3(0.750, 0.000, 0.000), "head": Vector3(0.300, 0.000, 0.000), "sr": Vector3(-1.000, 0.000, 0.150), "er": Vector3(-0.200, 0.000, 0.000), "sl": Vector3(-0.300, 0.000, -0.200), "el": Vector3(-0.500, 0.000, 0.000), "hl": Vector3(-0.900, 0.000, 0.000), "hr": Vector3(-0.700, 0.000, 0.000), "kl": Vector3(1.400, 0.000, 0.000), "kr": Vector3(1.200, 0.000, 0.000), "drop": 0.300}], 
+		[0.600, {"torso": Vector3(0.700, 0.000, 0.000), "sr": Vector3(-1.100, 0.000, 0.150), "er": Vector3(-0.900, 0.000, 0.000), "hl": Vector3(-0.900, 0.000, 0.000), "hr": Vector3(-0.700, 0.000, 0.000), "kl": Vector3(1.400, 0.000, 0.000), "kr": Vector3(1.200, 0.000, 0.000), "drop": 0.300}], 
+		[1.000, {}]],
 	"hook": [[0.0, {}], 
 		[0.060, {"torso": Vector3(-0.027, 0.150, -0.033), "sr": Vector3(-0.888, 0.000, -0.020), "er": Vector3(-2.343, 0.000, 0.091), "sl": Vector3(-0.890, 0.000, 0.108), "el": Vector3(-2.191, 0.000, 0.134), "hr": Vector3(-0.060, 0.000, 0.085), "kr": Vector3(0.126, 0.000, -0.015), "hl": Vector3(-0.056, 0.000, -0.027), "kl": Vector3(0.187, 0.000, -0.055), "head": Vector3(0.210, 0.000, 0.000), "lunge": 0.000}], 
 		[0.119, {"torso": Vector3(-0.047, 0.297, -0.065), "sr": Vector3(-0.865, 0.000, 0.127), "er": Vector3(-2.214, 0.000, 0.124), "sl": Vector3(-0.869, 0.000, 0.089), "el": Vector3(-2.167, 0.000, 0.141), "hr": Vector3(-0.118, 0.000, 0.151), "kr": Vector3(0.262, 0.000, -0.018), "hl": Vector3(-0.130, 0.000, -0.060), "kl": Vector3(0.374, 0.000, -0.092), "head": Vector3(0.144, 0.000, 0.000), "lunge": -0.004}], 
@@ -1586,7 +1699,7 @@ func _reload_props(u: float) -> void:
 	if show and _mag_prop == null:
 		_mag_prop = MeshInstance3D.new()
 		var bm: = BoxMesh.new()
-		bm.size = Vector3(0.026, 0.11 if weapon_id != "tarama" else 0.2, 0.04)
+		bm.size = Vector3(0.026, 0.11 if not (weapon_id in ["tarama", "piyade"]) else 0.2, 0.04)
 		_mag_prop.mesh = bm
 		var m: = StandardMaterial3D.new()
 		m.albedo_color = Color(0.07, 0.07, 0.08)
@@ -1605,7 +1718,7 @@ func _drop_mag() -> void:
 		return
 	var mi: = MeshInstance3D.new()
 	var bm: = BoxMesh.new()
-	bm.size = Vector3(0.026, 0.11 if weapon_id != "tarama" else 0.2, 0.04)
+	bm.size = Vector3(0.026, 0.11 if not (weapon_id in ["tarama", "piyade"]) else 0.2, 0.04)
 	mi.mesh = bm
 	var m: = StandardMaterial3D.new()
 	m.albedo_color = Color(0.07, 0.07, 0.08)
@@ -1831,6 +1944,11 @@ func talk(dur: float) -> void :
 func set_knocked(v: bool) -> void :
 	knocked = v
 
+## v0.64.0: bir sonraki düşüşün yönünü belirler (darbenin geldiği dünya yönü)
+func set_fall_hint(from_dir: Vector3) -> void:
+	_hit_local = global_transform.basis.inverse() * from_dir
+	_hit_ms = Time.get_ticks_msec()
+
 # ------------------------------------------------------------------ v0.31.0: düşme / ölme animasyonu
 ## Vuruşun geldiği yöne göre dört düşüş: 0 sırtüstü, 1 yüzüstü, 2 ve 3 yana. Dizler çözülür, gövde yer çekimiyle
 ## hızlanarak düşer, yere çarpınca hafif seker, uzuvlar her seferinde biraz farklı serilir.
@@ -1955,7 +2073,7 @@ func animate(speed: float, delta: float, airborne: bool = false) -> void :
 	if _down_t >= 0.0:
 		# yerden kalkış
 		_down_t = -1.0
-		play_action("getup", 0.75)
+		play_action("getup_back" if _down_var == 0 else "getup", 0.9 if _down_var == 0 else 0.75)
 	rotation.x = lerpf(rotation.x, 0.0, minf(1.0, delta * 6.0))
 	rotation.z = lerpf(rotation.z, 0.0, minf(1.0, delta * 6.0))
 
@@ -2226,7 +2344,7 @@ func animate(speed: float, delta: float, airborne: bool = false) -> void :
 
 	# v0.31.0: silah taşıma ve yiyecek tutma duruşları (özel poz yokken)
 	if pose == "" and not airborne and not (crouch and cover_crouch):
-		if weapon_id in ["pompali", "tarama"]:
+		if weapon_id in ["pompali", "tarama", "piyade"]:
 			# v0.43.0: alçak hazır duruş — namlu önde, hafif yere dönük (eskiden dik tutuluyordu)
 			sr = Vector3(-0.62 + s * 0.06, 0, 0.3);er = Vector3(-0.72, 0, 0)
 			sl = Vector3(-1.02 + s * 0.06, 0, 0.5);el = Vector3(-0.55, 0, 0)
@@ -2243,6 +2361,7 @@ func animate(speed: float, delta: float, airborne: bool = false) -> void :
 		sr.x -= aim_pitch
 		sl.x -= aim_pitch
 	var lunge: = 0.0
+	var act_drop: = 0.0   # v0.64.0: gövdenin alçalması (dizler bükülünce ayaklar yerde kalsın)
 	var head_rx: = 0.0
 	var head_ry: = 0.0
 	if _act != "":
@@ -2252,16 +2371,22 @@ func animate(speed: float, delta: float, airborne: bool = false) -> void :
 			_act = ""
 		else:
 			var j: = {"sl": sl, "sr": sr, "el": el, "er": er, "hl": hl, "hr": hr, "kl": kl, "kr": kr, "torso": torso, 
-				"lunge": 0.0, "head": Vector3.ZERO}
+				"lunge": 0.0, "head": Vector3.ZERO, "drop": 0.0}
 			var r: = _sample_action(_act, u, j)
 			sl = r["sl"];sr = r["sr"];el = r["el"];er = r["er"]
 			hl = r["hl"];hr = r["hr"];kl = r["kl"];kr = r["kr"];torso = r["torso"]
 			lunge = r["lunge"]
+			act_drop = float(r["drop"])
 			head_rx = (r["head"] as Vector3).x
 			head_ry = (r["head"] as Vector3).y
 			k = minf(1.0, delta * (48.0 if _act in MELEE_ACTS or _act in ADDITIVE_ACTS else 30.0))
 			_reload_props(u)
 	_torso.position.z = lerpf(_torso.position.z, lunge, minf(1.0, delta * 22.0))
+	_drop = lerpf(_drop, act_drop, minf(1.0, delta * 18.0))
+	if _pel:
+		_pel.position.y = 0.95 - _drop
+	_hip_l.position.y = 0.93 - _drop
+	_hip_r.position.y = 0.93 - _drop
 	# v0.38.1: hamle tüm gövdeyi taşır — üst beden kalçadan ayrılmaz
 	if _pel:
 		_pel.position.z = _torso.position.z
@@ -2302,7 +2427,7 @@ func animate(speed: float, delta: float, airborne: bool = false) -> void :
 	var bob: = absf(cos(_phase)) * 0.035 * amp * (1.0 + run * 0.6)
 	if amp < 0.02:
 		bob = br * 0.004
-	_torso.position.y = 0.98 + bob
+	_torso.position.y = 0.98 + bob - _drop
 
 
 
@@ -2327,7 +2452,7 @@ func _sample_action(a: String, u: float, base: Dictionary) -> Dictionary:
 	var out: = base.duplicate()
 	if a in ADDITIVE_ACTS:
 		var zero: = {"sl": Vector3.ZERO, "sr": Vector3.ZERO, "el": Vector3.ZERO, "er": Vector3.ZERO, "hl": Vector3.ZERO, "hr": Vector3.ZERO, 
-			"kl": Vector3.ZERO, "kr": Vector3.ZERO, "torso": Vector3.ZERO, "lunge": 0.0, "head": Vector3.ZERO}
+			"kl": Vector3.ZERO, "kr": Vector3.ZERO, "torso": Vector3.ZERO, "lunge": 0.0, "head": Vector3.ZERO, "drop": 0.0}
 		for key in base:
 			var d0: Variant = _key_val(k0[1], key, zero)
 			var d1: Variant = _key_val(k1[1], key, zero)

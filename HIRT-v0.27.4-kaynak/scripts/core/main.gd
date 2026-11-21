@@ -47,6 +47,8 @@ var realestate: RealEstate
 var business: Business
 var rivals: Node
 var gym: Node
+var wheel: WeaponWheel
+var _holster_sel: = -1
 var street_shops: StreetShops
 var car_dealer: CarDealer
 var car_mods: CarMods
@@ -224,12 +226,12 @@ func _ready() -> void :
 	await _step(0.8, "Son dokunuşlar")
 	_place_interactables()
 	# v0.62.0: televizyonlar (YouTube) — evlerdeki ve mekânlardaki ekranlar
-	MediaManager.setup(self)
-	MediaManager.build_tvs(self, world.tv_spots)
 	rivals = load("res://scripts/systems/rival_estates.gd").new()
 	rivals.name = "RakipMulkler"
 	add_child(rivals)
 	rivals.setup(self)
+	wheel = WeaponWheel.new()
+	hud.add_child(wheel)
 	gym = load("res://scripts/systems/gym.gd").new()
 	gym.name = "SporSalonu"
 	add_child(gym)
@@ -1020,8 +1022,6 @@ func _unhandled_input(event: InputEvent) -> void :
 		return
 	if computer != null and computer.is_open():
 		return
-	if MediaManager.ui_open():
-		return
 	if event.is_action_pressed("phone") and not inventory_panel.is_open():
 		phone.toggle()
 		get_viewport().set_input_as_handled()
@@ -1029,6 +1029,28 @@ func _unhandled_input(event: InputEvent) -> void :
 	if event.is_action_pressed("inventory") and inventory_panel.is_open():
 		inventory_panel.toggle()
 		get_viewport().set_input_as_handled()
+		return
+	if wheel != null and wheel.is_open() and event.is_action_released("weapon_wheel"):
+		wheel.close(true)
+		return
+	if event.is_action_pressed("weapon_wheel") and wheel != null and not menus.is_open() and not hud.dialog_open() and not get_tree().paused and player.vehicle == null and not inventory_panel.is_open():
+		wheel.open()
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("holster") and not menus.is_open() and not hud.dialog_open() and not get_tree().paused and player.vehicle == null:
+		if Game.equipped != "":
+			_holster_sel = Game.hot_sel
+			Game.hot_sel = -1
+			Game._hot_apply()
+			hud.show_notify("Silah kılıfa kondu (X: tekrar çek)")
+		elif _holster_sel >= 0:
+			Game.hot_sel = _holster_sel
+			Game._hot_apply()
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("shoulder_swap") and not menus.is_open() and not get_tree().paused:
+		cam.shoulder_side *= -1.0
+		hud.show_notify("Omuz değiştirildi")
 		return
 	if event.is_action_pressed("relations") and not menus.is_open() and not hud.dialog_open():
 		relations.toggle()
@@ -1044,8 +1066,12 @@ func _unhandled_input(event: InputEvent) -> void :
 		if gym != null and gym.session_active():
 			gym.press()
 			return
+		if player.fight_target_near():
+			return   # v0.64.0: kavgada E yakalar (MeleeSystem)
 		_on_interact()
 	elif event.is_action_pressed("vehicle"):
+		if player.fight_target_near():
+			return   # kavgada F tekme atar
 		_on_vehicle()
 	elif event.is_action_pressed("camera_mode"):
 		cam.toggle_mode()
@@ -2285,16 +2311,6 @@ func respawn_own_car() -> void :
 	elif Game.owns_car:
 		_spawn_own_car()
 
-## v0.62.0: oyuncunun sürdüğü aracın multimedya denetleyicisi (kokpit kuruluysa)
-func _vehicle_media() -> VehicleMediaController:
-	if player == null or player.vehicle == null:
-		return null
-	var ck: Variant = player.vehicle.get("cockpit")
-	if ck == null or not is_instance_valid(ck):
-		return null
-	var m: Variant = ck.get("media")
-	return m if m is VehicleMediaController and is_instance_valid(m) else null
-
 func _place_interactables() -> void :
 	var P: Dictionary = world.points
 	Interactable.create(self, P["home_door"] + Vector3(0, 1, 0), 1.6, "Eve gir", "home_enter")
@@ -2352,12 +2368,6 @@ func _on_interact() -> void :
 		return
 	if auction != null and auction.active:
 		auction.player_bid()
-		return
-	# v0.62.0: araçtayken E — multimedya ekranı (park hâlindeyken YouTube)
-	if player.vehicle != null:
-		var vm: Variant = _vehicle_media()
-		if vm != null:
-			vm.on_interact()
 		return
 	var ia: = player.nearest_interactable()
 	if ia == null:
@@ -2892,12 +2902,6 @@ func _process(delta: float) -> void :
 				hud.set_prompt("[Sol tık] %s — %s" % ["Sessiz infaz" if Game.equipped == "bicak" else "Sessizce bayılt", bs.npc_name])
 			elif ia != null:
 				hud.set_prompt("[%s] %s" % [Settings.key_name("interact"), ia.prompt])
-			elif player.vehicle != null and _vehicle_media() != null and not MediaManager.ui_open():
-				var vmc: VehicleMediaController = _vehicle_media()
-				if vmc.is_moving():
-					hud.set_prompt("")
-				else:
-					hud.set_prompt("[%s] %s" % [Settings.key_name("interact"), "Multimedya · YouTube" if MediaManager.active_owner() != vmc else "Multimedya kumandası"])
 			elif player.vehicle == null and _nearest_car_name() != "":
 				hud.set_prompt("[%s] Araç: %s" % [Settings.key_name("vehicle"), _nearest_car_name()])
 			elif _in_fight():
@@ -3040,7 +3044,7 @@ func _update_lod(delta: float) -> void :
 
 
 func _update_mouse_mode() -> void :
-	var want_capture: bool = _started and not get_tree().paused and not menus.is_open() and not hud.dialog_open() and not relations.is_open() and not inventory_panel.is_open() and not (phone != null and phone.is_open()) and not (computer != null and computer.is_open()) and not (auction != null and auction.ui_open()) and not (car_mods != null and car_mods.input_open()) and not MediaManager.ui_open()
+	var want_capture: bool = _started and not get_tree().paused and not menus.is_open() and not hud.dialog_open() and not relations.is_open() and not inventory_panel.is_open() and not (phone != null and phone.is_open()) and not (computer != null and computer.is_open()) and not (auction != null and auction.ui_open()) and not (car_mods != null and car_mods.input_open())
 	var free_mode: = Input.MOUSE_MODE_CONFINED if Settings.get_v("confine_mouse") else Input.MOUSE_MODE_VISIBLE
 	var m: = Input.MOUSE_MODE_CAPTURED if want_capture else free_mode
 	if Input.mouse_mode != m and DisplayServer.get_name() != "headless":
