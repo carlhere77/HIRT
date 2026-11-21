@@ -685,9 +685,12 @@ func _drive_car(at: Vector3, yaw: float = - PI * 0.5) -> void :
 func _cover(n: NPC, down: bool, look: Vector3) -> void :
 	if n == null or not is_instance_valid(n):
 		return
-	n.model.crouch = down
-	n.model.cover_crouch = down
-	var next_pose: = "" if down else "aim"
+	# v0.65: siperden çıkınca ayağa kalkıp hedefe doğrulmak yerine diz çökmüş nişan alır (bacak/kalça/omuz eşgüdümlü)
+	var armed: bool = n.model.weapon_id != ""
+	var fire_crouch: bool = (not down) and armed and n.model.pose in ["", "crouch_aim"]
+	n.model.crouch = down or fire_crouch
+	n.model.cover_crouch = down or fire_crouch
+	var next_pose: = "" if down else ("crouch_aim" if fire_crouch else "aim")
 	if n.model.pose != next_pose:
 		n.model.set_pose(next_pose)
 	n.model.rotation.y = bc_dir(n.global_position, look)
@@ -717,6 +720,14 @@ func _place(n: Node3D, p: Vector3, yaw: float) -> void :
 			n.model.imp_frozen = false
 	n.reset_physics_interpolation()
 
+
+var _boss_boarding: = false
+func _boss_board() -> void :
+	_boss_boarding = true
+	_boss.model.set_weapon("")
+	await CarDoorAnim.enter(_car, _boss.model, 0, _boss)
+	_boss.model.set_pose("drive_tesbih")
+	_boss_boarding = false
 
 static func bc_dir(a: Vector3, b: Vector3) -> float:
 	var d: = b - a
@@ -1153,7 +1164,17 @@ func _run() -> void :
 
 
 	_music(-11.0, -40.0)
-	_boss.visible = false
+	# v0.65: Necmi arabaya kapıdan biner (kapı gerçekten açılıp kapanır), direksiyonda tespih çekerek uzaklaşır
+	var boarded: = [false]
+	var board_cb: = func(t: float):
+		if not boarded[0]:
+			boarded[0] = true
+			_boss_board()
+	var cb1: = car_stop + Vector3(-0.6, 1.5, -5.4)
+	if not await _shot(cb1, car_stop + Vector3(0.2, 1.0, -0.6), cb1 + Vector3(0.9, 0.0, 0.5), car_stop + Vector3(0.2, 1.1, -0.4), 4.6, board_cb): return
+	while _boss_boarding:
+		await get_tree().process_frame
+	_boss.global_position = _car.global_position
 	# v0.27.9: Necmi ileri gidip kavşakta (x=0) sağa döner ve uzaklaşır; araba sahne sonunda kaldırılır
 	# (eskiden düz 40 m gidip kavşağın ortasında kalıyordu).
 	var turn_x: = -2.0 - 4.0       # dönüş yayının başladığı x (kavşak şeridi x=-2)
@@ -1176,6 +1197,9 @@ func _run() -> void :
 		_drive_car(pr[0], float(pr[1]))
 	var cw: = front + Vector3(6.0, 2.2, - side * 11.5)
 	if not await _shot(cw, car_stop + Vector3(0, 0.8, 0), cw + Vector3(-2.0, 0.6, 0), Vector3(lane_x, 0.8, road_z + 6.0), 5.4, leave): return
+	if _boss != null and is_instance_valid(_boss) and CarSeats.is_seated(_boss.model):
+		CarSeats.unseat(_boss.model)
+		_boss.visible = false
 	if _car != null and is_instance_valid(_car):
 		main.remove_car(_car)
 		_car = null
@@ -1269,6 +1293,8 @@ func _finish() -> void :
 			main.npcs.erase(_boss)
 			_boss.queue_free()
 	_boss = null
+	if _boss != null and is_instance_valid(_boss) and CarSeats.is_seated(_boss.model):
+		CarSeats.unseat(_boss.model)
 	if _car != null and is_instance_valid(_car):
 		main.remove_car(_car)
 	_car = null

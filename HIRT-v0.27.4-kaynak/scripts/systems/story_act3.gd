@@ -600,7 +600,7 @@ func process(delta: float) -> void:
 			var door: Vector3 = main.world.shops["kuyumcu"]["door_out"]
 			if not f("a44_spawned") and _night() and pp.distance_to(door) < 35.0:
 				Game.flags["a44_spawned"] = true
-				T.spawn_story_squad("Çarşıbaşı", _kuyumcu_out(), 5, "kuyumcu2", 2, "cakal", true, true)
+				T.spawn_story_squad("Çarşıbaşı", _kuyumcu_out(), 5, "kuyumcu2", 2, "cakal", true, false, true)   # v0.65: tam 5 düşman, tek dalga, dağınık güvenli noktalar
 				main.hud.show_notify("Necmi'nin adamları kuyumcunun önünde!")
 				Sfx.play("alarm", -4.0, 0.9)
 				mm.refresh_hint()

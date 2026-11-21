@@ -14,6 +14,7 @@ var last_known: = Vector3.INF
 var is_boss: = false
 var is_lookout: = false
 var always_hostile: = false
+var scene_hold: = false   # v0.65: karşılaşma sahnesi başlayana kadar saldırmaz
 var is_gate: = false
 var is_courier: = false
 var _gate_talk_cd: = 0.0
@@ -124,6 +125,8 @@ func _provoke_group() -> void:
 func hostile_now() -> bool:
 	if is_courier:
 		return false
+	if scene_hold:
+		return _provoked_until > Time.get_ticks_msec() / 1000.0
 	if _provoked_until > Time.get_ticks_msec() / 1000.0:
 		return true
 	if not mission_target():

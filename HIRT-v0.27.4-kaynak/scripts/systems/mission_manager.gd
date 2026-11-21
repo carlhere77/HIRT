@@ -338,7 +338,7 @@ func refresh_hint() -> void :
 				_set_target(_south_pos("kuyumcu"), "Çarşıbaşı: Kuyumcu Zafer seni görmek istiyor (Bulvar'ın kuzey yakası).")
 		20:
 			var yp: Variant = _boss_pos("yasar")
-			_set_target(yp if yp != null else main.world.shops["kahve"]["door_out"], "Kartalların sağ kolu Bıçkın Yaşar, Bulvar Kahvehanesi'nin önünde. Yaşar'ı indir!")
+			_set_target(yp if yp != null else main.world.points.get("cayhane", main.world.shops["kahve"]["door_out"]), "Kartalların sağ kolu Bıçkın Yaşar, Bulvar Çayhanesi'nde. Yaşar'ı indir!")
 		21:
 			_set_target(P["hosp_door_out"], "Hastaneye git: 2. yatakta yatan Bıçkın Yaşar'la konuş. Kartal Rıfat'ın yerini öğren.")
 		22:
@@ -764,9 +764,7 @@ func on_zone_captured(z: String) -> void :
 		main.hud.show_notify("Çarşıbaşı bizim! Sıra Yeşilevler Sitesi'nde.")
 		return
 	if stage() == 23 and z == "Yeşilevler":
-		set_stage(24)
-		main.territory.spawn_kartal_boss("rifat")
-		main.hud.show_notify("Site düştü! Kartal Rıfat yönetimin önüne çıktı — pompalısı elinde.")
+		_rifat_arrives()
 		return
 	if stage() >= 16 and stage() <= 18:
 		refresh_hint()
@@ -903,6 +901,8 @@ func _process_act2(delta: float) -> void :
 		refresh_hint()
 	elif s == 17 and not flag("m17_done"):
 		refresh_hint()
+	_tick_yasar_scene(s)
+	_tick_site_wave(s)
 	if s == 19 and flag("m19_talked") and not flag("m19_done"):
 		var h: = Game.day_time
 		var door: Vector3 = main.world.shops["kuyumcu"]["door_out"]
@@ -924,8 +924,69 @@ func _process_act2(delta: float) -> void :
 			refresh_hint()
 
 
+## v0.65: Bıçkın Yaşar — oyuncu Bulvar Çayhanesi alanına varınca karşılaşma sahnesi, ardından kavga
+func _tick_yasar_scene(s: int) -> void :
+	if s != 20 or flag("m20_scene_done"):
+		return
+	var yz: Variant = _boss_pos("yasar")
+	if yz == null:
+		return
+	var pp: Vector3 = main.player.global_position
+	var g: GangMember = null
+	for m in main.territory.members:
+		if is_instance_valid(m) and m.boss_id == "yasar" and not m.is_neutralized():
+			g = m
+			break
+	if g == null:
+		return
+	var d: = Vector2(pp.x - g.global_position.x, pp.z - g.global_position.z).length()
+	if not flag("m20_scene_started"):
+		if d < 24.0:
+			Game.flags["m20_scene_started"] = true
+			var dv: = pp - g.global_position
+			g.model.rotation.y = atan2(dv.x, dv.z)
+			g.model.look_at_point(pp + Vector3(0, 1.6, 0))
+			g.say("Kimsin lan sen? Çayımı soğutma.", 3.0)
+			main.hud.show_notify("Bıçkın Yaşar seni fark etti.")
+			get_tree().create_timer(3.2).timeout.connect( func():
+				if is_instance_valid(g):
+					g.say("Hırt'sın sen! Kartalların hesabını sorarsın bana, ha?", 3.0))
+			get_tree().create_timer(6.4).timeout.connect( func():
+				Game.flags["m20_scene_done"] = true
+				for m in main.territory.members:
+					if is_instance_valid(m) and m.scene_hold:
+						m.scene_hold = false
+						m.always_hostile = true
+						m.become_alert(main.player))
+
+## v0.65: Yeşilevler — 1. dalga YALNIZ 1 düşman, yakın noktadan; tamamlanınca (olay) Rıfat gelir
+func _tick_site_wave(s: int) -> void :
+	if s != 23:
+		return
+	var gate: Vector3 = main.world.points.get("site_gate_2", Vector3(35, 0, -255))
+	var pp: Vector3 = main.player.global_position
+	if not flag("m23_spawned") and pp.distance_to(gate) < 28.0:
+		Game.flags["m23_spawned"] = true
+		var sq: Array = main.territory.spawn_story_squad("Yeşilevler", pp, 1, "site1", 0, "kartal", true, false, true)
+		for g in sq:
+			print("[SPAWN] Yeşilevler 1. dalga: %s oyuncuya %.1f m" % [g.npc_name, g.global_position.distance_to(pp)])
+		main.hud.show_notify("Sitede bir Kartal seni fark etti!")
+		refresh_hint()
+	elif flag("m23_spawned") and not flag("m23_done") and main.territory.squad_alive("site1") == 0:
+		_rifat_arrives()
+
+func _rifat_arrives() -> void :
+	if flag("m23_done"):
+		return
+	Game.flags["m23_done"] = true
+	set_stage(24)
+	main.territory.spawn_kartal_boss("rifat", true)
+	main.hud.show_notify("1. dalga bitti! Kartal Rıfat yönetimden çıkıp sana doğru yürüyor — pompalısı elinde.")
+
 func on_populate() -> void :
 	var s: = stage()
+	if s == 23 and flag("m23_spawned") and not flag("m23_done") and main.territory.squad_alive("site1") == 0:
+		Game.flags["m23_spawned"] = false
 	if s == 17 and flag("m17_spawned") and not flag("m17_done"):
 		main.territory.spawn_kartal_squad("Pazaryeri", _south_pos("hatice") + Vector3(0, 0, 4.0), 4, "pazar", 0, true)
 	if s == 19 and flag("m19_spawned") and not flag("m19_done"):

@@ -339,6 +339,7 @@ static func build_home(w: WorldBuilder) -> void :
 	w.label("EFE'NİN ODASI", o + Vector3(-0.75, 2.35, 0.9), 22, Color(0.6, 0.85, 1.0), PI, 5)
 	omni(w, o + Vector3(-0.2, H - 0.4, 3.0), 4.2, 0.75)
 
+	_home_warm_pass(w, o, H, white, metal, dark_wood, wood)
 	w.points["home_interior"] = o + Vector3(5.6, 0.2, 0.2)
 	w.points["home_exit"] = o + Vector3(6.1, 0, 0.2)
 	w.points["home_bed"] = o + Vector3(-5.0, 0, 3.4)
@@ -348,6 +349,51 @@ static func build_home(w: WorldBuilder) -> void :
 	w.safe_zones.append([o, 9.0])
 
 
+
+
+## v0.65: oturma odası "sıcak modern mahalle evi" dokunuşu — mevcut yerleşim/kapılar/görev bağlantıları korunur,
+## yalnız boş duvar/köşelere ekleme yapılır (ölçekler gerçekçi: koltuk oturumu 0.45 m, lamba 1.6 m, tablo 0.7–1.0 m).
+static func _home_warm_pass(w: WorldBuilder, o: Vector3, H: float, white: Material, metal: Material, dark_wood: Material, wood: Material) -> void :
+	var cream: = Tex.color_mat(Color(0.9, 0.84, 0.72), 0.95)
+	var terracotta: = Tex.color_mat(Color(0.74, 0.4, 0.26), 0.9)
+	var olive: = Tex.color_mat(Color(0.4, 0.44, 0.26), 0.9)
+	var oak: = Tex.color_mat(Color(0.62, 0.45, 0.28), 0.6)
+	var warm_glow: = Tex.emissive_mat(Color(1.0, 0.82, 0.55), 1.6)
+	var frame: = Tex.color_mat(Color(0.16, 0.1, 0.07), 0.5)
+	# geniş krem kilim (mevcut halının altında katman) — odayı toparlar
+	w.box(Vector3(4.6, 0.01, 3.4), o + Vector3(-3.3, 0.004, -2.1), cream, false)
+	# kösedeki koltuk + puf (sofanın karşısında, kapı boşluklarından uzak)
+	var ac: = o + Vector3(-5.6, 0, 0.0)
+	w.box(Vector3(0.85, 0.42, 0.8), ac + Vector3(0, 0.21, 0), terracotta)
+	w.box(Vector3(0.85, 0.5, 0.18), ac + Vector3(0, 0.67, 0.31), terracotta)
+	for sx in [-0.4, 0.4]:
+		w.box(Vector3(0.12, 0.28, 0.8), ac + Vector3(sx, 0.56, 0), terracotta)
+	w.cylinder(0.24, 0.34, o + Vector3(-4.7, 0.17, -0.55), olive, true, 0.26)
+	# ayaklı lamba (sıcak ışık)
+	var lp: = o + Vector3(-6.1, 0, -0.55)
+	w.cylinder(0.16, 0.03, lp + Vector3(0, 0.015, 0), metal)
+	w.cylinder(0.015, 1.5, lp + Vector3(0, 0.78, 0), metal)
+	w.cylinder(0.2, 0.28, lp + Vector3(0, 1.62, 0), warm_glow, false, 0.28)
+	omni(w, lp + Vector3(0, 1.5, 0), 5.5, 1.3, Color(1.0, 0.8, 0.55))
+	# duvar resimleri (iç kuzey duvarı — kapı boşluklarının arası ve solu)
+	for pd in [[Vector3(-5.35, 1.65, 0.92), Vector2(1.0, 0.7), 0.08], [Vector3(-2.1, 1.7, 0.92), Vector2(1.4, 0.9), 0.55], [Vector3(2.9, 1.65, -0.52), Vector2(0.9, 0.6), 0.3]]:
+		var pc: Vector3 = o + (pd[0] as Vector3)
+		var sz: Vector2 = pd[1]
+		w.box(Vector3(sz.x + 0.1, sz.y + 0.1, 0.04), pc, frame, false)
+		w.box(Vector3(sz.x, sz.y, 0.02), pc + Vector3(0, 0, -0.012 if pc.z > o.z + 0.5 else 0.012), Tex.color_mat(Color.from_hsv(float(pd[2]), 0.35, 0.62), 0.8), false)
+		w.box(Vector3(sz.x * 0.8, sz.y * 0.28, 0.025), pc + Vector3(0, -sz.y * 0.18, -0.014 if pc.z > o.z + 0.5 else 0.014), Tex.color_mat(Color.from_hsv(float(pd[2]) + 0.1, 0.3, 0.4), 0.8), false)
+	# TV ünitesi üstü raf: kitap + vazo
+	w.box(Vector3(0.22, 0.04, 1.5), o + Vector3(0.32, 1.95, -1.8), oak, false)
+	for k in 5:
+		w.box(Vector3(0.14, 0.2 + 0.03 * (k % 3), 0.05), o + Vector3(0.3, 2.05, -2.35 + k * 0.07), Tex.color_mat(Color.from_hsv(0.08 * k, 0.45, 0.5)), false)
+	w.cylinder(0.07, 0.24, o + Vector3(0.3, 2.09, -1.25), terracotta, false, 0.09)
+	# ikinci bitki (pencere köşesi) + küçük yan sehpa
+	_plant(w, o + Vector3(-6.0, 0, -4.55), true)
+	w.cylinder(0.26, 0.5, o + Vector3(-1.9, 0.25, -0.1), oak, true, 0.3)
+	w.cylinder(0.09, 0.14, o + Vector3(-1.9, 0.57, -0.1), white, false, 0.11)
+	# tavan kenarı sıcak led şerit (gece/gündüz aynı karakter; gölgesiz, ucuz)
+	w.box(Vector3(6.2, 0.03, 0.05), o + Vector3(-3.3, H - 0.06, -4.93), warm_glow, false)
+	omni(w, o + Vector3(-3.3, H - 0.3, -3.6), 6.5, 0.8, Color(1.0, 0.86, 0.66))
 
 static func _home_extra_rooms(w: WorldBuilder, o: Vector3, H: float, paint: Material, parquet: Material, dark_wood: Material, 
 		white: Material, metal: Material, wood: Material, window_mat: Material, tul: Material, curtain: Material, 

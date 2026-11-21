@@ -625,7 +625,7 @@ func _physics_process(delta: float) -> void :
 
 
 		var mv: = hv * delta
-		if state == S.ROUTINE or mv.length_squared() < 1e-06 or not test_move(global_transform, mv):
+		if state == S.ROUTINE or (is_crew and crew_mode in [CM.GO_TO_INDUSTRIAL_AREA, CM.RETURN_TO_PLAYER]) or mv.length_squared() < 1e-06 or not test_move(global_transform, mv):
 			global_position += mv
 		global_position.y = 0.05
 	elif hv.length_squared() < 0.0001 and is_on_floor() and _knock.length_squared() < 0.01:
@@ -1747,10 +1747,174 @@ func leave_crew() -> void :
 
 var _crew_say_t: = 0.0
 var _enemy_scan: = 0.0
+
+# ------------------------------------------------------------------ v0.65: ekip — eve girince Sanayi'de bekleme durum makinesi
+enum CM {FOLLOW_PLAYER, GO_TO_INDUSTRIAL_AREA, SIT_AND_WAIT, RETURN_TO_PLAYER}
+const CM_NAMES: = ["FOLLOW_PLAYER", "GO_TO_INDUSTRIAL_AREA", "SIT_AND_WAIT", "RETURN_TO_PLAYER"]
+var crew_mode: int = CM.FOLLOW_PLAYER
+var _cm_path: PackedVector3Array = PackedVector3Array()
+var _cm_i: = 0
+var _cm_target: = Vector3.INF
+var _cm_repath: = 0.0
+var _cm_fail: = 0
+var _cm_last: = Vector3.INF
+var _cm_stuck: = 0.0
+var _cm_stuck_flag: = false
+var _cm_idle: = 0.0
+var _cm_chat: = 0.0
+
+func _cm_set(m: int) -> void :
+	if crew_mode == m:
+		return
+	if OS.has_environment("HIRT_CREW_LOG"):
+		print("[EKIP] %s: %s -> %s" % [npc_name, CM_NAMES[crew_mode], CM_NAMES[m]])
+	crew_mode = m
+	_cm_path = PackedVector3Array()
+	_cm_i = 0
+	_cm_fail = 0
+	_cm_repath = 0.0
+	_cm_stuck = 0.0
+	_cm_last = Vector3.INF
+
+func _cm_stand() -> void :
+	_release_seat()
+	if model.pose in ["sit", "sit_hold"]:
+		model.set_pose("")
+	model.look_at_point(null)
+
+## Hedefe nav ile yürür; takılırsa yeniden yol arar, olmazsa ekran dışındaysa güvenli noktaya taşır. true = vardı.
+func _cm_walk(target: Vector3, delta: float, arrive_d: float) -> Variant:
+	var flat: = Vector2(target.x - global_position.x, target.z - global_position.z)
+	if flat.length() < arrive_d:
+		return true
+	_cm_repath -= delta
+	if _cm_path.size() < 2 or (_cm_repath <= 0.0 and _cm_stuck_flag) or _cm_target.distance_to(target) > 6.0:
+		_cm_stuck_flag = false
+		_cm_target = target
+		_cm_repath = 1.6
+		_cm_path = main.pednav.path(global_position, target)
+		_cm_i = 0
+		if _cm_path.size() < 2 and flat.length() > 6.0:
+			_cm_fail += 1
+	# takılma: 3 sn'de 0.4 m'den az ilerleme
+	_cm_stuck += delta
+	if _cm_stuck >= 3.0:
+		if _cm_last != Vector3.INF and global_position.distance_to(_cm_last) < 0.4:
+			_cm_fail += 1
+			_cm_repath = 0.0
+			_cm_stuck_flag = true
+		_cm_last = global_position
+		_cm_stuck = 0.0
+	if _cm_fail >= 3:
+		# ulaşılamıyor: yalnız ekran dışındaysa hedefin yakınına güvenli nokta (nav doğrulamalı)
+		_cm_fail = 0
+		if not visible_on_screen:
+			var sp: Vector3 = main.territory.safe_spawn(target, "")
+			global_position = sp
+			_path = PackedVector3Array()
+			velocity = Vector3.ZERO
+			print("[EKIP] %s hedefe ulaşamadı, güvenli noktaya taşındı: %s" % [npc_name, str(sp)])
+			return null
+	var wp: Vector3 = target
+	if _cm_path.size() >= 2:
+		while _cm_i < _cm_path.size() - 1 and Vector2(_cm_path[_cm_i].x - global_position.x, _cm_path[_cm_i].z - global_position.z).length() < 0.9:
+			_cm_i += 1
+		wp = _cm_path[_cm_i]
+	var dv: = wp - global_position
+	dv.y = 0
+	if dv.length() < 0.05:
+		return null
+	var spd: = 7.2 if flat.length() > 12.0 else (4.0 if flat.length() > 3.0 else 2.2)
+	velocity_cmd = _avoid(dv.normalized() * spd)
+	return null
+
+var velocity_cmd: = Vector3.ZERO
+
+## Eve girince / çıkınca ekip davranışı. null = normal takip devam etsin, Vector3 = bu karenin hızı.
+func _crew_home_logic(delta: float) -> Variant:
+	var at_home: bool = main.player_at_home()
+	if crew_mode == CM.FOLLOW_PLAYER and not at_home:
+		return null
+	match crew_mode:
+		CM.FOLLOW_PLAYER:
+			# oyuncu eve girdi: boş Sanayi oturağını ayır (ayrı ayrı, üst üste binmesin)
+			_release_seat()
+			var ks = main.claim_seat("sanayi_kose", global_position, self)
+			if ks != null:
+				_seat = ks
+				_cm_target = ks[0]
+			else:
+				var kc: Vector3 = main.world.points.get("sanayi_kose", global_position)
+				_cm_target = main.territory.safe_spawn(kc + Vector3(-2.0 + 1.6 * (_crew_slot % 4), 0, 1.5 * float(_crew_slot / 4)), "")
+			_cm_set(CM.GO_TO_INDUSTRIAL_AREA)
+			return Vector3.ZERO
+		CM.GO_TO_INDUSTRIAL_AREA:
+			if not at_home:
+				_cm_stand()
+				_cm_set(CM.RETURN_TO_PLAYER)
+				return Vector3.ZERO
+			model.set_pose("")
+			var r: Variant = _cm_walk(_cm_target, delta, 0.9)
+			if r == true:
+				if _seat != null:
+					var fwd: = Vector3(sin(_seat[1]), 0, cos(_seat[1]))
+					global_position = _seat[0] + fwd * 0.12
+					model.rotation.y = _seat[1]
+					model.set_pose("sit")
+					_seated = true
+				_cm_idle = randf_range(3.0, 8.0)
+				_cm_chat = randf_range(8.0, 20.0)
+				_cm_set(CM.SIT_AND_WAIT)
+				return Vector3.ZERO
+			return velocity_cmd
+		CM.SIT_AND_WAIT:
+			if not at_home:
+				_cm_stand()
+				_cm_set(CM.RETURN_TO_PLAYER)
+				return Vector3.ZERO
+			if _seat != null and global_position.distance_to(_seat[0]) > 1.6:
+				_cm_set(CM.GO_TO_INDUSTRIAL_AREA)
+				_cm_target = _seat[0]
+				return Vector3.ZERO
+			if _seat != null and model.pose != "sit":
+				model.set_pose("sit")
+				_seated = true
+			velocity = Vector3.ZERO
+			# doğal boşta davranışı: etrafa bakınma, ara sıra sohbet
+			_cm_idle -= delta
+			if _cm_idle <= 0.0:
+				_cm_idle = randf_range(3.0, 8.0)
+				var base_yaw: float = float(_seat[1]) if _seat != null else model.rotation.y
+				var tgt: = base_yaw + randf_range(-0.9, 0.9)
+				var look: = global_position + Vector3(sin(tgt), 0.0, cos(tgt)) * 4.0 + Vector3(0, 1.5, 0)
+				model.look_at_point(look)
+			_cm_chat -= delta
+			if _cm_chat <= 0.0:
+				_cm_chat = randf_range(18.0, 40.0) + float(_crew_slot) * 4.0
+				say(["Abi içeride uzun kalır bu.", "Bir çay iyi giderdi.", "Sanayi bu saatte güzel oluyor.", "Beklemeyi severim, huzur var."].pick_random(), 2.4)
+			model.animate(0.0, delta)
+			return Vector3.ZERO
+		CM.RETURN_TO_PLAYER:
+			if at_home:
+				_cm_stand()
+				_cm_set(CM.FOLLOW_PLAYER)
+				return null
+			var tp: Vector3 = player.global_position
+			var r2: Variant = _cm_walk(tp - Vector3(sin(player.model.rotation.y), 0, cos(player.model.rotation.y)) * (2.0 + float(_crew_slot) * 0.8), delta, 2.2)
+			if r2 == true:
+				_cm_set(CM.FOLLOW_PLAYER)
+				return null
+			return velocity_cmd
+	return null
+
 func _crew_follow(delta: float) -> Vector3:
 	_crew_say_t -= delta
 	if player == null:
 		return Vector3.ZERO
+	if crew_hold == Vector3.INF and riding == null and main and main.has_method("player_at_home") and player.vehicle == null:
+		var hl: Variant = _crew_home_logic(delta)
+		if hl is Vector3:
+			return hl
 	model.set_pose("")
 
 	_enemy_scan -= delta

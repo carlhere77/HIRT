@@ -37,6 +37,10 @@ var _seat_drop: = 0.0
 var crouch: = false
 var cover_crouch: = false
 var hand_r: Node3D
+var _hand_fingers: Dictionary = {}   # "l"/"r" -> [[j1,j2,j3] x4 parmak, [t1,t2,null]]
+var _grip: Dictionary = {"l": 0.22, "r": 0.22}
+var _tesbih: Node3D
+var _hand_t: = 0.0
 var hand_l: Node3D
 var _mag_prop: MeshInstance3D = null
 var _mag_dropped: = false
@@ -1220,12 +1224,43 @@ func _build() -> void :
 				_add(el, _cyl(0.04, 0.042, 0.035, 12), Vector3(0, -0.262, 0), _mat("cuff", (look["top"] as Color).darkened(0.12), "cloth"))
 		_add(el, _sph(0.044), Vector3(0, 0.0, 0), sleeve)
 
-		_add(el, _sph(0.034, -1, 10, 6), Vector3(0, -0.302, 0), m_skin, Vector3.ZERO, Vector3(0.95, 1.2, 0.62))
-		var fcap: = _cap(0.0125, 0.066)
-		_add(el, fcap, Vector3(0, -0.345, 0.006), m_skin, Vector3(0, 0, PI * 0.5), Vector3(1, 1, 1.15))
-		for fx in [-0.0225, -0.0075, 0.0075, 0.0225]:
-			_add(el, _sph(0.0105, -1, 8, 5), Vector3(fx, -0.35, -0.004), m_skin, Vector3.ZERO, Vector3(1, 0.9, 1), true)
-		_add(el, _cap(0.0105, 0.05), Vector3(side * -0.03, -0.318, 0.016), m_skin, Vector3(0.5, 0, side * 0.55))
+		_add(el, _sph(0.034, -1, 10, 6), Vector3(0, -0.302, 0), m_skin, Vector3.ZERO, Vector3(0.62, 1.2, 0.95))
+		# v0.65: gerçekçi el — avuç + 4 parmak (3 boğum, eklemli) + 2 boğumlu başparmak; parmaklar kavrama için kıvrılır
+		# avuç içi uyluğa bakar: el kökü gövdeye doğru 90° döner
+		var hroot: = Node3D.new()
+		hroot.rotation.y = -side * PI * 0.5
+		el.add_child(hroot)
+		_add(hroot, _box(Vector3(0.066, 0.058, 0.024)), Vector3(0, -0.322, 0.004), m_skin, Vector3.ZERO, Vector3.ONE, true)
+		_add(hroot, _cap(0.0125, 0.066), Vector3(0, -0.352, 0.006), m_skin, Vector3(0, 0, PI * 0.5), Vector3(1, 1, 1.15), true)
+		var fl: Array = []
+		var fx_list: = [-0.0235, -0.0078, 0.0078, 0.0235]
+		var f_scale: = [1.0, 1.1, 1.0, 0.8]
+		for fi in 4:
+			var fsc: float = f_scale[fi]
+			var j1: = Node3D.new()
+			j1.position = Vector3(fx_list[fi], -0.352, 0.004)
+			hroot.add_child(j1)
+			_add(j1, _cap(0.0105 * fsc, 0.034 * fsc), Vector3(0, -0.017 * fsc, 0), m_skin, Vector3.ZERO, Vector3.ONE, true)
+			var j2: = Node3D.new()
+			j2.position = Vector3(0, -0.034 * fsc, 0)
+			j1.add_child(j2)
+			_add(j2, _cap(0.0096 * fsc, 0.028 * fsc), Vector3(0, -0.014 * fsc, 0), m_skin, Vector3.ZERO, Vector3.ONE, true)
+			var j3: = Node3D.new()
+			j3.position = Vector3(0, -0.028 * fsc, 0)
+			j2.add_child(j3)
+			_add(j3, _cap(0.0086 * fsc, 0.024 * fsc), Vector3(0, -0.012 * fsc, 0), m_skin, Vector3.ZERO, Vector3.ONE, true)
+			fl.append([j1, j2, j3])
+		var tb: = Node3D.new()
+		tb.position = Vector3(side * -0.03, -0.318, 0.016)
+		tb.rotation = Vector3(0.5, 0, side * 0.55)
+		hroot.add_child(tb)
+		_add(tb, _cap(0.0115, 0.034), Vector3(0, -0.017, 0), m_skin, Vector3.ZERO, Vector3.ONE, true)
+		var tb2: = Node3D.new()
+		tb2.position = Vector3(0, -0.034, 0)
+		tb.add_child(tb2)
+		_add(tb2, _cap(0.0102, 0.028), Vector3(0, -0.014, 0), m_skin, Vector3.ZERO, Vector3.ONE, true)
+		fl.append([tb, tb2, null])
+		_hand_fingers[ "l" if side < 0.0 else "r" ] = fl
 
 	hand_r = Node3D.new()
 	hand_r.position = Vector3(0, -0.33, 0.01)
@@ -1236,10 +1271,13 @@ func _build() -> void :
 	# v0.28.1: tespih (sol el) ve baston (sağ el, Topal Sedat)
 	if look.get("tesbih", false):
 		var m_bead: = _mat("bead", Color(0.12, 0.35, 0.3), "metal")
+		_tesbih = Node3D.new()
+		_tesbih.position = Vector3(0, -0.36, 0.02)
+		_el_l.add_child(_tesbih)
 		for k in 11:
 			var a2: = k / 11.0 * TAU
-			_add(_el_l, _sph(0.0085, -1, 6, 4), Vector3(sin(a2) * 0.03, -0.39 - (1.0 - cos(a2)) * 0.04, 0.02), m_bead, Vector3.ZERO, Vector3.ONE, true)
-		_add(_el_l, _cyl(0.004, 0.004, 0.05, 6), Vector3(0, -0.47, 0.02), _mat("tassel", Color(0.9, 0.75, 0.3)), Vector3.ZERO, Vector3.ONE, true)
+			_add(_tesbih, _sph(0.0085, -1, 6, 4), Vector3(sin(a2) * 0.03, -0.03 - (1.0 - cos(a2)) * 0.04, 0.0), m_bead, Vector3.ZERO, Vector3.ONE, true)
+		_add(_tesbih, _cyl(0.004, 0.004, 0.05, 6), Vector3(0, -0.11, 0.0), _mat("tassel", Color(0.9, 0.75, 0.3)), Vector3.ZERO, Vector3.ONE, true)
 	if look.get("cane", false):
 		var m_cane: = _mat("cane", Color(0.3, 0.17, 0.08), "cloth")
 		_add(_el_r, _cyl(0.014, 0.012, 0.86, 8), Vector3(0, -0.76, 0.06), m_cane)
@@ -2041,6 +2079,53 @@ var bed_head_tilt: = 0.4
 var bed_head_turn: = 0.0
 
 
+
+## v0.65: el/parmak kavrama — tutulan nesneye ve pozlara göre parmak kıvrımı; tespihte yavaş boncuk çekme hareketi.
+func _update_hands(delta: float) -> void :
+	if _hand_fingers.is_empty():
+		return
+	_hand_t += delta
+	var tr: = 0.22
+	var tl: = 0.22
+	if weapon_id != "" or food_id != "" or _phone_prop != null:
+		tr = 0.82
+	if pose == "guard" or _act in ["punch", "jab", "cross", "hook", "uppercut", "heavy", "strike"]:
+		tr = 0.98
+		tl = 0.98
+	if pose in ["drive", "sit_hold", "sit_eat", "sit_cologne"]:
+		tr = maxf(tr, 0.7)
+		tl = maxf(tl, 0.7)
+	var tes: = _tesbih != null
+	if tes:
+		tl = 0.55
+	var kk: = minf(1.0, delta * 9.0)
+	_grip["r"] = lerpf(_grip["r"], tr, kk)
+	_grip["l"] = lerpf(_grip["l"], tl, kk)
+	for side in ["l", "r"]:
+		var fl: Array = _hand_fingers.get(side, [])
+		var g: float = _grip[side]
+		for fi in fl.size():
+			var chain: Array = fl[fi]
+			var extra: = 0.0
+			if tes and side == "l":
+				# boncuk çekerken başparmak ve işaret parmağı dönüşümlü kıpırdar
+				if fi == 4:
+					extra = 0.22 * sin(_hand_t * 2.4)
+				elif fi == 0:
+					extra = 0.16 * sin(_hand_t * 2.4 + 1.6)
+			if fi < 4:
+				var spread: float = (fi - 1.5) * 0.04 * (1.0 - g)
+				var c1: = -(0.15 + 1.05 * g) - extra
+				(chain[0] as Node3D).rotation = Vector3(c1, 0, spread)
+				(chain[1] as Node3D).rotation = Vector3(-(0.12 + 1.25 * g) - extra * 0.8, 0, 0)
+				(chain[2] as Node3D).rotation = Vector3(-(0.08 + 0.85 * g) - extra * 0.5, 0, 0)
+			else:
+				var sgn: float = -1.0 if side == "l" else 1.0
+				(chain[0] as Node3D).rotation = Vector3(0.5 - 0.35 * g, 0, sgn * (0.55 - 0.35 * g)) + Vector3(extra * 0.4, 0, 0)
+				(chain[1] as Node3D).rotation = Vector3(-(0.1 + 0.6 * g) - extra, 0, 0)
+	if _tesbih != null:
+		_tesbih.rotation = Vector3(0.12 * sin(_hand_t * 1.3), 0, 0.2 * sin(_hand_t * 0.9))
+
 func animate(speed: float, delta: float, airborne: bool = false) -> void :
 	if _hip_l == null:
 		return
@@ -2050,6 +2135,7 @@ func animate(speed: float, delta: float, airborne: bool = false) -> void :
 			pose = ""
 	var k: = minf(1.0, delta * 14.0)
 	_animate_face(delta)
+	_update_hands(delta)
 	if pose == "bed":
 
 		rotation.x = lerpf(rotation.x, - PI * 0.5, minf(1.0, delta * 7.0))
@@ -2079,7 +2165,7 @@ func animate(speed: float, delta: float, airborne: bool = false) -> void :
 
 
 	var hs: float = scale.y
-	var seat: float = (0.46 - 0.93 * hs) if pose in ["sit", "sit_hold", "drive", "ride"] else float(NAMAZ_DROP.get(pose, 0.0)) * hs if pose.begins_with("namaz_") else (-0.52 * hs if crouch and cover_crouch else (-0.3 * hs if crouch else ((0.31 - 0.93 * hs) if pose == "floor" else 0.0)))
+	var seat: float = (0.46 - 0.93 * hs) if pose in ["sit", "sit_hold", "sit_eat", "sit_cologne", "ride_tesbih", "drive_tesbih", "drive", "ride"] else float(NAMAZ_DROP.get(pose, 0.0)) * hs if pose.begins_with("namaz_") else (-0.52 * hs if crouch and cover_crouch else (-0.3 * hs if crouch else ((0.31 - 0.93 * hs) if pose == "floor" else 0.0)))
 	if _act == "getup":
 		# kalkarken ayaklar yerde kalsın: çömelik başlar, doğrulur
 		var gu: = clampf(_act_t / _act_dur, 0.0, 1.0)
@@ -2178,9 +2264,16 @@ func animate(speed: float, delta: float, airborne: bool = false) -> void :
 			sr = Vector3(-1.52, 0, -0.08);er = Vector3(-0.04, 0, 0)
 			sl = Vector3(-1.44, 0, 0.42);el = Vector3(-0.42, 0, 0)
 			torso = Vector3(0.09, 0.14, 0)
-			if amp < 0.05:
+			if amp < 0.05 and not (crouch and cover_crouch):
 				hl = Vector3(-0.16, 0, 0);hr = Vector3(0.12, 0, 0)
 				kl = Vector3(0.2, 0, 0);kr = Vector3(0.16, 0, 0)
+		"crouch_aim":
+			# v0.65: diz çökmüş nişan — sağ diz yere yakın, sol ayak önde; kalça/diz/omuz eşgüdümlü, iki elle kabza
+			hl = Vector3(-1.2, 0.05, -0.06);hr = Vector3(-0.35, -0.05, 0.06)
+			kl = Vector3(1.55, 0, 0);kr = Vector3(1.95, 0, 0)
+			torso = Vector3(0.2, 0.16, 0)
+			sr = Vector3(-1.5, 0, -0.08);er = Vector3(-0.05, 0, 0)
+			sl = Vector3(-1.42, 0, 0.42);el = Vector3(-0.42, 0, 0)
 		"aim2":
 			# v0.43.0: omuzda tüfek/makineli — sağ önkol yatay (namlu ileri; eskiden önkol dikti, namlu göğe bakıyordu),
 			# sağ dirsek yana açık, sol el tahta kundakta, gövde hafif öne ve sola dönük
@@ -2296,6 +2389,40 @@ func animate(speed: float, delta: float, airborne: bool = false) -> void :
 			sl = Vector3(-0.42, 0, -0.04);sr = Vector3(-0.42, 0, 0.04)
 			el = Vector3(-0.75, 0, 0);er = Vector3(-0.75, 0, 0)
 			torso = Vector3(-0.1, 0, 0)
+		"drive_tesbih":
+			# sürücü: sağ el direksiyonda, sol el göğüs hizasında tespih çeker (parmak hareketi _update_hands'te)
+			hl = Vector3(-1.42, 0, -0.04);hr = Vector3(-1.42, 0, 0.04)
+			kl = Vector3(0.9, 0, 0);kr = Vector3(0.95, 0, 0)
+			sl = Vector3(-0.8, 0, -0.2);el = Vector3(-1.8, 0, 0)
+			sr = Vector3(-1.2, 0, -0.2);er = Vector3(-0.55, 0, 0)
+			torso = Vector3(-0.08, 0, 0)
+		"reach":
+			# kapı koluna uzanma: sağ kol öne-aşağı, gövde hafif eğik
+			sr = Vector3(-0.95, 0, -0.18);er = Vector3(-0.55, 0, 0)
+			torso = Vector3(0.12, 0, 0)
+		"ride_tesbih":
+			# yolcu koltuğunda tespih çeken: sol el göğüs hizasında (tespih kıpırdar), sağ el dizde, bakış hafif yanda
+			hl = Vector3(-1.45, 0, -0.05);hr = Vector3(-1.45, 0, 0.05)
+			kl = Vector3(0.95, 0, 0);kr = Vector3(0.9, 0, 0)
+			sl = Vector3(-0.85, 0, -0.18);el = Vector3(-1.75, 0, 0)
+			sr = Vector3(-0.42, 0, -0.04);er = Vector3(-0.75, 0, 0)
+			torso = Vector3(-0.1, 0, 0)
+		"sit_eat":
+			# oturarak yemek: sağ el ağza (dirsek yukarı, bilek kıvrık), gövde hafif öne
+			hl = Vector3(-1.5, 0, 0);hr = Vector3(-1.5, 0, 0)
+			kl = Vector3(1.5, 0, 0);kr = Vector3(1.5, 0, 0)
+			var ea: = 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.0021)
+			sl = Vector3(-0.5, 0, 0.1);el = Vector3(-1.45, 0, 0)
+			sr = Vector3(-1.1 - ea * 0.5, 0, -0.1);er = Vector3(-1.6 - ea * 0.5, 0, 0)
+			torso = Vector3(0.1, 0, 0)
+		"sit_cologne":
+			# kolonya: sol avuç açık, sağ el şişeyi tutar; periyodik bileğe/boyna sıkma
+			hl = Vector3(-1.5, 0, 0);hr = Vector3(-1.5, 0, 0)
+			kl = Vector3(1.5, 0, 0);kr = Vector3(1.5, 0, 0)
+			var cp: = 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.0017)
+			sl = Vector3(-0.75, 0, 0.2);el = Vector3(-1.35, 0, 0)
+			sr = Vector3(-0.8 - cp * 0.35, 0, -0.18);er = Vector3(-1.4 - cp * 0.3, 0, 0)
+			torso = Vector3(0.06, 0, 0)
 		"sit_hold":
 
 			hl = Vector3(-1.5, 0, 0);hr = Vector3(-1.5, 0, 0)

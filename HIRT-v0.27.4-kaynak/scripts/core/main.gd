@@ -374,14 +374,26 @@ func _ready() -> void :
 		_auto_quality()
 
 
+
+# v0.65: kararlı FPS ölçümü — ortanca kare süresi, ani sıçramalar (shader derleme, yükleme) yok sayılır
+func _measure_fps(frames: int = 120) -> float:
+	var times: Array = []
+	var last: = Time.get_ticks_usec()
+	for i in frames:
+		await get_tree().process_frame
+		var now: = Time.get_ticks_usec()
+		times.append((now - last) / 1000.0)
+		last = now
+	times.sort()
+	var med: float = float(times[times.size() / 2])
+	return 1000.0 / maxf(0.5, med)
+
 func _auto_quality() -> void :
-	for i in 60:
+	for i in 120:
 		await get_tree().process_frame
-	var t0: = Time.get_ticks_usec()
-	var n: = 90
-	for i in n:
-		await get_tree().process_frame
-	var fps: = n / maxf(0.001, (Time.get_ticks_usec() - t0) / 1000000.0)
+	var fps: float = await _measure_fps(120)
+	var fps2: float = await _measure_fps(60)   # ikinci doğrulama: tek ölçüme güvenme
+	fps = maxf(fps, fps2)
 	var p: int = int(Settings.get_v("profile"))
 	if fps < 38.0 and p > 0:
 		var np: = maxi(0, p - (2 if fps < 22.0 else 1))
@@ -401,11 +413,7 @@ func recommend_profile() -> void :
 	menus.show_notice("Ölçülüyor... (1-2 saniye)")
 	for i in 20:
 		await get_tree().process_frame
-	var t0: = Time.get_ticks_usec()
-	var n: = 90
-	for i in n:
-		await get_tree().process_frame
-	var fps: = n / maxf(0.001, (Time.get_ticks_usec() - t0) / 1000000.0)
+	var fps: float = await _measure_fps(120)
 	var p: int = int(Settings.get_v("profile"))
 	var hz: = maxf(30.0, DisplayServer.screen_get_refresh_rate())
 	var np: = p
@@ -569,12 +577,12 @@ func _setup_environment() -> void :
 	env.glow_hdr_threshold = 1.1
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 	env.ssao_radius = 1.4
-	env.ssao_intensity = 1.8
+	env.ssao_intensity = 1.3
 	env.ssao_power = 1.4
 	env.ssao_detail = 0.6
 	env.ssao_light_affect = 0.15
 	env.ssil_radius = 6.0
-	env.ssil_intensity = 0.8
+	env.ssil_intensity = 0.45
 	env.ssr_max_steps = 48
 	env.ssr_fade_in = 0.2
 	env.ssr_depth_tolerance = 0.3
@@ -596,12 +604,14 @@ func _apply_settings() -> void :
 	var q: int = int(Settings.get_v("quality"))
 	var sq: int = int(Settings.get_v("shadow_q"))
 	if _gfx_changed("shadow_q", sq):
-		sun.shadow_enabled = sq > 0
-		if sq > 0:
-			RenderingServer.directional_shadow_atlas_set_size([1024, 1024, 2048, 4096][sq], true)
-			RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][sq])
-			sun.directional_shadow_max_distance = [40.0, 45.0, 80.0, 130.0][sq]
-			sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if sq < 3 else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+		# v0.65 KÖK NEDEN: Düşük/Çok düşük profilde güneş gölgesi tamamen kapatılınca doğrudan güneş aydınlatması
+		# da zayıflıyordu (ölçüm: ortalama parlaklık 0.475 → 0.39, %18 kararma; ekran görüntüsünde zemin/kaldırım düz ve koyu).
+		# Artık gölge her profilde AÇIK; düşük profilde yalnız ucuz ayar (tek kademe, 1024 atlas, kısa mesafe, sert filtre).
+		sun.shadow_enabled = true
+		RenderingServer.directional_shadow_atlas_set_size([1024, 1024, 2048, 4096][sq], true)
+		RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][sq])
+		sun.directional_shadow_max_distance = [32.0, 45.0, 80.0, 130.0][sq]
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if sq == 0 else (DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if sq < 3 else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS)
 	if _gfx_changed("quality", Vector2i(q, Settings.applied_upscale)):
 
 		get_viewport().msaa_3d = Viewport.MSAA_DISABLED if Settings.applied_upscale == 2 else [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_4X][q]
@@ -610,11 +620,13 @@ func _apply_settings() -> void :
 		get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if q == 0 else Viewport.SCREEN_SPACE_AA_DISABLED
 		env.ssao_enabled = q >= 1
 		env.ssil_enabled = q >= 3
-		sun.light_angular_distance = 0.5 if q >= 3 else 0.0
+		sun.light_angular_distance = 0.0   # v0.65: profil değişince gölge/aydınlık karakteri değişmesin
 		RenderingServer.environment_set_ssao_quality([RenderingServer.ENV_SSAO_QUALITY_VERY_LOW, RenderingServer.ENV_SSAO_QUALITY_VERY_LOW, RenderingServer.ENV_SSAO_QUALITY_LOW, RenderingServer.ENV_SSAO_QUALITY_MEDIUM][q], true, 0.5, 2, 50, 300)
 		RenderingServer.environment_set_ssil_quality(RenderingServer.ENV_SSIL_QUALITY_LOW, true, 0.5, 4, 50, 300)
-		sky.radiance_size = [Sky.RADIANCE_SIZE_32, Sky.RADIANCE_SIZE_64, Sky.RADIANCE_SIZE_64, Sky.RADIANCE_SIZE_128][q]
-		env.glow_enabled = q >= 1
+		# v0.65 KÖK NEDEN DÜZELTMESİ: radiance_size çalışma anında değişince gökyüzü ortam ışığı yeniden
+		# hesaplanıyor (INCREMENTAL) ve birkaç kare boyunca ortam ışığı sönüp/kararıp geri geliyordu.
+		# Artık tüm profillerde sabit; glow da hep açık (yalnız maliyet farkı kalite ile değişir).
+		env.glow_enabled = true
 		world.set_detail_quality(q)
 	env.ssr_enabled = Settings.get_v("ssr")
 	if _gfx_changed("npc_density", int(Settings.get_v("npc_density"))):
@@ -2158,6 +2170,10 @@ func _restore_crew() -> void :
 
 ## v0.35.0: oyuncu özel bir iç mekândaysa (kendi evi, satın aldığı evler, Hırtiye'nin evi, emniyet)
 ## ekip içeri girmez; dışarıda bekleyeceği kapı noktasını döndürür. Değilse Vector3.INF.
+## v0.65: oyuncu evin iç mekânında mı? (ekip durum makinesi bunu tek kaynak olarak kullanır)
+func player_at_home() -> bool:
+	return player != null and world != null and player.global_position.distance_to(InteriorBuilder.HOME_O) < 16.0
+
 func private_door() -> Vector3:
 	if player == null or world == null:
 		return Vector3.INF
@@ -2968,10 +2984,6 @@ func _update_dynres(delta: float) -> void :
 		_dr_cool = 4.0
 		vp.scaling_3d_scale = ns
 
-		if int(Settings.get_v("upscale")) == 0:
-			var mode: = Viewport.SCALING_3D_MODE_FSR if ns < 0.999 else Viewport.SCALING_3D_MODE_BILINEAR
-			if vp.scaling_3d_mode != mode:
-				vp.scaling_3d_mode = mode
 
 
 var _wp_beam: MeshInstance3D

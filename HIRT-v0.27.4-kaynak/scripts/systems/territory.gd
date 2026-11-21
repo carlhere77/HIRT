@@ -131,22 +131,102 @@ func outdoor_clear(p: Vector3) -> bool:
 	query.collision_mask = 1
 	return main.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
 
+## v0.65: nav grafiği olmayan alanlarda (ör. Batı Tepesi) fizik tabanlı halka örnekleme
+func ring_candidates(center: Vector3, rmin: float, rmax: float, avoid: Vector3 = Vector3.INF, avoid_min: float = 0.0) -> Array:
+	var out: Array = []
+	var steps: = 4
+	for ri in steps:
+		var r: = lerpf(rmin, rmax, float(ri) / maxf(1.0, steps - 1.0))
+		var na: = 20
+		for k in na:
+			var a: = (float(k) + 0.5 * (ri % 2)) / na * TAU
+			var p: = Vector3(center.x + cos(a) * r, 0.0, center.z + sin(a) * r)
+			if avoid != Vector3.INF and Vector2(p.x - avoid.x, p.z - avoid.z).length() < avoid_min:
+				continue
+			if outdoor_clear(p):
+				out.append(p)
+	return out
+
 func safe_spawn(pos: Vector3, zone: String = "") -> Vector3:
 	if outdoor_clear(pos):
 		return Vector3(pos.x, 0.12, pos.z)
+	# v0.65: ÖNCE istenen konuma en yakın geçerli nav noktası (12 m içinde, bölgeden bağımsız).
+	# Eski davranış (yalnız "zone" içindeki en yakın nokta) konum bölgenin dışındaysa NPC'yi çok uzağa atıyordu.
 	var best: = Vector3.INF
 	var distance: = INF
 	for id in main.pednav.astar.get_point_ids():
 		var p: Vector3 = main.pednav.astar.get_point_position(id)
-		if (zone != "" and Game.zone_at(p) != zone) or not outdoor_clear(p):
-			continue
 		var d: = p.distance_squared_to(pos)
-		if d < distance:
-			distance = d
-			best = p
+		if d > 144.0 or d >= distance or not outdoor_clear(p):
+			continue
+		distance = d
+		best = p
+	if best != Vector3.INF:
+		return best + Vector3(0, 0.12, 0)
+	var ring: Array = ring_candidates(pos, 1.5, 10.0)
+	if not ring.is_empty():
+		ring.sort_custom( func(a, b): return a.distance_squared_to(pos) < b.distance_squared_to(pos))
+		return (ring[0] as Vector3) + Vector3(0, 0.12, 0)
+	for id in main.pednav.astar.get_point_ids():
+		var p2: Vector3 = main.pednav.astar.get_point_position(id)
+		if (zone != "" and Game.zone_at(p2) != zone) or not outdoor_clear(p2):
+			continue
+		var d2: = p2.distance_squared_to(pos)
+		if d2 < distance:
+			distance = d2
+			best = p2
 	if best == Vector3.INF and zone != "":
 		return safe_spawn(pos)
+	push_warning("[SPAWN] geçerli nav noktası bulunamadı, istenen=%s bölge=%s" % [str(pos), zone])
 	return best + Vector3(0, 0.12, 0) if best != Vector3.INF else Vector3(0, 0.12, 0)
+
+## v0.65: spawn günlüğü — NPC adı, görev aşaması, hedef konum ve gerçek konum. Sapma büyükse konsola yazar.
+func spawn_log(g: Node3D, requested: Vector3, note: String = "") -> void :
+	var d: = Vector2(g.global_position.x - requested.x, g.global_position.z - requested.z).length()
+	var stg: String = str(main.missions.stage()) if main.get("missions") != null else "?"
+	var pd: float = main.player.global_position.distance_to(g.global_position) if main.player != null else -1.0
+	var far: bool = pd > 70.0 and main._started and main.missions.stage() > 0
+	if d > 6.0 or far or OS.has_environment("HIRT_SPAWN_LOG"):
+		print("[SPAWN%s] npc=%s aşama=%s hedef=%s gerçek=%s sapma=%.1f oyuncuya=%.1f %s" % [
+			"-UYARI" if (d > 6.0 or far) else "", g.get("npc_name"), stg, str(requested), str(g.global_position), d, pd, note])
+
+## Merkez çevresinde geçerli nav noktaları: oyuncudan avoid_min..avoid_max uzak, birbirinden en az sep, mümkünse ekran dışı.
+func spawn_spread(center: Vector3, n: int, rmin: float, rmax: float, avoid: Vector3 = Vector3.INF, avoid_min: float = 10.0, sep: float = 2.4) -> Array:
+	var cands: Array = []
+	for id in main.pednav.astar.get_point_ids():
+		var p: Vector3 = main.pednav.astar.get_point_position(id)
+		var dc: = Vector2(p.x - center.x, p.z - center.z).length()
+		if dc < rmin or dc > rmax:
+			continue
+		if avoid != Vector3.INF and Vector2(p.x - avoid.x, p.z - avoid.z).length() < avoid_min:
+			continue
+		cands.append(p)
+	if cands.size() < n * 3:
+		cands.append_array(ring_candidates(center, rmin, rmax, avoid, avoid_min))
+	cands.shuffle()
+	var cam: Camera3D = main.cam.camera if main.get("cam") != null else null
+	var out: Array = []
+	for pass_i in 2:
+		for p in cands:
+			if out.size() >= n:
+				break
+			if pass_i == 0 and cam != null and cam.is_position_in_frustum(p + Vector3(0, 1.0, 0)):
+				continue   # önce ekran dışındakiler: "gözümüzün önünde bitmesin"
+			var ok: = true
+			for q in out:
+				if (q as Vector3).distance_to(p) < sep:
+					ok = false
+					break
+			if ok and outdoor_clear(p):
+				out.append(p)
+	while out.size() < n:
+		var k: = out.size()
+		var a: = k * TAU / maxf(1.0, n) + 0.7
+		var r2: = maxf(rmin, 3.0) + 1.2 * k
+		var q: = safe_spawn(center + Vector3(cos(a), 0, sin(a)) * r2, "")
+		out.append(Vector3(q.x, 0.0, q.z))
+		print("[SPAWN-UYARI] spawn_spread yeterli aday bulamadı, halka yedek nokta kullanıldı merkez=%s" % str(center))
+	return out
 
 func _zone_point(z: String, avoid: Vector3 = Vector3.INF, min_d: float = 0.0) -> Vector3:
 	if z == "Çarşı":
@@ -163,6 +243,7 @@ func _zone_point(z: String, avoid: Vector3 = Vector3.INF, min_d: float = 0.0) ->
 	return safe_spawn(best, z)
 
 func spawn_member(z: String, pos: Vector3, attack: bool, weapon_override: String = "", gang_override: String = "") -> GangMember:
+	var _req: = pos
 	pos = safe_spawn(pos, z)
 	var g: = GangMember.new()
 	_spawn_seq += 1
@@ -218,6 +299,7 @@ func spawn_member(z: String, pos: Vector3, attack: bool, weapon_override: String
 	g.said.connect(main._on_npc_said)
 	members.append(g)
 	main.npcs.append(g)
+	spawn_log(g, _req)
 	if attack:
 		g.detect = 1.0
 		g.alerted = true
@@ -377,7 +459,7 @@ func spawn_lieutenant(id: String, armed: bool) -> GangMember:
 	return b
 
 
-func spawn_kartal_boss(id: String) -> GangMember:
+func spawn_kartal_boss(id: String, arrive_near_player: bool = false) -> GangMember:
 	for g in members:
 		if is_instance_valid(g) and g.boss_id == id and not g.is_neutralized():
 			return g
@@ -385,12 +467,19 @@ func spawn_kartal_boss(id: String) -> GangMember:
 	var pos: Vector3
 	var z: String
 	if id == "yasar":
-		var kd: Vector3 = main.world.shops["kahve"]["door_out"]
-		pos = kd + Vector3(0, 0, -3.0 if kd.z > -200.0 else 3.0)
+		# v0.65: Bulvar Çayhanesi'nin HARİTADAKİ mevcut koordinatı (west_district points["cayhane"]); icat edilmiş koordinat yok
+		var ch: Vector3 = P.get("cayhane", main.world.shops["kahve"]["door_out"])
+		pos = ch + Vector3(0, 0, -3.5)   # cephe z=-191; sokak tarafı z<-191
 		z = "Çarşıbaşı"
 	else:
 		pos = P["site_office"] + Vector3(0, 0, 1.5)
 		z = "Yeşilevler"
+		if arrive_near_player:
+			# Rıfat, 1. dalga bitince site yönetiminden oyuncuya doğru yürüyerek gelir (ekran dışı, 12–24 m)
+			var pp: Vector3 = main.player.global_position
+			var sp: Array = spawn_spread(P["site_office"], 1, 0.0, 30.0, pp, 12.0)
+			if not sp.is_empty() and Vector2(sp[0].x - pp.x, sp[0].z - pp.z).length() < 26.0:
+				pos = sp[0]
 	var b: = spawn_member(z, pos, false, "bicak" if id == "yasar" else "sopa", "kartal")
 	b.npc_name = "Bıçkın Yaşar" if id == "yasar" else "Kartal Rıfat"
 	b.boss_id = id
@@ -403,17 +492,30 @@ func spawn_kartal_boss(id: String) -> GangMember:
 	b.gun = "tabanca" if id == "yasar" else "pompali"
 	b.model.set_weapon(b.weapon)
 	b.post_yaw = 0.0
+	var grp: Array = [b]
 	var n_guards: = 4 if id == "yasar" else 3
+	var gpts: Array = spawn_spread(pos, n_guards, 2.4, 5.0, Vector3.INF, 0.0, 1.8)
 	for k in n_guards:
-		var a: = k * TAU / n_guards + 0.4
-		var gd: = spawn_member(z, pos + Vector3(cos(a), 0, sin(a)) * 3.2, false, "sopa" if k % 2 == 0 else "bicak", "kartal")
+		var gd: = spawn_member(z, gpts[k], false, "sopa" if k % 2 == 0 else "bicak", "kartal")
 		gd.always_hostile = true
 		if k == 0:
 			gd.gun = "tabanca"
+		grp.append(gd)
+	if id == "yasar":
+		# sahne tetiklenene kadar çayhanede sakin dururlar (karşılaşma sahnesi mission_manager'da)
+		for g in grp:
+			g.scene_hold = true
+			g.model.look_at_point(null)
 	if id == "rifat":
 		final_zone = "Yeşilevler"
 		final_left = maxi(0, FINAL_MAX - zone_alive("Yeşilevler").size())
-	start_mission_waves("boss_" + id, z, "kartal", _near_members(pos, 5.0, b), b)
+	start_mission_waves("boss_" + id, z, "kartal", _near_members(pos, 7.0, b), b)
+	if arrive_near_player:
+		for g in grp:
+			g.detect = 1.0
+			g.alerted = true
+			g.last_known = main.player.global_position
+			g.start_fight(main.player)
 	return b
 
 
@@ -454,12 +556,17 @@ func spawn_story_member(z: String, pos: Vector3, attack: bool, weapon: String, g
 		g.start_fight(main.player)
 	return g
 
-func spawn_story_squad(z: String, center: Vector3, n: int, tag: String, guns: int, gang: String, attack: bool = true, waves: bool = true) -> Array:
+func spawn_story_squad(z: String, center: Vector3, n: int, tag: String, guns: int, gang: String, attack: bool = true, waves: bool = true, spread: bool = false) -> Array:
 	var out: Array = []
+	var pts: Array = []
+	if spread:
+		# v0.65: oyuncudan 11+ m uzakta, merkezden 5–14 m, ekran dışı tercihli, birbirinden ayrık
+		pts = spawn_spread(center, n, 5.0, 14.0, main.player.global_position, 11.0)
 	for k in n:
 		var a: = k * TAU / n
 		var w: String = ["sopa", "bicak", ""][k % 3]
-		var g: = spawn_story_member(z, center + Vector3(cos(a), 0, sin(a)) * 2.6, attack, w, gang)
+		var at: Vector3 = pts[k] if spread else center + Vector3(cos(a), 0, sin(a)) * 2.6
+		var g: = spawn_story_member(z, at, attack, w, gang)
 		g.set_meta("squad", tag)
 		if k < guns:
 			g.gun = "tabanca"
@@ -542,8 +649,21 @@ func start_mission_waves(key: String, z: String, gang: String, group: Array, anc
 		if e["key"] == key:
 			e["group"].append_array(group)
 			return
+	# v0.65: takviye dalgası görev merkezine (origin) bağlı doğar — bölgeden/oyuncudan bağımsız rastgele nokta yok
+	var origin: = Vector3.INF
+	if anchor != null and is_instance_valid(anchor):
+		origin = anchor.global_position
+	elif not group.is_empty():
+		var sum: = Vector3.ZERO
+		var cnt: = 0
+		for g in group:
+			if is_instance_valid(g):
+				sum += g.global_position
+				cnt += 1
+		if cnt > 0:
+			origin = sum / cnt
 	mission_waves.append({"key": key, "zone": z, "gang": gang, "group": group.duplicate(), "anchor": anchor, "squad": squad, 
-		"left": WAR_WAVES, "engaged": false, "n": 0})
+		"left": WAR_WAVES, "engaged": false, "n": 0, "origin": origin})
 
 func mission_wave_active() -> bool:
 	for e in mission_waves:
@@ -597,7 +717,7 @@ func process_mission_waves(delta: float) -> void :
 			main.hud.show_notify("Dalga 2/2: takviye geliyor! %d kişi" % wn)
 			Sfx.play("alarm_shout", -4.0)
 			for i in wn:
-				var g: GangMember = spawn_story_member(e["zone"], _wave_point(pp), true, ["sopa", "bicak", ""][i % 3], "kurt") if e["gang"] == "kurt" else spawn_member(e["zone"], _wave_point(pp), true, "", e["gang"])
+				var g: GangMember = spawn_story_member(e["zone"], _wave_point(pp, e["origin"], i), true, ["sopa", "bicak", ""][i % 3], "kurt") if e["gang"] == "kurt" else spawn_member(e["zone"], _wave_point(pp, e["origin"], i), true, "", e["gang"])
 				g.always_hostile = true
 				if e["squad"] != "":
 					g.set_meta("squad", e["squad"])
@@ -609,17 +729,53 @@ func process_mission_waves(delta: float) -> void :
 			Game.flags["mw_" + e["key"]] = true
 
 
-func _wave_point(pp: Vector3) -> Vector3:
-	var a: AStar3D = main.pednav.astar
-	var cands: Array = []
-	for id in a.get_point_ids():
-		var p: = a.get_point_position(id)
-		var d: = Vector2(p.x - pp.x, p.z - pp.z).length()
-		if d > 14.0 and d < 32.0 and outdoor_clear(p):
-			cands.append(p)
-	if cands.is_empty():
+var _wave_cache: Dictionary = {}
+
+## v0.65: takviye noktası — oyuncudan 14–32 m, görev merkezinden (origin) en fazla 45 m, ekran dışı tercihli,
+## birbirinden ayrık (aynı dalgada her i için farklı nokta). Geçerli nokta yoksa görev merkezine yakın güvenli nokta.
+func _wave_point(pp: Vector3, origin: Vector3 = Vector3.INF, i: int = 0) -> Vector3:
+	if i == 0:
+		_wave_cache.clear()
+		var pts: Array = []
+		var a: AStar3D = main.pednav.astar
+		for id in a.get_point_ids():
+			var p: = a.get_point_position(id)
+			var d: = Vector2(p.x - pp.x, p.z - pp.z).length()
+			if d <= 14.0 or d >= 32.0:
+				continue
+			if origin != Vector3.INF and Vector2(p.x - origin.x, p.z - origin.z).length() > 45.0:
+				continue
+			if outdoor_clear(p):
+				pts.append(p)
+		if pts.is_empty():
+			var c: = origin if origin != Vector3.INF else pp
+			pts = spawn_spread(c, WAVE_SIZE, 6.0, 18.0, pp, 10.0)
+			print("[SPAWN-UYARI] takviye için 14–32 m aralığında geçerli nokta yok; görev merkezi çevresi kullanıldı origin=%s" % str(origin))
+		_wave_cache["pts"] = spawn_spread_from(pts, WAVE_SIZE)
+	var arr: Array = _wave_cache.get("pts", [])
+	if arr.is_empty():
 		return safe_spawn(pp + Vector3(18, 0, 0))
-	return cands.pick_random()
+	return arr[i % arr.size()]
+
+func spawn_spread_from(pts: Array, n: int) -> Array:
+	var cam: Camera3D = main.cam.camera if main.get("cam") != null else null
+	var tmp: Array = pts.duplicate()
+	tmp.shuffle()
+	var out: Array = []
+	for pass_i in 2:
+		for p in tmp:
+			if out.size() >= n:
+				break
+			if pass_i == 0 and cam != null and cam.is_position_in_frustum(p + Vector3(0, 1.0, 0)):
+				continue
+			var ok: = true
+			for q in out:
+				if (q as Vector3).distance_to(p) < 2.4:
+					ok = false
+					break
+			if ok:
+				out.append(p)
+	return out
 
 
 func _carry_to_hospital(g: GangMember) -> void :
