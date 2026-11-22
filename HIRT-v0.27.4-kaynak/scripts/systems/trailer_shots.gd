@@ -44,7 +44,8 @@ static func list() -> Array:
 		# ---- 35–45 sn: POLİS VE KOVALAMACA
 		{"id": "08_kovalamaca", "clear": [V(-30, 0, 0), 130.0], "dur": 5.4, "hour": 20.3, "setup": TrailerShots.s_chase, "update": TrailerShots.u_chase, "ease": false, "handheld": 0.03,
 			# arabanın önünde, geriye bakan takip kamerası: kahraman araba önde, polisler arkasında görünür (yerel -z = ileri)
-			"cam": [[0.0, V(-3.0, 1.0, -8.0), V(0, 0.9, 5.0), 48.0], [1.0, V(-2.2, 1.6, -6.2), V(0, 0.9, 6.0), 52.0]]},
+			# önden geriye bakarak başlar (polisler arkada), sonra sürücü camına kayar: direksiyonda Hırt
+			"cam": [[0.0, V(-3.0, 1.0, -8.0), V(0, 0.9, 5.0), 48.0], [0.5, V(-3.3, 1.25, -3.8), V(0, 0.95, 3.0), 50.0], [1.0, V(-2.05, 1.2, -0.5), V(-0.3, 1.0, 0.25), 52.0]]},
 		{"id": "09_kovalamaca_on", "clear": [V(50, 0, 0), 60.0], "dur": 3.4, "hour": 20.3, "setup": TrailerShots.s_chase2, "update": TrailerShots.u_chase2, "handheld": 0.04,
 			"cam": [[0.0, V(48, 0.45, 1.8), V(20, 0.9, -3), 50.0], [1.0, V(48, 0.45, 1.8), V(78, 0.8, -3), 46.0]]},
 		# ---- 45–55 sn: HIZLI MONTAJ
@@ -53,9 +54,9 @@ static func list() -> Array:
 			"follow_yaw": false,
 			# yandan profil: yumruğun tüm yayı görünür (Hırt'a göreli, dünya eksenli)
 			"cam": [[0.0, V(2.4, 1.0, -0.7), V(0, 1.25, -0.6), 40.0], [1.0, V(2.0, 0.85, -1.3), V(0, 1.25, -0.6), 34.0]]},
-		{"id": "11_drift", "dur": 2.4, "hour": 21.0, "exposure": 1.35, "setup": TrailerShots.s_drift, "update": TrailerShots.u_drift, "handheld": 0.035,
-			# drift dairesinin içinden, arabayı çevirerek izleyen alçak kamera (bakış = araba + ofset)
-			"cam": [[0.0, V(304.2, 0.55, -24.6), V(0, 0.55, 0), 58.0], [1.0, V(304.8, 0.5, -24.0), V(0, 0.55, 0), 52.0]]},
+		{"id": "11_drift", "dur": 2.4, "hour": 17.7, "exposure": 1.05, "setup": TrailerShots.s_drift, "update": TrailerShots.u_drift, "handheld": 0.035,
+			# çemberin dışında alçak sabit kamera, arabayı çevirerek izler: araba karşıdan yan yan kayarak yaklaşır
+			"cam": [[0.0, V(306.0, 0.75, -11.0), V(0, 0.5, 0), 34.0], [1.0, V(304.6, 0.6, -11.6), V(0, 0.5, 0), 44.0]]},
 		{"id": "12_ekip", "clear": [V(-10, 0, 7), 16.0], "clear_npc": true, "dur": 3.0, "hour": 21.6, "setup": TrailerShots.s_crew, "update": TrailerShots.u_crew,
 			# ekip yan yana kameraya doğru yürür; kamera yürüyüş yolunun önünde, geri çekilerek (çarpışma yok)
 			"cam": [[0.0, V(-6.2, 0.6, 6.4), V(-13.5, 1.55, 8.0), 40.0], [1.0, V(-5.2, 0.55, 6.5), V(-10.5, 1.6, 8.0), 34.0]]},
@@ -210,10 +211,18 @@ static func s_chase(d) -> void:
 	d.spawned.append(drv)
 	CarSeats.seat(hero, drv, 0)
 	drv.set_pose("drive")
+	d.anim.append(drv)
 	var cops: Array = []
 	for k in 2:
 		var pc: Car = d.car(V(-102 - k * 11, 0, -3 + (k * 2 - 1) * 1.4), - PI * 0.5, "police", Color(0.95, 0.95, 0.97), "polis")
 		pc.mode = Car.Mode.PARKED
+		var cop: = HumanModel.new()
+		d.main.add_child(cop)
+		cop.setup_appearance({"top": Color(0.1, 0.14, 0.3), "bottom": Color(0.08, 0.1, 0.2)})
+		d.spawned.append(cop)
+		CarSeats.seat(pc, cop, 0)
+		cop.set_pose("drive")
+		d.anim.append(cop)
 		cops.append(pc)
 	d.set_meta("hero", hero)
 	d.set_meta("cops", cops)
@@ -281,17 +290,27 @@ static func s_drift(d) -> void:
 	d.spawned.append(drv)
 	CarSeats.seat(c, drv, 0)
 	drv.set_pose("drive")
+	d.anim.append(drv)
 	d.set_meta("drift", c)
 	d.cur["look_node"] = c
 	Sfx.play("skid", -4.0)
 
 static func u_drift(d, t: float) -> void:
+	# gerçek drift: araba çember üzerinde kayar, burnu merkeze dönük (~35°), arka tekerlerden duman ve fren izi
 	var c: Car = d.get_meta("drift")
-	var a: = t * 1.9
-	var p: = V(306, 0, -23) + V(cos(a) * 6.0, 0, sin(a) * 6.0)
-	d.drive(c, p, - a - 1.15)
-	if d.main.fx.has_method("dust"):
-		d.main.fx.dust(p, 0.6)
+	var a: = - PI * 0.22 + t * 1.55
+	var ctr: = V(306, 0, -23)
+	var p: = ctr + V(cos(a) * 7.0, 0, sin(a) * 7.0)
+	var slide: = 0.62 + sin(t * 2.3) * 0.08
+	d.drive(c, p, PI - a - slide)
+	var vel: = V(- sin(a), 0, cos(a)) * 10.8
+	var b: Basis = c.global_transform.basis
+	for sx in [-0.8, 0.8]:
+		var rw: Vector3 = c.global_position + b * V(sx, 0.05, 1.25)   # arka tekerler (yerel +z = arka)
+		d.main.fx.skid(rw + V(0, 0.03, 0), vel.normalized(), 1.0)
+		d.main.fx.tire_smoke(rw + V(0, 0.2, 0), - vel * 0.12 + V(0, 0.5, 0))
+	if fmod(t, 0.6) < 0.04:
+		Sfx.play("skid", -6.0)
 
 static func s_crew(d) -> void:
 	d.hide_player()
