@@ -610,20 +610,38 @@ func _timed(lines: Array, extra: Callable = Callable(), warp: bool = true) -> Ca
 
 
 func _move(n: Node3D, a: Vector3, b: Vector3, t: float, t0: float, t1: float, spd: float) -> void :
-	# v0.69.0: doğal yürüyüş — yumuşak hızlanma/yavaşlama, adım hızı gerçek yer hızına eşit (ayak kayması yok),
-	# yüz yürüme yönüne yumuşakça döner. (spd artık yalnızca üst sınır; eskiden sabit koşu animasyonu oynuyordu)
+	# v0.69.0: doğal yürüyüş/koşu — adım hızı gerçek yer hızına eşit (ayak kayması yok), yüz yürüme yönüne yumuşakça döner.
+	# Yürüyüşte yumuşak hızlan-yavaşla; koşuda (spd >= 3) kısa hızlanma, sabit tempo, kısa yavaşlama.
 	if n == null or not is_instance_valid(n):
 		return
-	var dur: = maxf(0.01, t1 - t0)
-	var u: = clampf((t - t0) / dur, 0.0, 1.0)
-	var k: = u * u * (3.0 - 2.0 * u)
+	var D: = maxf(0.01, t1 - t0)
+	var tt: = clampf(t - t0, 0.0, D)
+	var dist: = a.distance_to(b)
+	var k: = 0.0
+	var v: = 0.0
+	if spd >= 3.0:
+		var r: = minf(0.4, D / 3.0)
+		var vmax: = dist / maxf(0.01, D - r)
+		var sd: float
+		if tt < r:
+			sd = 0.5 * vmax / r * tt * tt
+			v = vmax * tt / r
+		elif tt < D - r:
+			sd = 0.5 * vmax * r + vmax * (tt - r)
+			v = vmax
+		else:
+			sd = dist - 0.5 * vmax / r * (D - tt) * (D - tt)
+			v = vmax * (D - tt) / r
+		k = clampf(sd / maxf(dist, 0.001), 0.0, 1.0)
+	else:
+		var u: = tt / D
+		k = u * u * (3.0 - 2.0 * u)
+		v = dist / D * 6.0 * u * (1.0 - u)
 	n.global_position = a.lerp(b, k)
 	if n.get("model") != null:
-		if u > 0.0 and u < 1.0:
-			var v: float = a.distance_to(b) / dur * 6.0 * u * (1.0 - u)
-			var want: = bc_dir(a, b)
-			n.model.rotation.y = lerp_angle(n.model.rotation.y, want, 0.18)
-			_walk[n.model] = minf(v, maxf(spd, 1.0))
+		if tt > 0.0 and tt < D:
+			n.model.rotation.y = lerp_angle(n.model.rotation.y, bc_dir(a, b), 0.18)
+			_walk[n.model] = v
 		else:
 			_walk.erase(n.model)
 
@@ -692,11 +710,10 @@ func _cover(n: NPC, down: bool, look: Vector3) -> void :
 	if n == null or not is_instance_valid(n):
 		return
 	# v0.65: siperden çıkınca ayağa kalkıp hedefe doğrulmak yerine diz çökmüş nişan alır (bacak/kalça/omuz eşgüdümlü)
-	var armed: bool = n.model.weapon_id != ""
-	var fire_crouch: bool = (not down) and armed and n.model.pose in ["", "crouch_aim"]
-	n.model.crouch = down or fire_crouch
-	n.model.cover_crouch = down or fire_crouch
-	var next_pose: = "" if down else ("crouch_aim" if fire_crouch else "aim")
+	# v0.69.0: ateş ederken siperin arkasından ayağa kalkar, iki elle nişan alır; ateş bitince yeniden çömelir
+	n.model.crouch = down
+	n.model.cover_crouch = down
+	var next_pose: = "" if down else "aim"
 	if n.model.pose != next_pose:
 		n.model.set_pose(next_pose)
 	n.model.rotation.y = bc_dir(n.global_position, look)
@@ -1083,9 +1100,22 @@ func _run() -> void :
 		if t >= 5.2 and not skid_done[0]:
 			skid_done[0] = true
 			pass  # v0.25.3: Necmi sahnesi lastik sesi kaldırıldı
+	# v0.69.0: araba gelirken Necmi direksiyonda tespih çekiyor, adamları yanında ve arkada oturuyor (görünür)
+	_boss.model.set_weapon("")
+	CarSeats.seat(_car, _boss.model, 0)
+	_boss.model.set_pose("drive_tesbih")
+	for k in men.size():
+		var gm: GangMember = men[k]
+		gm.model.set_weapon("")
+		CarSeats.seat(_car, gm.model, k + 1)
 	_say_clear()
 	if not await _shot(cam_a, Vector3(front.x - 30, 1.0, road_z), cam_a + Vector3(1.5, 0.1, 0), car_stop + Vector3(0, 0.8, 0), 6.2, arrive): return
 	_drive_car(car_stop)
+	# arabadan inip ocağın önüne geçerler (sonraki planda dışarıdalar)
+	CarSeats.unseat(_boss.model)
+	for k in men.size():
+		CarSeats.unseat((men[k] as GangMember).model)
+		(men[k] as GangMember).model.set_weapon("tabanca")
 	if not skid_done[0]:
 		pass  # v0.25.3: Necmi sahnesi lastik sesi kaldırıldı
 

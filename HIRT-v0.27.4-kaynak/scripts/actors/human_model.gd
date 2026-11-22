@@ -1277,8 +1277,8 @@ func _build() -> void :
 		_el_l.add_child(_tesbih)
 		for k in 11:
 			var a2: = k / 11.0 * TAU
-			_add(_tesbih, _sph(0.0085, -1, 6, 4), Vector3(sin(a2) * 0.03, -0.03 - (1.0 - cos(a2)) * 0.04, 0.0), m_bead, Vector3.ZERO, Vector3.ONE, true)
-		_add(_tesbih, _cyl(0.004, 0.004, 0.05, 6), Vector3(0, -0.11, 0.0), _mat("tassel", Color(0.9, 0.75, 0.3)), Vector3.ZERO, Vector3.ONE, true)
+			_add(_tesbih, _sph(0.0085, -1, 6, 4), Vector3(sin(a2) * 0.028, -0.004 - (1.0 - cos(a2)) * 0.042, 0.0), m_bead, Vector3.ZERO, Vector3.ONE, true)
+		_add(_tesbih, _cyl(0.004, 0.004, 0.05, 6), Vector3(0, -0.115, 0.0), _mat("tassel", Color(0.9, 0.75, 0.3)), Vector3.ZERO, Vector3.ONE, true)
 	if look.get("cane", false):
 		var m_cane: = _mat("cane", Color(0.3, 0.17, 0.08), "cloth")
 		_add(_el_r, _cyl(0.014, 0.012, 0.86, 8), Vector3(0, -0.76, 0.06), m_cane)
@@ -2110,7 +2110,7 @@ const HAND_PROFILES: = {
 	# direksiyon
 	"wheel": {"f": [[0.98, 1.08, 0.68], [1.02, 1.12, 0.70], [1.06, 1.14, 0.72], [1.12, 1.16, 0.74]], "t": [0.26, 0.30, 0.38], "sp": 0.0},
 	# tespih: gevşek, boncuk çeken parmaklar
-	"tesbih": {"f": [[0.62, 0.70, 0.44], [0.78, 0.86, 0.52], [0.86, 0.92, 0.56], [0.92, 0.96, 0.60]], "t": [0.34, 0.32, 0.36], "sp": 0.01},
+	"tesbih": {"f": [[0.95, 1.05, 0.62], [1.08, 1.18, 0.70], [1.12, 1.2, 0.72], [1.18, 1.22, 0.74]], "t": [0.22, 0.24, 0.55], "sp": 0.0},
 }
 const FIST_ACTS: = ["punch", "jab", "cross", "hook", "uppercut", "upper2", "haymaker", "body", "heavy", "strike", "counter", "elbow", "parry", "shove"]
 const BAT_ACTS: = ["swing", "swing_back", "bat_chop", "bat_power"]
@@ -2219,6 +2219,11 @@ func _update_hands(delta: float) -> void :
 		var sc: Vector3 = _el_l.global_basis.get_scale()
 		var sway: = 0.035 * sin(_hand_t * 1.7)
 		_tesbih.global_basis = (Basis(hx, Vector3.UP, zz) * Basis(Vector3.RIGHT, sway)).scaled(sc)
+		# halkanın üst boncuğu kıvrık orta parmağın içinde: tespih her pozda elden sarkar, elin altında havada kalmaz
+		var flh: Array = _hand_fingers.get("l", [])
+		if flh.size() > 1 and (flh[1] as Array).size() > 1 and flh[1][1] != null:
+			var tip: Node3D = flh[1][1]
+			_tesbih.global_position = tip.global_position
 
 func animate(speed: float, delta: float, airborne: bool = false) -> void :
 	if _hip_l == null:
@@ -2285,9 +2290,12 @@ func animate(speed: float, delta: float, airborne: bool = false) -> void :
 	# v0.31.0 yürüyüş: adım sıklığı hıza bağlı (ayak kaymaz), genlik yumuşak açılıp kapanır,
 	# kalça salınımı, gövde karşı dönüşü, öne gelen kolda dirsek bükülmesi, koşuda yüksek diz ve öne eğilme, dönüşte yatma
 	var run: = clampf((speed - 3.5) / 3.0, 0.0, 1.0)
-	_amp_s = lerpf(_amp_s, clampf(speed / 5.0, 0.0, 1.0) * 0.7, minf(1.0, delta * 9.0))
+	# v0.69.0: bacak açısı gerçek adım uzunluğundan hesaplanır (eskiden salınım adımın yarısı kadardı → ayaklar kayıyordu)
+	var stride: = lerpf(clampf(0.75 + 0.4 * speed, 0.9, 1.7), 2.6, run)
+	var leg_len: = 0.9 * hs
+	var amp_t: = asin(clampf(stride * 0.25 / maxf(leg_len, 0.3), 0.0, 0.85)) * clampf(speed / 0.9, 0.0, 1.0)
+	_amp_s = lerpf(_amp_s, amp_t, minf(1.0, delta * 9.0))
 	var amp: = _amp_s
-	var stride: = lerpf(1.45, 2.6, run)
 	_phase += delta * ((speed / stride) * TAU if speed > 0.35 else 3.0)
 	var s: = sin(_phase) * amp
 	var c: = cos(_phase) * amp
