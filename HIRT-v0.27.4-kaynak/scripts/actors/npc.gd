@@ -318,6 +318,11 @@ func from_dict(d: Dictionary) -> void :
 
 
 func say(text: String, dur: float = 3.2) -> void :
+	# v0.69.0: sinematik sırasında sokaktaki insanların konuşma balonu ekrana çıkmaz
+	if main != null and main.get("intro") != null and main.intro.active:
+		return
+	if main != null and main.get("cutscene") != null and main.cutscene.active:
+		return
 	bubble.text = text
 	bubble.modulate = Color(1, 1, 1, 1)
 	bubble.visible = true
