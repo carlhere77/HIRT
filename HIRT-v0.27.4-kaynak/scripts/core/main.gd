@@ -2192,13 +2192,13 @@ func _restore_crew() -> void :
 ## ekip içeri girmez; dışarıda bekleyeceği kapı noktasını döndürür. Değilse Vector3.INF.
 ## v0.65: oyuncu evin iç mekânında mı? (ekip durum makinesi bunu tek kaynak olarak kullanır)
 func player_at_home() -> bool:
-	return player != null and world != null and player.global_position.distance_to(InteriorBuilder.HOME_O) < 16.0
+	return player != null and world != null and player.global_position.distance_to(InteriorBuilder.HOME_O) < 19.5
 
 func private_door() -> Vector3:
 	if player == null or world == null:
 		return Vector3.INF
 	var p: Vector3 = player.global_position
-	if p.distance_to(InteriorBuilder.HOME_O) < 16.0 and world.points.has("home_spawn"):
+	if p.distance_to(InteriorBuilder.HOME_O) < 19.5 and world.points.has("home_spawn"):
 		return world.points["home_spawn"]
 	if world.points.has("hirtiye_in_spawn") and p.distance_to(world.points["hirtiye_in_spawn"]) < 14.0:
 		return world.points["hirtiye_door"]

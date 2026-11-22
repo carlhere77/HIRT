@@ -123,8 +123,8 @@ static func tick(main: Node, player: Node, vit: StaminaSystem, delta: float, fig
 			Sfx.play("heartbeat", lerpf(-16.0, -6.0, 1.0 - hp / 35.0), 1.0)
 	else:
 		_hb_t = 0.0
-	if vit.wants_breath(delta, Game.stamina) and player.get("vehicle") == null:
-		Sfx.play("breath_hard" if Game.stamina < 15.0 else "breath", -9.0 if Game.stamina > 15.0 else -5.0, randf_range(0.92, 1.06))
+	# v0.71.0: nefes sesi kaldırıldı (koşarken rüzgar gibi duyuluyordu); yorgunluk zamanlayıcısı işlemeye devam eder
+	vit.wants_breath(delta, Game.stamina)
 	# ortam kısma: kavga + düşük can ya da adrenalin → ortam sesleri kısılır ve boğuklaşır
 	var want: = 0.0
 	if hp < 35.0:

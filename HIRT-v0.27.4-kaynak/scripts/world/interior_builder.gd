@@ -178,25 +178,9 @@ static func build_home(w: WorldBuilder) -> void :
 
 
 
-	sofa(w, o + Vector3(-6.0, 0, -2.2), 3.8, false, Vector3(1, 0, 0), velvet, pillow)
-	sofa(w, o + Vector3(-4.0, 0, -4.5), 2.4, true, Vector3(0, 0, 1), velvet, pillow)
-
-	w.box(Vector3(3.4, 0.012, 2.5), o + Vector3(-3.5, 0.008, -2.1), rug_red, false)
-	w.box(Vector3(3.0, 0.012, 2.1), o + Vector3(-3.5, 0.016, -2.1), rug_blue, false)
-	w.box(Vector3(2.7, 0.012, 1.8), o + Vector3(-3.5, 0.024, -2.1), rug_red, false)
-	for k in 3:
-		w.box(Vector3(0.5, 0.012, 0.5), o + Vector3(-4.4 + k * 0.9, 0.032, -2.1), rug_cream, false, PI * 0.25)
-
-	w.box(Vector3(1.1, 0.06, 0.6), o + Vector3(-3.9, 0.42, -2.2), dark_wood, true)
-	for p in [Vector3(-4.3, 0.2, -2.4), Vector3(-3.5, 0.2, -2.4), Vector3(-4.3, 0.2, -2.0), Vector3(-3.5, 0.2, -2.0)]:
-		w.box(Vector3(0.05, 0.4, 0.05), o + p, dark_wood, false)
+	# v0.71.0: modern salon — L köşe koltuk (TV'ye bakan), iki berjer, alçak mermer orta sehpa, tek büyük halı
+	_modern_living(w, o, white, metal)
 	var tea: = Tex.color_mat(Color(0.62, 0.18, 0.06, 0.85), 0.05)
-	for k in 3:
-		w.cylinder(0.028, 0.08, o + Vector3(-4.2 + k * 0.22, 0.49, -2.1 - (k % 2) * 0.12), tea)
-		w.cylinder(0.045, 0.006, o + Vector3(-4.2 + k * 0.22, 0.452, -2.1 - (k % 2) * 0.12), white)
-	w.cylinder(0.14, 0.04, o + Vector3(-3.6, 0.47, -2.3), white)
-	for k in 6:
-		w.sphere(0.025, o + Vector3(-3.66 + (k % 3) * 0.05, 0.5, -2.33 + (k / 3) * 0.05), Tex.color_mat(Color(0.75, 0.6, 0.35)))
 
 	w.box(Vector3(0.5, 0.5, 1.9), o + Vector3(0.2, 0.25, -1.8), dark_wood)
 	w.box(Vector3(0.06, 0.78, 1.32), o + Vector3(0.25, 1.05, -1.8), Tex.color_mat(Color(0.03, 0.03, 0.035), 0.15, 0.3), false)
@@ -360,17 +344,8 @@ static func _home_warm_pass(w: WorldBuilder, o: Vector3, H: float, white: Materi
 	var oak: = Tex.color_mat(Color(0.62, 0.45, 0.28), 0.6)
 	var warm_glow: = Tex.emissive_mat(Color(1.0, 0.82, 0.55), 1.6)
 	var frame: = Tex.color_mat(Color(0.16, 0.1, 0.07), 0.5)
-	# geniş krem kilim (mevcut halının altında katman) — odayı toparlar
-	w.box(Vector3(4.6, 0.01, 3.4), o + Vector3(-3.3, 0.004, -2.1), cream, false)
-	# kösedeki koltuk + puf (sofanın karşısında, kapı boşluklarından uzak)
-	var ac: = o + Vector3(-5.6, 0, 0.0)
-	w.box(Vector3(0.85, 0.42, 0.8), ac + Vector3(0, 0.21, 0), terracotta)
-	w.box(Vector3(0.85, 0.5, 0.18), ac + Vector3(0, 0.67, 0.31), terracotta)
-	for sx in [-0.4, 0.4]:
-		w.box(Vector3(0.12, 0.28, 0.8), ac + Vector3(sx, 0.56, 0), terracotta)
-	w.cylinder(0.24, 0.34, o + Vector3(-4.7, 0.17, -0.55), olive, true, 0.26)
-	# ayaklı lamba (sıcak ışık)
-	var lp: = o + Vector3(-6.1, 0, -0.55)
+	# ayaklı lamba (sıcak ışık) — v0.71.0: köşe koltuğun ucuna, kapı hattının dışına
+	var lp: = o + Vector3(-6.15, 0, 0.55)
 	w.cylinder(0.16, 0.03, lp + Vector3(0, 0.015, 0), metal)
 	w.cylinder(0.015, 1.5, lp + Vector3(0, 0.78, 0), metal)
 	w.cylinder(0.2, 0.28, lp + Vector3(0, 1.62, 0), warm_glow, false, 0.28)
@@ -388,9 +363,8 @@ static func _home_warm_pass(w: WorldBuilder, o: Vector3, H: float, white: Materi
 		w.box(Vector3(0.14, 0.2 + 0.03 * (k % 3), 0.05), o + Vector3(0.3, 2.05, -2.35 + k * 0.07), Tex.color_mat(Color.from_hsv(0.08 * k, 0.45, 0.5)), false)
 	w.cylinder(0.07, 0.24, o + Vector3(0.3, 2.09, -1.25), terracotta, false, 0.09)
 	# ikinci bitki (pencere köşesi) + küçük yan sehpa
-	_plant(w, o + Vector3(-6.0, 0, -4.55), true)
-	w.cylinder(0.26, 0.5, o + Vector3(-1.9, 0.25, -0.1), oak, true, 0.3)
-	w.cylinder(0.09, 0.14, o + Vector3(-1.9, 0.57, -0.1), white, false, 0.11)
+	w.cylinder(0.22, 0.5, o + Vector3(-1.25, 0.25, -4.55), oak, true, 0.26)   # berjerler arasında yan sehpa
+	w.cylinder(0.08, 0.14, o + Vector3(-1.25, 0.57, -4.55), white, false, 0.1)
 	# tavan kenarı sıcak led şerit (gece/gündüz aynı karakter; gölgesiz, ucuz)
 	w.box(Vector3(6.2, 0.03, 0.05), o + Vector3(-3.3, H - 0.06, -4.93), warm_glow, false)
 	omni(w, o + Vector3(-3.3, H - 0.3, -3.6), 6.5, 0.8, Color(1.0, 0.86, 0.66))
@@ -442,10 +416,10 @@ static func _home_extra_rooms(w: WorldBuilder, o: Vector3, H: float, paint: Mate
 	w.box(Vector3(3.95, 0.2, 6.2), o + Vector3(-8.575, -0.1, -2.0), parquet)
 	w.box(Vector3(3.95, 0.6, 6.2), o + Vector3(-8.575, H + 0.3, -2.0), paint, true)
 	wall(w, o + Vector3(-10.5, 0, -5.0), o + Vector3(-6.5, 0, -5.0), H, paint)
-	wall(w, o + Vector3(-10.5, 0, 1.0), o + Vector3(-6.5, 0, 1.0), H, paint)
-	wall(w, o + Vector3(-10.5, 0, -5.0), o + Vector3(-10.5, 0, 1.0), H, paint)
+	wall(w, o + Vector3(-10.5, 0, 1.0), o + Vector3(-6.5, 0, 1.0), H, paint, [[1.3, 2.3]])   # v0.71.0: spor odası kapısı
+	wall(w, o + Vector3(-10.5, 0, -5.0), o + Vector3(-10.5, 0, 1.0), H, paint, [[5.0, 5.92]])   # v0.71.0: çalışma odası kapısı
 	var cream: = Tex.color_mat(Color(0.95, 0.9, 0.78), 0.9)
-	w.box(Vector3(0.02, H, 5.9), o + Vector3(-10.39, H * 0.5, -2.0), cream, false)
+	w.box(Vector3(0.02, H, 4.9), o + Vector3(-10.39, H * 0.5, -2.5), cream, false)
 	w.box(Vector3(1.0, 0.05, 2.2), room_o + Vector3(0.2, 0.76, 0), dark_wood, true)
 	for lp in [Vector3(-0.42, 0, -1.0), Vector3(0.42, 0, -1.0), Vector3(-0.42, 0, 1.0), Vector3(0.42, 0, 1.0)]:
 		w.box(Vector3(0.06, 0.74, 0.06), room_o + Vector3(0.2, 0.37, 0) + lp, dark_wood, false)
@@ -458,7 +432,7 @@ static func _home_extra_rooms(w: WorldBuilder, o: Vector3, H: float, paint: Mate
 	w.cylinder(0.12, 0.2, room_o + Vector3(0.2, 0.9, 0), Tex.color_mat(Color(0.75, 0.5, 0.3), 0.3, 0.7))
 	w.box(Vector3(0.45, 1.9, 1.6), o + Vector3(-10.2, 0.95, -3.2), dark_wood)
 	w.box(Vector3(0.02, 1.0, 1.4), o + Vector3(-9.96, 1.35, -3.2), Tex.color_mat(Color(0.6, 0.75, 0.85, 0.3), 0.05), false)
-	sofa(w, o + Vector3(-10.0, 0, -0.6), 2.2, false, Vector3(1, 0, 0), velvet, pillow)
+	sofa(w, o + Vector3(-10.0, 0, -1.25), 2.1, false, Vector3(1, 0, 0), velvet, pillow)
 	w.box(Vector3(1.6, 1.2, 0.04), o + Vector3(-8.5, 1.6, -4.97), window_mat, false)
 	w.box(Vector3(1.7, 1.4, 0.02), o + Vector3(-8.5, 1.55, -4.86), tul, false)
 	for sx in [-1.0, 1.0]:
@@ -469,7 +443,223 @@ static func _home_extra_rooms(w: WorldBuilder, o: Vector3, H: float, paint: Mate
 	w.sphere(0.24, room_o + Vector3(0.2, H - 0.45, 0), Tex.emissive_mat(Color(1.0, 0.88, 0.65), 1.3))
 	w.label("MİSAFİR ODASI", o + Vector3(-6.62, 2.35, 0.5), 20, Color(1, 0.88, 0.6), - PI * 0.5, 4)
 	omni(w, room_o + Vector3(0.2, H - 0.6, 0), 6.0, 1.0)
+	_home_new_wing(w, o, H, paint, parquet, dark_wood, white, metal, wood, window_mat, tul)
 
+
+
+## v0.71.0: modern salon. Yerleşim: batı duvarında TV'ye bakan L köşe koltuk (aile oturma noktaları korunur:
+## (-5.9,-2.6), (-5.9,-0.85) ana parçada, (-3.6,-4.4) dönüş parçasında), önünde alçak mermer sehpa ve tek büyük halı,
+## doğu tarafında birbirine dönük iki berjer, TV arkasında ahşap çıtalı duvar paneli. Kapı hatları açık kalır.
+static func _modern_living(w: WorldBuilder, o: Vector3, white: Material, metal: Material) -> void:
+	var fabric: = Tex.color_mat(Color(0.33, 0.34, 0.36), 0.95)        # antrasit kumaş
+	var fabric_d: = Tex.color_mat(Color(0.26, 0.27, 0.29), 0.95)
+	var leg: = Tex.color_mat(Color(0.08, 0.08, 0.09), 0.4, 0.6)
+	var mustard: = Tex.color_mat(Color(0.82, 0.6, 0.2), 0.95)
+	var rust: = Tex.color_mat(Color(0.66, 0.3, 0.18), 0.95)
+	var cream_c: = Tex.color_mat(Color(0.92, 0.89, 0.82), 0.95)
+	var rug_a: = Tex.color_mat(Color(0.78, 0.76, 0.72), 0.98)
+	var rug_b: = Tex.color_mat(Color(0.42, 0.42, 0.44), 0.98)
+	var marble: = Tex.color_mat(Color(0.94, 0.93, 0.91), 0.15)
+	var oak: = Tex.color_mat(Color(0.66, 0.48, 0.3), 0.55)
+	var cognac: = Tex.color_mat(Color(0.55, 0.3, 0.15), 0.55)
+	# halı: açık gri zemin, koyu çerçeve
+	w.box(Vector3(3.9, 0.01, 3.1), o + Vector3(-3.75, 0.006, -2.05), rug_b, false)
+	w.box(Vector3(3.6, 0.01, 2.8), o + Vector3(-3.75, 0.012, -2.05), rug_a, false)
+	# L köşe koltuk: ana parça (x -6.33…-5.38, z -3.98…-0.1) TV'ye (+x) bakar; dönüş (z -4.93…-3.98) +z'ye bakar
+	_sectional_piece(w, o + Vector3(-5.855, 0, -2.04), 3.88, false, Vector3(1, 0, 0), fabric, fabric_d, leg)
+	_sectional_piece(w, o + Vector3(-4.9, 0, -4.455), 3.0, true, Vector3(0, 0, 1), fabric, fabric_d, leg)
+	# dekor yastıklar (hardal / kiremit / krem), sırt minderlerine yaslı
+	var cush: = [[Vector3(-6.12, 0.72, -3.2), rust], [Vector3(-6.12, 0.72, -1.5), mustard], [Vector3(-6.12, 0.72, -0.55), cream_c]]
+	for c in cush:
+		w.box(Vector3(0.14, 0.38, 0.42), o + (c[0] as Vector3), c[1], false)
+	for c in [[Vector3(-5.6, 0.72, -4.7), cream_c], [Vector3(-4.3, 0.72, -4.7), mustard]]:
+		w.box(Vector3(0.42, 0.38, 0.14), o + (c[0] as Vector3), c[1], false)
+	# alçak orta sehpa: mermer üst, siyah metal çerçeve (yükseklik 0.38)
+	var ct: = o + Vector3(-3.9, 0, -2.1)
+	w.box(Vector3(1.3, 0.04, 0.72), ct + Vector3(0, 0.38, 0), marble, true)
+	for lx in [-0.6, 0.6]:
+		w.box(Vector3(0.03, 0.36, 0.66), ct + Vector3(lx, 0.18, 0), leg, false)
+	w.box(Vector3(1.2, 0.02, 0.6), ct + Vector3(0, 0.12, 0), oak, false)   # alt raf
+	var tea: = Tex.color_mat(Color(0.62, 0.18, 0.06, 0.85), 0.05)
+	for k in 3:
+		w.cylinder(0.028, 0.08, ct + Vector3(-0.3 + k * 0.22, 0.44, (k % 2) * 0.12 - 0.06), tea)
+		w.cylinder(0.045, 0.006, ct + Vector3(-0.3 + k * 0.22, 0.403, (k % 2) * 0.12 - 0.06), white)
+	w.cylinder(0.14, 0.03, ct + Vector3(0.35, 0.415, -0.1), white)
+	for k in 6:
+		w.sphere(0.025, ct + Vector3(0.29 + (k % 3) * 0.05, 0.44, -0.13 + (k / 3) * 0.05), Tex.color_mat(Color(0.75, 0.6, 0.35)))
+	# iki modern berjer (konyak deri, metal ayak) sehpaya dönük
+	_lounge_chair(w, o + Vector3(-1.75, 0, -4.15), ct, cognac, leg)
+	_lounge_chair(w, o + Vector3(-1.85, 0, -0.15), ct, cognac, leg)
+	# TV arkası dikey ahşap çıta paneli (mutfak kapısına değmez: z -2.95…-0.65)
+	w.box(Vector3(0.03, 2.4, 2.3), o + Vector3(0.44, 1.2, -1.8), Tex.color_mat(Color(0.18, 0.13, 0.1), 0.6), false)
+	for k in 16:
+		w.box(Vector3(0.03, 2.4, 0.07), o + Vector3(0.41, 1.2, -2.9 + k * 0.147), oak, false)
+
+static func _sectional_piece(w: WorldBuilder, c: Vector3, length: float, along_x: bool, facing: Vector3, fabric: Material, fabric_d: Material, leg: Material) -> void:
+	var depth: = 0.95
+	var L: = func(a: float, b: float) -> Vector3: return Vector3(a, 0, b) if along_x else Vector3(b, 0, a)   # (uzunluk, derinlik) → dünya
+	var side: = Vector3(1, 0, 0) if along_x else Vector3(0, 0, 1)
+	# taban (yerden 0.1 yukarıda, ince siyah ayaklar)
+	var base: Vector3 = L.call(length, depth - 0.05)
+	w.box(Vector3(base.x, 0.16, base.z), c + Vector3(0, 0.18, 0) - facing * 0.025, fabric_d)
+	for a in [-length * 0.5 + 0.08, length * 0.5 - 0.08]:
+		for b in [-0.36, 0.36]:
+			w.box(Vector3(0.04, 0.1, 0.04), c + side * a + facing * b + Vector3(0, 0.05, 0), leg, false)
+	# oturma minderleri (eşit bölmeler, aralarında 1 cm derz)
+	var n: = maxi(2, int(round(length / 0.95)))
+	var seg: = length / n
+	for k in n:
+		var off: = - length * 0.5 + seg * (k + 0.5)
+		var sz: Vector3 = L.call(seg - 0.012, depth - 0.25)
+		w.box(Vector3(sz.x, 0.16, sz.z), c + side * off + facing * 0.1 + Vector3(0, 0.34, 0), fabric, false)
+		var bz: Vector3 = L.call(seg - 0.012, 0.2)
+		w.box(Vector3(bz.x, 0.4, bz.z), c + side * off - facing * 0.33 + Vector3(0, 0.62, 0), fabric, false)
+	# ince sırt gövdesi (çarpışma)
+	var bk: Vector3 = L.call(length, 0.14)
+	w.box(Vector3(bk.x, 0.62, bk.z), c - facing * 0.41 + Vector3(0, 0.41, 0), fabric_d)
+
+static func _lounge_chair(w: WorldBuilder, p: Vector3, look_at_p: Vector3, leather: Material, leg: Material) -> void:
+	var d: = (look_at_p - p)
+	d.y = 0.0
+	d = d.normalized()
+	var yaw: = atan2(d.x, d.z)
+	var b: = Basis(Vector3.UP, yaw)
+	w.box(Vector3(0.72, 0.14, 0.7), p + Vector3(0, 0.32, 0), leather, true, yaw)
+	w.box(Vector3(0.72, 0.5, 0.12), p + b * Vector3(0, 0.62, -0.32), leather, false, yaw)
+	for sx in [-0.34, 0.34]:
+		w.box(Vector3(0.05, 0.2, 0.62), p + b * Vector3(sx, 0.48, 0.0), leather, false, yaw)
+		for sz in [-0.28, 0.28]:
+			w.box(Vector3(0.03, 0.25, 0.03), p + b * Vector3(sx, 0.125, sz), leg, false, yaw)
+	w.box(Vector3(0.62, 0.08, 0.58), p + b * Vector3(0, 0.43, 0.03), Tex.color_mat(Color(0.62, 0.36, 0.2), 0.6), false, yaw)
+
+
+## v0.71.0: evin yeni kanadı — spor odası (misafir odasının güneyi), çalışma odası (batısı) ve oyun odası (köşe).
+## Hepsine kapıdan girilir; kat planı: x -16.5…-6.5, z -5…5 (misafir odası hariç).
+static func _home_new_wing(w: WorldBuilder, o: Vector3, H: float, paint: Material, parquet: Material, dark_wood: Material,
+		white: Material, metal: Material, wood: Material, window_mat: Material, tul: Material) -> void:
+	var sage: = Tex.color_mat(Color(0.8, 0.84, 0.78), 0.9)
+	var navy: = Tex.color_mat(Color(0.2, 0.25, 0.36), 0.9)
+	var greige: = Tex.color_mat(Color(0.86, 0.83, 0.78), 0.9)
+	var rubber: = Tex.color_mat(Color(0.12, 0.12, 0.13), 0.95)
+	var black: = Tex.color_mat(Color(0.07, 0.07, 0.08), 0.4, 0.5)
+	var red: = Tex.color_mat(Color(0.7, 0.08, 0.06), 0.6)
+	var felt: = Tex.color_mat(Color(0.08, 0.38, 0.22), 0.95)
+	var mirror: = Tex.color_mat(Color(0.62, 0.68, 0.72), 0.12, 0.35)
+	var leather: = Tex.color_mat(Color(0.35, 0.18, 0.1), 0.55)
+	# zemin + tavan
+	w.box(Vector3(6.15, 0.2, 10.2), o + Vector3(-13.5, -0.1, 0.0), parquet)
+	w.box(Vector3(6.15, 0.6, 10.2), o + Vector3(-13.5, H + 0.3, 0.0), paint, true)
+	w.box(Vector3(4.1, 0.2, 4.15), o + Vector3(-8.5, -0.1, 3.05), parquet)
+	w.box(Vector3(4.1, 0.6, 4.15), o + Vector3(-8.5, H + 0.3, 3.05), paint, true)
+	# dış duvarlar
+	wall(w, o + Vector3(-16.5, 0, -5.0), o + Vector3(-10.5, 0, -5.0), H, paint)
+	wall(w, o + Vector3(-16.5, 0, 5.0), o + Vector3(-6.5, 0, 5.0), H, paint)
+	wall(w, o + Vector3(-16.5, 0, -5.0), o + Vector3(-16.5, 0, 5.0), H, paint)
+	# iç duvarlar: çalışma | oyun (z = 1, kapı x -12.0…-11.1); spor | oyun (x = -10.5, kapı z 2.6…3.5)
+	wall(w, o + Vector3(-16.5, 0, 1.0), o + Vector3(-10.5, 0, 1.0), H, paint, [[4.5, 5.4]])
+	wall(w, o + Vector3(-10.5, 0, 1.0), o + Vector3(-10.5, 0, 5.0), H, paint, [[1.6, 2.5]])
+	var trim: = Tex.color_mat(Color(0.95, 0.94, 0.9), 0.5)
+	door_frame(w, o + Vector3(-10.5, 0, 1.0), o + Vector3(-6.5, 0, 1.0), 1.3, 2.3, 0.15, trim)
+	door_frame(w, o + Vector3(-10.5, 0, -5.0), o + Vector3(-10.5, 0, 1.0), 5.0, 5.92, 0.15, trim)
+	door_frame(w, o + Vector3(-16.5, 0, 1.0), o + Vector3(-10.5, 0, 1.0), 4.5, 5.4, 0.15, trim)
+	door_frame(w, o + Vector3(-10.5, 0, 1.0), o + Vector3(-10.5, 0, 5.0), 1.6, 2.5, 0.15, trim)
+
+	# ---- SPOR ODASI (x -10.5…-6.5, z 1…5): kauçuk zemin, kum torbası, sehpa + halter, dambıl rafı, ayna duvarı
+	w.box(Vector3(3.8, 0.02, 3.8), o + Vector3(-8.5, 0.012, 3.0), rubber, false)
+	w.box(Vector3(3.6, 1.9, 0.03), o + Vector3(-8.5, 1.25, 4.9), mirror, false)
+	w.cylinder(0.01, 0.9, o + Vector3(-7.4, H - 0.45, 3.4), metal)
+	w.cylinder(0.19, 1.0, o + Vector3(-7.4, 1.4, 3.4), red, true)
+	w.cylinder(0.2, 0.06, o + Vector3(-7.4, 1.92, 3.4), black)
+	var bc: = o + Vector3(-9.4, 0, 2.6)
+	w.box(Vector3(0.32, 0.08, 1.2), bc + Vector3(0, 0.45, 0), black, true)
+	w.box(Vector3(0.06, 0.42, 0.06), bc + Vector3(0, 0.21, -0.45), metal, false)
+	w.box(Vector3(0.06, 0.42, 0.06), bc + Vector3(0, 0.21, 0.45), metal, false)
+	for sx in [-0.45, 0.45]:
+		w.box(Vector3(0.05, 1.1, 0.05), bc + Vector3(sx, 0.55, -0.55), metal, false)
+	w.box(Vector3(1.6, 0.03, 0.03), bc + Vector3(0, 1.05, -0.5), metal, false)
+	for sx in [-0.7, 0.7]:
+		w.box(Vector3(0.05, 0.36, 0.36), bc + Vector3(sx, 1.05, -0.5), black, false)
+	var rk: = o + Vector3(-10.15, 0, 4.0)
+	w.box(Vector3(0.45, 0.7, 1.4), rk + Vector3(0, 0.35, 0), black, true)
+	for k in 5:
+		for sz in [-0.08, 0.08]:
+			w.cylinder(0.05 + k * 0.006, 0.08, rk + Vector3(0.0, 0.76, -0.55 + k * 0.27 + sz), black)
+	w.box(Vector3(0.6, 0.01, 1.8), o + Vector3(-7.4, 0.026, 1.9), Tex.color_mat(Color(0.25, 0.45, 0.6), 0.9), false)   # yoga matı
+	w.label("SPOR ODASI", o + Vector3(-8.7, 2.35, 1.1), 20, Color(1, 0.85, 0.5), 0.0, 4)
+	omni(w, o + Vector3(-8.5, H - 0.4, 3.0), 5.5, 1.1, Color(0.95, 0.97, 1.0))
+
+	# ---- ÇALIŞMA ODASI (x -16.5…-10.5, z -5…1): kitaplık duvarı, masa, deri koltuk, pencere
+	w.box(Vector3(0.02, H, 5.8), o + Vector3(-16.41, H * 0.5, -2.0), navy, false)
+	for k in 4:
+		var sx: = -15.95
+		var sz: = -4.3 + k * 1.1
+		# açık kitaplık: arka pano + yan dikmeler (kitaplar önden görünür), çarpışma tek ince kutu
+		w.box(Vector3(0.03, 2.3, 1.05), o + Vector3(sx - 0.185, 1.15, sz), dark_wood, true)
+		for ez in [-0.51, 0.51]:
+			w.box(Vector3(0.4, 2.3, 0.03), o + Vector3(sx, 1.15, sz + ez), dark_wood, false)
+		w.box(Vector3(0.4, 0.03, 1.05), o + Vector3(sx, 2.29, sz), dark_wood, false)
+		for r in 5:
+			w.box(Vector3(0.36, 0.02, 1.0), o + Vector3(sx + 0.02, 0.25 + r * 0.45, sz), dark_wood, false)
+			for b in 7:
+				var hh: = 0.26 + 0.06 * float((b + r + k) % 3)
+				w.box(Vector3(0.24, hh, 0.09), o + Vector3(sx + 0.06, 0.26 + r * 0.45 + hh * 0.5, sz - 0.4 + b * 0.13), Tex.color_mat(Color.from_hsv(fmod(0.07 * (b + 2 * r + k), 1.0), 0.45, 0.32 + 0.1 * (b % 2))), false)
+	var dk: = o + Vector3(-13.5, 0, -4.35)
+	w.box(Vector3(1.6, 0.05, 0.75), dk + Vector3(0, 0.75, 0), wood, true)
+	for sx in [-0.75, 0.75]:
+		w.box(Vector3(0.05, 0.73, 0.7), dk + Vector3(sx, 0.365, 0), black, false)
+	w.box(Vector3(0.55, 0.34, 0.03), dk + Vector3(0.2, 1.0, -0.2), black, false)
+	w.box(Vector3(0.5, 0.29, 0.01), dk + Vector3(0.2, 1.0, -0.18), Tex.emissive_mat(Color(0.4, 0.55, 0.8), 0.7), false)
+	w.box(Vector3(0.42, 0.02, 0.14), dk + Vector3(0.2, 0.785, 0.15), black, false)
+	w.cylinder(0.01, 0.42, dk + Vector3(-0.6, 0.98, -0.15), metal)
+	w.cylinder(0.1, 0.12, dk + Vector3(-0.6, 1.22, -0.1), Tex.emissive_mat(Color(1.0, 0.88, 0.65), 1.2), false, 0.05)
+	w.box(Vector3(0.5, 0.08, 0.5), dk + Vector3(0, 0.48, 0.65), black, false)
+	w.box(Vector3(0.5, 0.55, 0.08), dk + Vector3(0, 0.8, 0.9), black, false)
+	w.cylinder(0.03, 0.4, dk + Vector3(0, 0.22, 0.65), metal)
+	w.box(Vector3(1.8, 1.25, 0.04), o + Vector3(-13.5, 1.6, -4.97), window_mat, false)
+	w.box(Vector3(1.9, 1.4, 0.02), o + Vector3(-13.5, 1.6, -4.86), tul, false)
+	_lounge_chair(w, o + Vector3(-12.0, 0, -1.6), o + Vector3(-15.0, 0, -1.3), leather, black)
+	w.box(Vector3(2.4, 0.01, 1.8), o + Vector3(-13.6, 0.01, -1.6), Tex.color_mat(Color(0.55, 0.15, 0.12), 0.95), false)
+	w.box(Vector3(2.1, 0.01, 1.5), o + Vector3(-13.6, 0.016, -1.6), greige, false)
+	_plant(w, o + Vector3(-11.0, 0, -4.5), true)
+	w.label("ÇALIŞMA ODASI", o + Vector3(-10.62, 2.35, 0.46), 18, Color(1, 0.88, 0.6), - PI * 0.5, 4)
+	omni(w, o + Vector3(-13.5, H - 0.4, -2.0), 6.0, 1.0)
+
+	# ---- OYUN ODASI (x -16.5…-10.5, z 1…5): bilardo masası, langırt, dart, bar tabureleri
+	w.box(Vector3(0.02, H, 3.9), o + Vector3(-16.41, H * 0.5, 3.0), sage, false)
+	var pt: = o + Vector3(-13.6, 0, 3.0)
+	w.box(Vector3(2.4, 0.18, 1.35), pt + Vector3(0, 0.74, 0), dark_wood, true)
+	w.box(Vector3(2.2, 0.02, 1.15), pt + Vector3(0, 0.84, 0), felt, false)
+	for lx in [-1.0, 1.0]:
+		for lz in [-0.5, 0.5]:
+			w.box(Vector3(0.14, 0.66, 0.14), pt + Vector3(lx, 0.33, lz), dark_wood, false)
+	for px in [-1.1, 0.0, 1.1]:
+		for pz in [-0.58, 0.58]:
+			w.cylinder(0.045, 0.02, pt + Vector3(px, 0.85, pz), black)
+	for k in 9:
+		w.sphere(0.028, pt + Vector3(0.45 + (k % 3) * 0.05, 0.88, -0.06 + (k / 3) * 0.05), Tex.color_mat(Color.from_hsv(k * 0.11, 0.8, 0.85), 0.2))
+	w.sphere(0.028, pt + Vector3(-0.6, 0.88, 0), white)
+	w.box(Vector3(1.5, 0.02, 0.02), pt + Vector3(0.1, 0.87, 0.35), wood, false, 0.15)
+	var fz: = o + Vector3(-11.5, 0, 4.35)
+	w.box(Vector3(1.2, 0.25, 0.7), fz + Vector3(0, 0.82, 0), wood, true)
+	w.box(Vector3(1.1, 0.02, 0.6), fz + Vector3(0, 0.93, 0), felt, false)
+	for lx in [-0.5, 0.5]:
+		w.box(Vector3(0.08, 0.7, 0.08), fz + Vector3(lx, 0.35, 0), wood, false)
+	for k in 6:
+		w.cylinder(0.008, 0.9, fz + Vector3(-0.45 + k * 0.18, 0.94, 0), metal)
+	rot_x_disc(w, 0.22, o + Vector3(-14.2, 1.7, 4.95), black, 0.03)
+	rot_x_disc(w, 0.18, o + Vector3(-14.2, 1.7, 4.93), Tex.color_mat(Color(0.9, 0.85, 0.7)), 0.01)
+	rot_x_disc(w, 0.06, o + Vector3(-14.2, 1.7, 4.925), red, 0.01)
+	for k in 3:
+		var sp: = o + Vector3(-15.9, 0, 1.8 + k * 0.6)
+		w.cylinder(0.18, 0.04, sp + Vector3(0, 0.72, 0), leather)
+		w.cylinder(0.03, 0.7, sp + Vector3(0, 0.36, 0), metal)
+	w.box(Vector3(0.45, 1.0, 2.0), o + Vector3(-16.2, 0.5, 2.4), dark_wood, true)   # bar tezgâhı
+	w.box(Vector3(0.5, 0.04, 2.05), o + Vector3(-16.18, 1.02, 2.4), Tex.color_mat(Color(0.2, 0.2, 0.22), 0.2), false)
+	w.label("OYUN ODASI", o + Vector3(-15.6, 2.25, 4.93), 26, Color(1.0, 0.3, 0.6), PI, 5)
+	w.label("OYUN ODASI", o + Vector3(-11.55, 2.35, 0.92), 18, Color(1, 0.88, 0.6), PI, 4)
+	omni(w, o + Vector3(-13.6, H - 0.5, 3.0), 6.0, 1.15, Color(1.0, 0.9, 0.8))
+	omni(w, o + Vector3(-15.6, 2.2, 4.6), 2.5, 0.6, Color(1.0, 0.3, 0.6))
+	w.safe_zones.append([o + Vector3(-12.0, 0, 0.0), 7.0])
 
 ## v0.44.0: Emniyet Müdürlüğü 4 katlı yeni bina. Zemin katta iki araç bölmesi (içinde ekip otosu ve Özel
 ## Harekât zırhlısı), ortada iki kat yüksekliğinde cam giriş holü ve saçak, üstte taş çerçeveli cam bantlı

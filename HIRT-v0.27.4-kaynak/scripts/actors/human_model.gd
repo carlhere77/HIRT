@@ -1693,6 +1693,8 @@ func _build_sanayi_portrait() -> void :
 			_add(el, _box(Vector3(0.022, 0.009, 0.003)), Vector3(sx * 0.022, yy, 0.035), ink, Vector3(0, 0, sx * (0.2 if i % 2 == 0 else -0.23)), Vector3.ONE, true)
 
 
+const KNIFE_GRIP: = Vector3(-0.024, -0.05, 0.0)
+
 func set_weapon(id: String) -> void :
 	if id == weapon_id or hand_r == null:
 		return
@@ -1717,6 +1719,9 @@ func set_weapon(id: String) -> void :
 			mi.transform = xf
 			if wm["muzzle"] != Vector3.INF:
 				muz = xf * (wm["muzzle"] as Vector3)
+		elif id == "bicak":
+			# v0.71.0: bıçak sapı kıvrılan parmakların içinden geçer (eklem hattı boyunca), namlu başparmak tarafından öne çıkar
+			mi.transform = Transform3D(Basis(Vector3.RIGHT, - PI * 0.5), KNIFE_GRIP)
 		hand_r.add_child(mi)
 	if muz != Vector3.INF:
 		muzzle = Marker3D.new()

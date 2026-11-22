@@ -173,6 +173,12 @@ func _try_start(tok: String) -> void:
 			return
 	if not knows(a.id) and a.unlock != "":
 		a = CombatDB.attack(dm)
+	# v0.71.0: elde bıçak varken yumruk kombosu çözülse bile yalnızca bıçak hareketi yapılır
+	if _knife() and a != null and a.kind != "knife" and tok in ["L", "HK", "UC", "H"]:
+		a = CombatDB.attack(dm)
+		r = {"move": dm, "bonus": 0.0, "combo": "", "cont": false}
+		if a == null or a.kind != "knife":
+			return
 	# dayanıklılık
 	var cost: float = a.stamina * combo.stamina_mult() * (1.0 + vit.fatigue * 0.3)
 	if Game.stamina < cost * 0.4:
