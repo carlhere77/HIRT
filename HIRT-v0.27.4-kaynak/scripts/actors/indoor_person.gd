@@ -95,6 +95,8 @@ func is_present() -> bool:
 	return visible and current != "away"
 
 func say(text: String, dur: float = 3.5) -> void :
+	if Engine.has_meta("hirt_trailer"):
+		return
 	# v0.69.0: sinematik sırasında arka plandaki kişilerin konuşma balonu çıkmaz (oyuncunun yüzüne biniyordu)
 	var mn: Node = get_tree().current_scene if is_inside_tree() else null
 	if mn != null and mn.get("intro") != null and mn.intro.active:

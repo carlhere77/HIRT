@@ -43,6 +43,7 @@ var _story_anchor_t: = 0.0
 var side: SideMissions
 var family: Family
 var fx: CombatFX
+var trailer: Node = null
 var realestate: RealEstate
 var business: Business
 var rivals: Node
@@ -370,6 +371,13 @@ func _ready() -> void :
 			_boot_probe()
 	if bg_warm:
 		await _bg_warmup()
+	if TrailerDirector.requested():
+		# v0.70.0: fragman çekim modu (HIRT_Fragman_Cek.bat → -- --trailer)
+		trailer = TrailerDirector.new()
+		trailer.name = "FragmanYonetmeni"
+		add_child(trailer)
+		trailer.start(self)
+		return
 	if pending == "" and DisplayServer.get_name() != "headless" and not Settings.get_v("auto_quality_done") and not _started:
 		_auto_quality()
 
@@ -827,6 +835,8 @@ func _boot_probe() -> void :
 ## v0.69.0: ara sahnelerde (açılış, görev sinematikleri) ve hastane içinde fon müziği hiç çalmaz
 func _music_blocked() -> bool:
 	if intro != null and intro.active:
+		return true
+	if Engine.has_meta("hirt_trailer"):
 		return true
 	if cutscene != null and cutscene.active:
 		return true
@@ -3017,7 +3027,7 @@ func _update_waypoint_beam() -> void :
 		_wp_beam.material_override = m
 		_wp_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(_wp_beam)
-	_wp_beam.visible = wp != Vector3.INF and player.global_position.x < 200.0 and not Game.has_meta("cutscene")
+	_wp_beam.visible = wp != Vector3.INF and player.global_position.x < 200.0 and not Game.has_meta("cutscene") and not Engine.has_meta("hirt_trailer")
 	if _wp_beam.visible:
 		_wp_beam.global_position = wp + Vector3(0, 15.0, 0)
 

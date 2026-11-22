@@ -560,6 +560,9 @@ func slot_path(slot: int) -> String:
 	return ("user://demo_kayit_%d.json" if DemoGate.enabled() else "user://kayit_%d.json") % slot
 
 func save_game(player_pos: Vector3, slot: int = -1) -> void :
+	# v0.70.0: fragman çekimi sırasında oyuncunun kayıt dosyalarına asla yazılmaz
+	if Engine.has_meta("hirt_trailer"):
+		return
 	if slot < 0:
 		slot = current_slot
 	var data: = {

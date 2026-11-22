@@ -34,6 +34,11 @@ func _ready() -> void :
 	add_child(overlay)
 	overlay.add_child(_progress_label)
 	call_deferred("_prepare_lobby")
+	if TrailerDirector.requested():
+		# v0.70.0: fragman çekim modu — lobide tıklama beklemeden yeni oyuna geç (kayıt yazılmaz, intro yok)
+		Engine.set_meta("hirt_trailer", true)
+		Settings.set_v("intro_cine", false, false)
+		_start.call_deferred("new")
 	if OS.has_environment("HIRT_DEMO_CHECK"):
 		print("DEMO_ACTIVE ", DemoGate.enabled())
 	if OS.has_environment("HIRT_FAST_BOOT_PROBE"):

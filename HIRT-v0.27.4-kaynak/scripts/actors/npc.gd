@@ -318,6 +318,8 @@ func from_dict(d: Dictionary) -> void :
 
 
 func say(text: String, dur: float = 3.2) -> void :
+	if Engine.has_meta("hirt_trailer"):
+		return
 	# v0.69.0: sinematik sırasında sokaktaki insanların konuşma balonu ekrana çıkmaz
 	if main != null and main.get("intro") != null and main.intro.active:
 		return

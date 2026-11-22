@@ -1,0 +1,27 @@
+HIRT - STEAM FRAGMANI PAKETI (v0.70.0)
+======================================
+
+Bu klasor oyunun fragmanini OYUNUN KENDI MOTORUNDA, gercek oynanistan ceker ve kurgular.
+Yapay zeka videosu kullanilmaz. Kayit dosyalarina dokunulmaz (fragman modunda kayit kapali).
+
+KURULUM
+1) Bu "HIRT_Fragman" klasorunu oyun klasorunun (HIRT.exe'nin oldugu yer) icine koyun.
+2) Kurgu icin bir kez kurun (ucretsiz):
+   - FFmpeg : https://www.gyan.dev/ffmpeg/builds/  ("release essentials" zip, bin klasorunu PATH'e ekleyin)
+   - Python 3 : https://www.python.org/downloads/  (kurarken "Add to PATH" isaretleyin)
+     sonra komut isteminde:  python -m pip install pillow numpy scipy
+
+CEKIM
+- HIRT_Fragman_Cek.bat dosyasina cift tiklayin.
+- Oyun acilir, 13 cekimi kendi oynatir (pencereye dokunmayin), biter ve kapanir.
+- Ardindan kurgu calisir:  cikti\HIRT_Fragman_1080p60.mp4
+- Kayit cozunurlugu ekran cozunurlugunuzdur; kurgu 1920x1080 60 FPS'e olcekler.
+
+DOSYALAR
+- fragman_kurgu.py  : FFmpeg kurgu otomasyonu (kesim, renk, serit, logo, muzik, anlatim, -14 LUFS)
+- muzik_sentez.py   : ozgun fragman muzigi (kodla sentez, telifsiz; kesimlere gore bestelenir)
+- ses\anlatim_a1..a5.mp3 : ElevenLabs anlatim (Kaba Dayi sesi)
+
+TEK CEKIM DENEMEK
+  HIRT.exe --main-pack HIRT.pck -- --trailer --trailer-shot=06_dovus
+  HIRT.exe --main-pack HIRT.pck -- --trailer --trailer-stills   (her cekimden bir kare: %APPDATA%\HIRT\fragman)

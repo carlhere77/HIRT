@@ -1,0 +1,309 @@
+class_name TrailerShots
+extends RefCounted
+## HIRT 60 sn Steam fragmanı — otomatik çekim senaryoları (Trailer Director bunları sırayla oynatır).
+## Her çekim: id, dur (sn), hour (oyun saati), setup(dir), update(dir, t), cam [[u, konum, bakış, fov]],
+## slow [t0, t1, ölçek] (yavaş çekim), shake (sarsıntı), handheld (el kamerası titremesi).
+## Yalnızca oyunda gerçekten olan mekanikler: mahalle, çay ocağı, cami, karakterler, yakın dövüş,
+## silahlı çatışma, polis arabaları/siren, araç sürüşü, ekip.
+
+static func V(x: float, y: float, z: float) -> Vector3:
+	return Vector3(x, y, z)
+
+static func yaw_to(a: Vector3, b: Vector3) -> float:
+	return atan2(b.x - a.x, b.z - a.z)
+
+static func look_of(d, id: String) -> Dictionary:
+	var n: NPC = d.main.npc_by_id(id)
+	if n != null and n.model != null:
+		return (n.model.look as Dictionary).duplicate(true)
+	return {}
+
+static func list() -> Array:
+	return [
+		# ---- 0–10 sn: MAHALLE ATMOSFERİ
+		{"id": "01_kus_bakisi", "dur": 5.0, "hour": 7.4, "setup": TrailerShots.s_atmos, "handheld": 0.0,
+			"cam": [[0.0, V(-98, 36, 52), V(-31, 0, 8), 50.0], [1.0, V(-56, 17, 30), V(-32, 2, 8), 48.0]]},
+		{"id": "02_cay_ocagi", "dur": 3.6, "hour": 8.3, "setup": TrailerShots.s_cay,
+			"cam": [[0.0, V(-24.2, 1.5, 11.0), V(-33, 1.15, 19.0), 52.0], [1.0, V(-26.6, 1.38, 12.3), V(-33.5, 1.2, 19.5), 46.0]]},
+		{"id": "03_minare", "dur": 3.4, "hour": 17.6, "setup": TrailerShots.s_atmos,
+			"cam": [[0.0, V(21, 3.0, -97), V(43, 19, -118), 50.0], [1.0, V(23, 2.6, -99), V(36, 4.5, -122), 50.0]]},
+		# ---- 10–20 sn: KARAKTER VE HİKÂYE
+		{"id": "04_hirt_yuruyus", "clear": [V(-50, 0, 6), 22.0], "clear_npc": true, "dur": 4.8, "hour": 17.9, "setup": TrailerShots.s_walk, "update": TrailerShots.u_walk, "handheld": 0.015,
+			# takip: Hırt'ın önünde, alçak açı (yerel +z = yürüyüş yönü)
+			"cam": [[0.0, V(-1.1, 0.8, 3.8), V(0.0, 1.35, 0.0), 42.0], [1.0, V(0.8, 0.66, 3.0), V(0.0, 1.62, 0.0), 39.0]]},
+		{"id": "05_necmi", "dur": 4.2, "hour": 17.85, "exposure": 1.15, "setup": TrailerShots.s_necmi,
+			"cam": [[0.0, V(-27.5, 0.55, 2.8), V(-22, 1.55, 6.6), 40.0], [1.0, V(-25.2, 0.7, 4.2), V(-22, 1.65, 6.6), 30.0]]},
+		# ---- 20–35 sn: DÖVÜŞ VE ÇATIŞMA
+		{"id": "06_dovus", "clear": [V(-12, 0, 3), 20.0], "dur": 7.0, "hour": 17.95, "exposure": 1.3, "setup": TrailerShots.s_fight, "update": TrailerShots.u_fight,
+			"slow": [3.1, 4.3, 0.3], "shake": 0.01, "follow_yaw": false,
+			# Hırt'ı takip eden yan kamera (dünya eksenli göreli konum; rakipler +z yönünde)
+			"cam": [[0.0, V(3.6, 1.05, -1.2), V(0, 1.15, 1.1), 48.0], [0.5, V(3.1, 0.85, -0.7), V(0, 1.2, 1.2), 42.0], [1.0, V(-3.4, 1.55, -2.8), V(0, 1.1, 1.0), 46.0]]},
+		{"id": "07_silah", "clear": [V(-12, 0, -3), 22.0], "dur": 4.2, "hour": 18.05, "exposure": 1.3, "setup": TrailerShots.s_guns, "update": TrailerShots.u_guns, "shake": 0.015,
+			# rakip tarafından alçak ön-yan açı: yüzler, namlu alevleri kameraya doğru
+			"cam": [[0.0, V(-9.2, 1.2, -6.9), V(-4.4, 1.4, -4.4), 38.0], [1.0, V(-8.6, 1.05, -7.6), V(-4.4, 1.4, -4.5), 33.0]]},
+		# ---- 35–45 sn: POLİS VE KOVALAMACA
+		{"id": "08_kovalamaca", "clear": [V(-30, 0, 0), 130.0], "dur": 5.4, "hour": 20.3, "setup": TrailerShots.s_chase, "update": TrailerShots.u_chase, "ease": false, "handheld": 0.03,
+			# arabanın önünde, geriye bakan takip kamerası: kahraman araba önde, polisler arkasında görünür (yerel -z = ileri)
+			"cam": [[0.0, V(-3.0, 1.0, -8.0), V(0, 0.9, 5.0), 48.0], [1.0, V(-2.2, 1.6, -6.2), V(0, 0.9, 6.0), 52.0]]},
+		{"id": "09_kovalamaca_on", "clear": [V(50, 0, 0), 60.0], "dur": 3.4, "hour": 20.3, "setup": TrailerShots.s_chase2, "update": TrailerShots.u_chase2, "handheld": 0.04,
+			"cam": [[0.0, V(48, 0.45, 1.8), V(20, 0.9, -3), 50.0], [1.0, V(48, 0.45, 1.8), V(78, 0.8, -3), 46.0]]},
+		# ---- 45–55 sn: HIZLI MONTAJ
+		{"id": "10_agir_yumruk", "clear": [V(-12, 0, 2), 15.0], "dur": 2.6, "hour": 21.0, "setup": TrailerShots.s_haymaker, "update": TrailerShots.u_haymaker,
+			"slow": [0.9, 2.0, 0.25], "shake": 0.0,
+			"follow_yaw": false,
+			# yandan profil: yumruğun tüm yayı görünür (Hırt'a göreli, dünya eksenli)
+			"cam": [[0.0, V(2.4, 1.0, -0.7), V(0, 1.25, -0.6), 40.0], [1.0, V(2.0, 0.85, -1.3), V(0, 1.25, -0.6), 34.0]]},
+		{"id": "11_drift", "dur": 2.4, "hour": 21.0, "exposure": 1.35, "setup": TrailerShots.s_drift, "update": TrailerShots.u_drift, "handheld": 0.035,
+			# drift dairesinin içinden, arabayı çevirerek izleyen alçak kamera (bakış = araba + ofset)
+			"cam": [[0.0, V(304.2, 0.55, -24.6), V(0, 0.55, 0), 58.0], [1.0, V(304.8, 0.5, -24.0), V(0, 0.55, 0), 52.0]]},
+		{"id": "12_ekip", "clear": [V(-10, 0, 7), 16.0], "clear_npc": true, "dur": 3.0, "hour": 21.6, "setup": TrailerShots.s_crew, "update": TrailerShots.u_crew,
+			# ekip yan yana kameraya doğru yürür; kamera yürüyüş yolunun önünde, geri çekilerek (çarpışma yok)
+			"cam": [[0.0, V(-6.2, 0.6, 6.4), V(-13.5, 1.55, 8.0), 40.0], [1.0, V(-5.2, 0.55, 6.5), V(-10.5, 1.6, 8.0), 34.0]]},
+		# ---- 55–60 sn: FİNAL (logo kurgu aşamasında eklenir)
+		{"id": "13_final", "clear": [V(-33, 0, 8), 16.0], "clear_npc": true, "dur": 4.0, "hour": 21.4, "exposure": 1.1, "setup": TrailerShots.s_final,
+			# alçak açıdan yavaş yaklaşma: arkada çay ocağı tabelası, Hırt kadrajı doldurur
+			"cam": [[0.0, V(-31.2, 0.75, 2.6), V(-33, 2.1, 8.4), 50.0], [1.0, V(-32.5, 0.95, 5.9), V(-33, 1.75, 8.4), 32.0]]},
+	]
+
+# ---------------------------------------------------------------- kurulumlar
+static func s_atmos(d) -> void:
+	d.hide_player()
+
+static func s_cay(d) -> void:
+	d.hide_player()
+	var c: NPC = d.main.npc_by_id("cemil")
+	if c != null:
+		d.freeze(c)
+		d.place(c, V(-31.0, 0, 21.7), yaw_to(V(-31.0, 0, 21.7), V(-26, 0, 12)))   # tezgâhın arkasında
+	# masalarda oturan müşteriler (okey/çay)
+	var guests: = [[V(-30.65, 0, 13.6), - PI * 0.5, Color(0.32, 0.27, 0.22)], [V(-32.15, 0, 13.6), PI * 0.5, Color(0.2, 0.24, 0.3)],
+		[V(-35.85, 0, 17.6), - PI * 0.5, Color(0.45, 0.42, 0.38)], [V(-28.6, 0, 12.85), 0.0, Color(0.15, 0.15, 0.17)]]
+	for g in guests:
+		var m: HumanModel = d.actor({"top": g[2]}, g[0], g[1])
+		m.set_pose("sit")
+
+static func s_walk(d) -> void:
+	d.hide_player()
+	var hl: Dictionary = d.main.player.model.look.duplicate(true)
+	var h: HumanModel = d.actor(hl, V(-58, 0, 8.0), PI * 0.5)
+	var c: HumanModel = d.actor(look_of(d, "cemil"), V(-59.6, 0, 7.1), PI * 0.5)
+	var n: HumanModel = d.actor(look_of(d, "necati"), V(-60.0, 0, 8.9), PI * 0.5)
+	d.set_meta("walkers", [[h, -58.0, 8.0], [c, -59.6, 7.1], [n, -60.0, 8.9]])
+	d.cur["follow_node"] = h
+
+static func u_walk(d, t: float) -> void:
+	for w in d.get_meta("walkers", []):
+		var m: HumanModel = w[0]
+		var x: float = float(w[1]) + 1.45 * t
+		m.global_position = V(x, d.ground(V(x, 0, w[2])), w[2])
+		m.rotation.y = PI * 0.5
+		d.walk[m] = 1.45
+
+static func s_necmi(d) -> void:
+	d.hide_player()
+	var car: Car = d.car(V(-20.5, 0, 4.3), - PI * 0.5, "civil", Color(0.05, 0.05, 0.06), "bavyera")
+	car.mode = Car.Mode.PARKED
+	var b: GangMember = d.main.territory.spawn_boss()
+	if b != null:
+		d.freeze(b)
+		d.place(b, V(-22, 0, 6.6), yaw_to(V(-22, 0, 6.6), V(-27, 0, 2.8)))
+		b.model.set_weapon("")
+	for k in 2:
+		var g: GangMember = d.main.territory.spawn_member("Yokuşbaşı", V(-23.6 + k * 3.2, 0, 7.2), false, "tabanca")
+		d.spawned.append(g)
+		d.freeze(g)
+		d.place(g, V(-23.8 + k * 3.6, 0, 7.4), yaw_to(V(-23.8 + k * 3.6, 0, 7.4), V(-27, 0, 2.8)))
+
+static func s_fight(d) -> void:
+	var p: Player = d.main.player
+	p.visible = true
+	p.frozen = false
+	p.global_position = V(-12, d.ground(V(-12, 0, 2.5)) + 0.05, 2.5)
+	d.cur["follow_node"] = p
+	p.velocity = Vector3.ZERO
+	p.model.rotation.y = 0.0
+	Game.equipped = ""
+	p.model.set_weapon("")
+	var foes: Array = []
+	for off in [V(0, 0, 1.7), V(1.9, 0, 2.6), V(-2.0, 0, 2.9)]:
+		var g: GangMember = d.main.territory.spawn_member("Yokuşbaşı", V(-12, 0, 2.5) + off, true, "")
+		d.spawned.append(g)
+		foes.append(g)
+	d.set_meta("foes", foes)
+	d.set_meta("seq_i", 0)
+	d.set_meta("seq_t", 0.35)
+
+static func _nearest_foe(d) -> Node3D:
+	var p: Player = d.main.player
+	var best: Node3D = null
+	var bd: = 1e9
+	for g in d.get_meta("foes", []):
+		if is_instance_valid(g) and g.state != NPC.S.DOWN:
+			var dd: float = (g as Node3D).global_position.distance_to(p.global_position)
+			if dd < bd:
+				bd = dd
+				best = g
+	return best
+
+static func u_fight(d, t: float) -> void:
+	var p: Player = d.main.player
+	Game.health = 100.0
+	Game.stamina = 100.0
+	var f: Node3D = _nearest_foe(d)
+	if f != null:
+		var to: = f.global_position - p.global_position
+		to.y = 0.0
+		p.model.rotation.y = atan2(to.x, to.z)
+		if to.length() > 1.25:
+			p.global_position += to.normalized() * minf(to.length() - 1.2, 0.06)
+	var seq: = ["L", "L", "HK", "UC", "H", "L", "HK", "K", "L", "UC", "H"]
+	var nt: float = d.get_meta("seq_t")
+	if d.gt >= nt:
+		var i: int = d.get_meta("seq_i")
+		p.melee._request(seq[i % seq.size()])
+		d.set_meta("seq_i", i + 1)
+		d.set_meta("seq_t", nt + (0.62 if seq[i % seq.size()] in ["H", "UC"] else 0.42))
+		if seq[i % seq.size()] in ["H", "UC"]:
+			d.kick(0.05)
+
+static func s_guns(d) -> void:
+	d.hide_player()
+	var car: Car = d.car(V(-4.6, 0, -1.4), PI * 0.5, "civil", Color(0.55, 0.05, 0.05), "anka")   # arka planda
+	car.mode = Car.Mode.PARKED
+	var c: HumanModel = d.actor(look_of(d, "cemil"), V(-5.2, 0, -4.4), - PI * 0.5)
+	var n: HumanModel = d.actor(look_of(d, "necati"), V(-3.6, 0, -4.6), - PI * 0.5)
+	for m in [c, n]:
+		m.set_weapon("tabanca")
+		m.set_pose("aim")
+	var foes: Array = []
+	for k in 3:
+		var g: HumanModel = d.actor({"top": Color(0.15, 0.15, 0.16)}, V(-24 - k * 2.2, 0, -2.0 + k * 1.8), PI * 0.5)
+		g.set_weapon("tabanca")
+		g.set_pose("aim")
+		foes.append(g)
+	d.set_meta("gun_us", [c, n])
+	d.set_meta("gun_them", foes)
+	d.set_meta("gun_t", 0.2)
+
+static func u_guns(d, t: float) -> void:
+	var nt: float = d.get_meta("gun_t")
+	if t < nt:
+		return
+	var us: Array = d.get_meta("gun_us")
+	var them: Array = d.get_meta("gun_them")
+	var k: = int(nt * 10.0)
+	if k % 3 == 0:
+		var a: HumanModel = us[k % us.size()]
+		d.shoot(a, (them[k % them.size()] as Node3D).global_position + V(0, 1.3, 0), -3.0)
+	else:
+		var b: HumanModel = them[k % them.size()]
+		d.shoot(b, (us[k % us.size()] as Node3D).global_position + V(0.6, 1.1, 0), -9.0)
+	d.set_meta("gun_t", nt + randf_range(0.16, 0.34))
+
+static func s_chase(d) -> void:
+	d.hide_player()
+	var hero: Car = d.car(V(-90, 0, -3), - PI * 0.5, "civil", Color(0.12, 0.12, 0.13), "mrc_c63")
+	hero.mode = Car.Mode.PARKED
+	var drv: = HumanModel.new()
+	d.main.add_child(drv)
+	drv.setup_appearance(d.main.player.model.look)
+	d.spawned.append(drv)
+	CarSeats.seat(hero, drv, 0)
+	drv.set_pose("drive")
+	var cops: Array = []
+	for k in 2:
+		var pc: Car = d.car(V(-102 - k * 11, 0, -3 + (k * 2 - 1) * 1.4), - PI * 0.5, "police", Color(0.95, 0.95, 0.97), "polis")
+		pc.mode = Car.Mode.PARKED
+		cops.append(pc)
+	d.set_meta("hero", hero)
+	d.set_meta("cops", cops)
+	d.cur["follow_node"] = hero
+	Sfx.play("skid", -8.0)
+
+static func u_chase(d, t: float) -> void:
+	var hero: Car = d.get_meta("hero")
+	var x: = -90.0 + 23.0 * t
+	d.drive(hero, V(x, 0, -3.0 + sin(t * 1.3) * 0.6), - PI * 0.5 - cos(t * 1.3) * 0.05)
+	var k: = 0
+	for pc in d.get_meta("cops"):
+		var lag: = 9.0 + k * 8.0 - t * 0.5
+		d.drive(pc, V(x - lag, 0, -3.0 + (k * 2 - 1) * 1.3 + sin(t * 1.1 + k) * 0.4), - PI * 0.5)
+		d.siren(pc, true)
+		k += 1
+
+static func s_chase2(d) -> void:
+	s_chase(d)
+	d.cur.erase("follow_node")
+
+static func u_chase2(d, t: float) -> void:
+	var hero: Car = d.get_meta("hero")
+	var x: = 10.0 + 24.0 * t
+	d.drive(hero, V(x, 0, -3.0), - PI * 0.5)
+	var k: = 0
+	for pc in d.get_meta("cops"):
+		d.drive(pc, V(x - 9.0 - k * 9.0, 0, -3.0 + (k * 2 - 1) * 0.9), - PI * 0.5)
+		d.siren(pc, true)
+		k += 1
+
+static func s_haymaker(d) -> void:
+	var p: Player = d.main.player
+	p.visible = true
+	p.frozen = false
+	p.global_position = V(-12, d.ground(V(-12, 0, 2.5)) + 0.05, 2.5)
+	d.cur["follow_node"] = p
+	p.velocity = Vector3.ZERO
+	p.model.rotation.y = PI
+	var g: GangMember = d.main.territory.spawn_member("Yokuşbaşı", V(-12, 0, 1.3), false, "")
+	d.spawned.append(g)
+	d.set_meta("foes", [g])
+	d.set_meta("hm_done", false)
+
+static func u_haymaker(d, t: float) -> void:
+	Game.health = 100.0
+	Game.stamina = 100.0
+	var p: Player = d.main.player
+	var f: Node3D = _nearest_foe(d)
+	if f != null:
+		var to: = f.global_position - p.global_position
+		p.model.rotation.y = atan2(to.x, to.z)
+	if t > 0.55 and not d.get_meta("hm_done"):
+		d.set_meta("hm_done", true)
+		p.melee._request("H")
+		d.kick(0.08)
+
+static func s_drift(d) -> void:
+	d.hide_player()
+	var c: Car = d.car(V(306, 0, -23), 0.0, "civil", Color(0.9, 0.55, 0.05), "toro")
+	c.mode = Car.Mode.PARKED
+	var drv: = HumanModel.new()
+	d.main.add_child(drv)
+	drv.setup_appearance(d.main.player.model.look)
+	d.spawned.append(drv)
+	CarSeats.seat(c, drv, 0)
+	drv.set_pose("drive")
+	d.set_meta("drift", c)
+	d.cur["look_node"] = c
+	Sfx.play("skid", -4.0)
+
+static func u_drift(d, t: float) -> void:
+	var c: Car = d.get_meta("drift")
+	var a: = t * 1.9
+	var p: = V(306, 0, -23) + V(cos(a) * 6.0, 0, sin(a) * 6.0)
+	d.drive(c, p, - a - 1.15)
+	if d.main.fx.has_method("dust"):
+		d.main.fx.dust(p, 0.6)
+
+static func s_crew(d) -> void:
+	d.hide_player()
+	var h: HumanModel = d.actor(d.main.player.model.look.duplicate(true), V(-14.5, 0, 8.0), PI * 0.5)
+	var c: HumanModel = d.actor(look_of(d, "cemil"), V(-15.6, 0, 7.0), PI * 0.5)
+	var n: HumanModel = d.actor(look_of(d, "necati"), V(-15.9, 0, 9.0), PI * 0.5)
+	d.set_meta("walkers", [[h, -14.5, 8.0], [c, -15.6, 7.0], [n, -15.9, 9.0]])
+
+static func u_crew(d, t: float) -> void:
+	u_walk(d, t)
+
+static func s_final(d) -> void:
+	d.hide_player()
+	var h: HumanModel = d.actor(d.main.player.model.look.duplicate(true), V(-33, 0, 8.4), PI)
+	h.set_pose("guard")   # gard duruşunda, çay ocağının önünde
