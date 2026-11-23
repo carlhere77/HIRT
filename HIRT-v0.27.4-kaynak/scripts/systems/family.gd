@@ -52,10 +52,16 @@ func setup(m: Node) -> void :
 		"bekir": {"gender": "m", "age": "yasli", "style": "coat", "top": Color(0.28, 0.25, 0.22), "bottom": Color(0.22, 0.2, 0.18), 
 			"hair": "kasket", "accent": Color(0.2, 0.18, 0.16), "beard": true, "hair_col": Color(0.75, 0.75, 0.73), "build": 1.25, "shoes": "dress"}, 
 	}
+	var lay: Dictionary = InteriorBuilder.home_layout().get("family", {}) if ResourceLoader.exists(InteriorBuilder.HOME_GLB) else {}
 	for pid in ["baba", "anne", "kardes", "bekir"]:
 		var sp: Dictionary = {}
 		for k in SPOTS[pid]:
 			var d: Dictionary = (SPOTS[pid][k] as Dictionary).duplicate()
+			# v0.72.0: Blender evinde oturma/durma noktaları yerleşim dosyasından ([x, z, yaw])
+			if lay.has(pid) and (lay[pid] as Dictionary).has(k):
+				var v: Array = lay[pid][k]
+				d["pos"] = Vector3(v[0], 0, v[1])
+				d["yaw"] = float(v[2])
 			d["pos"] = O + d["pos"]
 			sp[k] = d
 		var p: = IndoorPerson.new()

@@ -115,7 +115,55 @@ static func sofa(w: WorldBuilder, center: Vector3, length: float, along_x: bool,
 		w.box(Vector3(0.42, 0.36, 0.14) if along_x else Vector3(0.14, 0.36, 0.42), pp, pillow, false)
 
 
+const HOME_GLB: = "res://assets/ev/ev.glb"
+const HOME_LAYOUT: = "res://assets/ev/ev_yerlesim.json"
+
+static func home_layout() -> Dictionary:
+	if not FileAccess.file_exists(HOME_LAYOUT):
+		return {}
+	var f: = FileAccess.open(HOME_LAYOUT, FileAccess.READ)
+	var d = JSON.parse_string(f.get_as_text())
+	return d if d is Dictionary else {}
+
+## v0.72.0: ev Blender'da tasarlandı (assets/ev/ev.glb). Görsel model glb'den, çarpışma kutuları / ışıklar / etiketler /
+## etkileşim noktaları ev_yerlesim.json'dan gelir (ikisi de aynı Blender betiğiyle üretilir: ev_blender/ev_tasarim.py).
+static func _build_home_blender(w: WorldBuilder, data: Dictionary) -> void:
+	var o: = HOME_O
+	var inst: Node3D = (load(HOME_GLB) as PackedScene).instantiate()
+	inst.name = "EvBlender"
+	inst.position = w.fp(o)
+	w.geo_root.add_child(inst)
+	var stray: = inst.find_child("Cube", true, false)
+	if stray != null:
+		stray.free()
+	for mi in inst.find_children("*", "MeshInstance3D", true, false):
+		var m: = mi as MeshInstance3D
+		var nm: = String(m.name)
+		if nm.contains("pencere") or nm.contains("lamba") or nm.contains("ekran") or nm.contains("tul") or nm.contains("cam"):
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for c in data.get("colliders", []):
+		var cs: = CollisionShape3D.new()
+		var sh: = BoxShape3D.new()
+		sh.size = Vector3(c[3], c[4], c[5])
+		cs.shape = sh
+		cs.transform = Transform3D(Basis(Vector3.UP, float(c[6])), w.fp(o + Vector3(c[0], c[1], c[2])))
+		w._static_body.add_child(cs)
+	for l in data.get("lights", []):
+		omni(w, o + Vector3(l[0], l[1], l[2]), float(l[3]), float(l[4]), Color(l[5][0], l[5][1], l[5][2]))
+	for lb in data.get("labels", []):
+		w.label(str(lb[0]), o + Vector3(lb[1], lb[2], lb[3]), 22, Color(1.0, 0.88, 0.6), float(lb[4]), 5)
+	var pts: Dictionary = data.get("points", {})
+	for k in pts:
+		var v: Array = pts[k]
+		w.points[k] = o + Vector3(v[0], v[1], v[2])
+	w.safe_zones.append([o + Vector3(-6.0, 0, 0), 16.5])
+
 static func build_home(w: WorldBuilder) -> void :
+	if ResourceLoader.exists(HOME_GLB):
+		var data: = home_layout()
+		if not data.is_empty():
+			_build_home_blender(w, data)
+			return
 	var o: = HOME_O
 	var H: = 2.8
 	var paint: = Tex.color_mat(Color(0.93, 0.89, 0.8), 0.9)
