@@ -601,6 +601,8 @@ func _greetings() -> void:
 		var d: float = n.global_position.distance_to(pl.global_position)
 		if d > 4.5 or d < 1.0:
 			continue
+		if main.events.recent_violence(n.global_position, 30.0, 30.0):
+			continue   # v0.76.0: yanında biri öldü/dövüldü — selam vermez
 		if now - float(_greet.get(n.npc_id, -999.0)) < 120.0:
 			continue
 		_greet[n.npc_id] = now
@@ -625,7 +627,7 @@ func _idle_line() -> void:
 		if d < bd and d > 3.0:
 			bd = d
 			best = n
-	if best != null:
+	if best != null and not main.events.recent_violence(best.global_position, 35.0, 40.0):
 		var pool: Array = MOOD_LINES.get(best.ruh, [])
 		if not pool.is_empty():
 			best.say(pool.pick_random(), 3.0)

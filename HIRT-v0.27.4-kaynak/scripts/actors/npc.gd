@@ -328,6 +328,9 @@ func from_dict(d: Dictionary) -> void :
 func say(text: String, dur: float = 3.2) -> void :
 	if Engine.has_meta("hirt_trailer"):
 		return
+	# v0.76.0: ölü ya da baygın yatan konuşmaz (eskiden cesetten balon ve mırıltı sesi çıkıyordu)
+	if state == S.DEAD or (state == S.DOWN and model.knocked):
+		return
 	# v0.69.0: sinematik sırasında sokaktaki insanların konuşma balonu ekrana çıkmaz
 	if main != null and main.get("intro") != null and main.intro.active:
 		return
@@ -737,7 +740,13 @@ func _brain(delta: float) -> Vector3:
 				model.set_pose("")
 				if main and not _call_event.is_empty():
 					main.police.report_incident(_call_event, false, self)
-					say(DialogueDB.line("tanik_ara", self), 2.5)
+					var ct: String = str(_call_event.get("type", ""))
+					if ct == "cinayet":
+						say(["Alo 155? Burada adam öldürdüler!", "Alo polis! Biri vuruldu, yerde yatıyor!"].pick_random(), 2.5)
+					elif ct == "ates":
+						say("Alo 155? Silah sesleri var, çabuk gelin!", 2.5)
+					else:
+						say(DialogueDB.line("tanik_ara", self), 2.5)
 				_call_event = {}
 				_resume()
 			return Vector3.ZERO
@@ -925,6 +934,25 @@ func _check_cars(delta: float) -> Vector3:
 	return Vector3.ZERO
 
 
+## v0.76.0: olaya tanık olanların hepsi aynı anda bağırmasın — her olayda en fazla iki kişi konuşur
+## ve söz olayın türüne uyar (cinayette "kavga var" denmez)
+const WITNESS_LINES: = {
+	"cinayet": [["Adam öldü!", "Vurdular adamı!", "Polis çağırın!", "Katil! Kaçın!"], ["Allah'ım... Kıpırdamıyor.", "Ne yaptın sen?!", "Biri ambulans çağırsın!"]],
+	"ates": [["Silah! Kaçın!", "Yere yatın!"], ["Silah sesi mi o?"]],
+	"kavga": [["Kavga var!", "Ayırın şunları!"], ["Yapmayın!", "Bırak adamı!"]],
+	"nakavt": [["Bayıldı adam!", "Ayırın şunları!"], ["Yazık, yere serildi.", "Su getirin!"]],
+}
+func _witness_say(e: Dictionary, fleeing: bool) -> void:
+	var n: int = int(e.get("speakers", 0))
+	if n >= 2 or lod > 0:
+		return
+	e["speakers"] = n + 1
+	var t: String = str(e.get("type", ""))
+	if WITNESS_LINES.has(t):
+		say((WITNESS_LINES[t][0 if fleeing else 1] as Array).pick_random(), 2.2)
+	else:
+		say(DialogueDB.line("tanik_kac" if fleeing else "tanik_izle", self), 2.2)
+
 ## v0.74.0: kaza tepkisi — cesur ve sosyal olanlar yaralının başına koşar (biri ambulans arar, biri çömelir),
 ## meraklılar uzaktan bakar, ürkekler çığlık atıp uzaklaşır. Oyuncunun yaptığı kazada biri polisi de arar.
 func _react_accident(e: Dictionary, d: float, by_player: bool) -> void:
@@ -940,7 +968,9 @@ func _react_accident(e: Dictionary, d: float, by_player: bool) -> void:
 		_call_event = e.duplicate()
 	if (d < 5.0 and (korku > 55.0 or c < 0.3)) or c < 0.18:
 		_cower_t = randf_range(0.5, 1.1)
-		say(["Aaaa!", "Allahım!", "Ezildi adam!", "Yardım edin!"].pick_random(), 1.8)
+		if int(e.get("speakers", 0)) < 2:
+			e["speakers"] = int(e.get("speakers", 0)) + 1
+			say(["Aaaa!", "Allahım!", "Ezildi adam!", "Yardım edin!"].pick_random(), 1.8)
 		set_state(S.FLEE)
 		return
 	var helpers: = 0
@@ -958,7 +988,9 @@ func _react_accident(e: Dictionary, d: float, by_player: bool) -> void:
 		say(["Kaza var! Yardım edin!", "Abi iyi misin?!", "Ambulans çağırın!", "Kıpırdatmayın onu!"].pick_random(), 2.0)
 		set_state(S.HELP)
 		return
-	say(["Vay be, ne oldu?", "Gördün mü? Çarptı!", "Yazık oldu...", "Herkes dikkat etsin şu yolda."].pick_random(), 2.2)
+	if int(e.get("speakers", 0)) < 2:
+		e["speakers"] = int(e.get("speakers", 0)) + 1
+		say(["Vay be, ne oldu?", "Gördün mü? Çarptı!", "Yazık oldu...", "Herkes dikkat etsin şu yolda."].pick_random(), 2.2)
 	set_state(S.WATCH)
 
 
@@ -1092,6 +1124,8 @@ func _sense() -> void :
 		return
 	_point_out_player()
 
+	if pd < 5.0 and _greet_cd <= 0.0 and main and main.events.recent_violence(global_position, 30.0, 25.0):
+		_greet_cd = 20.0   # v0.76.0: az önce yanında biri öldü/dövüldü — "Günaydın" demesin
 	if pd < 5.0 and _greet_cd <= 0.0:
 		_greet_cd = randf_range(18.0, 30.0)
 		var m: = strongest_memory()
@@ -1202,7 +1236,7 @@ func witness(e: Dictionary) -> void :
 		_cower_t = randf_range(0.8, 1.6) if d < 12.0 else 0.0
 		if randf() < traits["sosyal"] * 0.6:
 			_call_event = e.duplicate()
-		say(["Silah! Kaçın!", "Ateş ediyorlar!", "Yere yatın!", "Allahım!"].pick_random(), 1.6)
+		_witness_say(e, true)
 		set_state(S.FLEE)
 		return
 	var near: = 1.0 if d < 10.0 else 0.6
@@ -1238,10 +1272,10 @@ func witness(e: Dictionary) -> void :
 	if randf() < call_p:
 		_call_event = e.duplicate()
 	if traits["cesaret"] < 0.4 or korku > 60.0 or sev >= 2.5:
-		say(DialogueDB.line("tanik_kac", self), 2.0)
+		_witness_say(e, true)
 		set_state(S.FLEE)
 	else:
-		say(DialogueDB.line("tanik_izle", self), 2.5)
+		_witness_say(e, false)
 		set_state(S.WATCH)
 
 
@@ -1686,8 +1720,6 @@ func die(killer: Node3D) -> void :
 	collision_mask = 1
 	if interact:
 		interact.enabled = false
-	say("Ah...", 1.2)
-
 	if main and main.fx:
 		main.fx.pool(global_position - Vector3(sin(model.rotation.y), 0, cos(model.rotation.y)) * 0.6, randf_range(1.1, 1.6))
 	Sfx.play_at("fall", global_position, get_parent(), -2.0)

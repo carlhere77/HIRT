@@ -237,7 +237,8 @@ func _sense() -> void :
 		if d < 6.0 and can_see(player, 8.0):
 			model.look_at_point(player.global_position + Vector3(0, 1.6, 0))
 			_taunt_cd -= interval
-			if _taunt_cd <= 0.0:
+			# v0.76.0: yerde yatan oyuncuya ya da az önce olay olan yerde laf atmaz
+			if _taunt_cd <= 0.0 and not player.down and not (main and main.events.recent_violence(global_position, 30.0, 25.0)):
 				_taunt_cd = randf_range(15.0, 30.0)
 				say(DialogueDB.line("cakal_laf", self), 2.5)
 		return

@@ -13,7 +13,21 @@ const CRIME_NAMES: = {
 }
 
 
+var _violence: Array = []   # v0.76.0: [konum, ms] — yakın zamandaki şiddet/kaza
+const VIOLENT: = ["cinayet", "ates", "kavga", "nakavt", "kaza", "arac_carp", "polis_saldiri", "zulum"]
+
+func recent_violence(p: Vector3, radius: float, secs: float) -> bool:
+	var now: = Time.get_ticks_msec()
+	for v in _violence:
+		if now - int(v[1]) < int(secs * 1000.0) and (v[0] as Vector3).distance_to(p) < radius:
+			return true
+	return false
+
 func report(type: String, actor: Node3D, victim: Node3D, pos: Vector3, sev: float, crime: bool, quiet: bool = false) -> Dictionary:
+	if type in VIOLENT:
+		_violence.append([pos, Time.get_ticks_msec()])
+		if _violence.size() > 12:
+			_violence.pop_front()
 	var e: = {"type": type, "actor": actor, "victim": victim, "pos": pos, "sev": sev, "crime": crime, "quiet": quiet, 
 		"day": Game.day, "time": Game.day_time, "outfit": Game.outfit, "witnesses": 0}
 	var count: = 0
