@@ -67,6 +67,8 @@ static func build(id: String) -> Node3D:
 	var n: = Node3D.new()
 	# v0.67.0: nesne kıvrılan parmakların arasına, avuç tarafına oturur (eskiden parmakların önünde havada kalıyordu)
 	n.position = Vector3(-0.034, -0.062, -0.004)
+	if HandRig.available():
+		n.position = Vector3(-0.048, -0.035, -0.004)   # v0.73.0: iskeletli elin kavrama merkezi (Blender'daki bardak/yiyecek konumu)
 	match id:
 		"simit":
 			var t: = TorusMesh.new()

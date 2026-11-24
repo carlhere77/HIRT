@@ -39,6 +39,7 @@ var cover_crouch: = false
 var hand_r: Node3D
 var _hand_fingers: Dictionary = {}   # "l"/"r" -> [[j1,j2,j3] x4 parmak, [t1,t2,null]]
 var _grip: Dictionary = {"l": 0.22, "r": 0.22}
+var _hand_rig: Dictionary = {}       # v0.73.0: "l"/"r" -> HandRig.attach() sonucu
 var _tesbih: Node3D
 var _hand_t: = 0.0
 var hand_l: Node3D
@@ -1224,6 +1225,14 @@ func _build() -> void :
 				_add(el, _cyl(0.04, 0.042, 0.035, 12), Vector3(0, -0.262, 0), _mat("cuff", (look["top"] as Color).darkened(0.12), "cloth"))
 		_add(el, _sph(0.044), Vector3(0, 0.0, 0), sleeve)
 
+		if HandRig.available():
+			# v0.73.0: Blender'da modellenen iskeletli el (20 kemik). Kök, kol sarkarken avuç uyluğa bakacak şekilde döner.
+			var hr_: = Node3D.new()
+			hr_.rotation.y = - side * PI * 0.5
+			el.add_child(hr_)
+			var sd: = "l" if side < 0.0 else "r"
+			_hand_rig[sd] = HandRig.attach(sd, hr_, m_skin, look["skin"])
+			continue
 		_add(el, _sph(0.034, -1, 10, 6), Vector3(0, -0.302, 0), m_skin, Vector3.ZERO, Vector3(0.62, 1.2, 0.95))
 		# v0.65: gerçekçi el — avuç + 4 parmak (3 boğum, eklemli) + 2 boğumlu başparmak; parmaklar kavrama için kıvrılır
 		# avuç içi uyluğa bakar: el kökü gövdeye doğru 90° döner
@@ -1693,7 +1702,8 @@ func _build_sanayi_portrait() -> void :
 			_add(el, _box(Vector3(0.022, 0.009, 0.003)), Vector3(sx * 0.022, yy, 0.035), ink, Vector3(0, 0, sx * (0.2 if i % 2 == 0 else -0.23)), Vector3.ONE, true)
 
 
-const KNIFE_GRIP: = Vector3(-0.024, -0.05, 0.0)
+const KNIFE_GRIP: = Vector3(-0.03, -0.038, 0.0)   # v0.73.0: iskeletli elin kavrama merkezi
+const BAT_GRIP: = Vector3(-0.035, -0.034, 0.0)
 
 func set_weapon(id: String) -> void :
 	if id == weapon_id or hand_r == null:
@@ -1719,6 +1729,9 @@ func set_weapon(id: String) -> void :
 			mi.transform = xf
 			if wm["muzzle"] != Vector3.INF:
 				muz = xf * (wm["muzzle"] as Vector3)
+		elif id in ["sopa", "cop"] and HandRig.available():
+			# v0.73.0: sap avuç boyunca (parmakların sarabileceği eksende), gövde başparmak tarafından öne çıkar
+			mi.transform = Transform3D(Basis(Vector3.RIGHT, - PI * 0.5), BAT_GRIP)
 		elif id == "bicak":
 			# v0.71.0: bıçak sapı kıvrılan parmakların içinden geçer (eklem hattı boyunca), namlu başparmak tarafından öne çıkar
 			mi.transform = Transform3D(Basis(Vector3.RIGHT, - PI * 0.5), KNIFE_GRIP)
@@ -1844,6 +1857,9 @@ func _show_phone(on: bool) -> void :
 		m.emission_energy_multiplier = 0.4
 		_phone_prop.material_override = m
 		_phone_prop.position = Vector3(0, -0.06, 0.03)
+		if HandRig.available():
+			# v0.73.0: ekran avuca paralel, telefon avuç ve parmakların üstünde durur
+			_phone_prop.transform = Transform3D(Basis(Vector3.UP, - PI * 0.5), Vector3(-0.022, -0.04, -0.007))
 		_phone_prop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		hand_r.add_child(_phone_prop)
 	_phone_prop.visible = on
@@ -2170,6 +2186,9 @@ func hand_profile(side: String) -> String:
 	return "relax"
 
 func _update_hands(delta: float) -> void :
+	if not _hand_rig.is_empty():
+		_update_hand_rigs(delta)
+		return
 	if _hand_fingers.is_empty():
 		return
 	_hand_t += delta
@@ -2229,6 +2248,47 @@ func _update_hands(delta: float) -> void :
 		if flh.size() > 1 and (flh[1] as Array).size() > 1 and flh[1][1] != null:
 			var tip: Node3D = flh[1][1]
 			_tesbih.global_position = tip.global_position
+
+## v0.73.0: iskeletli el pozları. Uzaktaki karakterlerde (görünmeyecek kadar küçük) güncellenmez.
+func _update_hand_rigs(delta: float) -> void:
+	_hand_t += delta
+	var cam: = get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam != null and global_position.distance_squared_to(cam.global_position) > 900.0:
+		return
+	var fast: = _act in FIST_ACTS or _act in BAT_ACTS
+	var kk: = minf(1.0, delta * (18.0 if fast else 9.0))
+	var tes: = _tesbih != null
+	for side in ["l", "r"]:
+		if not _hand_rig.has(side):
+			continue
+		var rig: Dictionary = _hand_rig[side]
+		var prof: = hand_profile(side)
+		if not HandRig.has_pose(side, prof):
+			prof = "relax"
+		var wig: = {}
+		if tes and side == "l":
+			# boncuk çekerken başparmak ve işaret parmağı dönüşümlü kıpırdar
+			var bi: = HandRig.bone_index("l", "bas_2")
+			var ii: = HandRig.bone_index("l", "isaret_1")
+			if bi >= 0:
+				wig[bi] = Quaternion(Vector3.RIGHT, 0.18 * sin(_hand_t * 2.4))
+			if ii >= 0:
+				wig[ii] = Quaternion(Vector3.RIGHT, 0.14 * sin(_hand_t * 2.4 + 1.6))
+		HandRig.blend(rig, side, prof, kk, wig)
+		_grip[side] = 0.9 if prof in ["fist", "knife", "bat", "trigger", "trigger_safe", "wheel"] else 0.3
+	if _tesbih != null and _tesbih.is_inside_tree() and _hand_rig.has("l"):
+		var hx: Vector3 = _el_l.global_basis.x
+		hx.y = 0.0
+		if hx.length() < 0.01:
+			hx = Vector3.RIGHT
+		hx = hx.normalized()
+		var zz: = hx.cross(Vector3.UP).normalized()
+		var sc: Vector3 = _el_l.global_basis.get_scale()
+		var sway: = 0.035 * sin(_hand_t * 1.7)
+		_tesbih.global_basis = (Basis(hx, Vector3.UP, zz) * Basis(Vector3.RIGHT, sway)).scaled(sc)
+		var rl: Dictionary = _hand_rig["l"]
+		if int(rl.get("mid2", -1)) >= 0:
+			_tesbih.global_position = HandRig.bone_world(rl, int(rl["mid2"]))
 
 func animate(speed: float, delta: float, airborne: bool = false) -> void :
 	if _hip_l == null:
