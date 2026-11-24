@@ -3,7 +3,7 @@ extends CharacterBody3D
 
 
 
-enum S{ROUTINE, AT_PLACE, CHAT, DIALOG, WATCH, FLEE, CALL, CONFRONT, FIGHT, INTERVENE, DOWN, HOME, TAUNT, SURRENDER, DEAD, FOLLOW, ALERT}
+enum S{ROUTINE, AT_PLACE, CHAT, DIALOG, WATCH, FLEE, CALL, CONFRONT, FIGHT, INTERVENE, DOWN, HOME, TAUNT, SURRENDER, DEAD, FOLLOW, ALERT, HELP}
 const STATE_NAMES: = ["Rutin", "Mekânda", "Sohbet", "Konuşma", "İzliyor", "Kaçıyor", "Polisi arıyor", "Üstüne geliyor", 
 	"Kavga", "Araya giriyor", "Yerde", "Evde", "Sataşıyor", "Teslim", "Ölü", "Ekipte", "Arıyor"]
 
@@ -123,6 +123,12 @@ var _retreat_t: = 0.0
 var _retarget_c: = 0.0
 var _chain_n: = 0
 var _car_check: = 0.0
+# v0.74.0: kaza/olay tepkileri
+const ACCIDENT_TYPES: = ["arac_carp", "kaza", "arac_kaza"]
+var _help_target: Node3D = null
+var _help_role: = 0   # 0 bakıyor, 1 ambulans arıyor, 2 başında çömelmiş
+var _help_arrived: = false
+var _hit_by_ai: = false
 var _point_cd: = 0.0
 var _crime_seen_day: = -10
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
@@ -355,11 +361,15 @@ func set_state(s: int) -> void :
 		_show(true)
 	if state in [S.DOWN, S.DEAD] and s not in [S.DOWN, S.DEAD]:
 		_get_up()
+	if state == S.HELP and s != S.HELP:
+		model.crouch = false
+		if model.pose == "phone":
+			model.set_pose("")
 	state = s
 	state_t = 0.0
 	if s != S.FIGHT:
 		_windup = -1.0
-	if s in [S.FLEE, S.FIGHT, S.CONFRONT, S.WATCH, S.CALL, S.INTERVENE, S.TAUNT]:
+	if s in [S.FLEE, S.FIGHT, S.CONFRONT, S.WATCH, S.CALL, S.INTERVENE, S.TAUNT, S.HELP]:
 		_release_seat()
 		if model.pose == "sit":
 			model.set_pose("")
@@ -569,6 +579,9 @@ var _anim_acc: = 0.0
 var _anim_phase: = 0
 var _batched: = false
 
+var _settled: = false
+var _settle_t: = 0.0
+
 func _physics_process(delta: float) -> void :
 	if global_position.distance_to(_ip_last) > 4.0:
 		reset_physics_interpolation()
@@ -600,6 +613,7 @@ func _physics_process(delta: float) -> void :
 		_batched = false
 	if state == S.DEAD:
 		_dead_t += delta
+		_settle_body(delta)
 		model.animate(0.0, delta)
 		# v0.27.4: cesetler hemen silinmesin — 10 dk sonra, oyuncu uzaktaysa ve ekranda değilse
 		if _dead_t > 600.0 and not visible_on_screen and main and (player == null or global_position.distance_to(player.global_position) > 40.0):
@@ -666,9 +680,9 @@ func _brain(delta: float) -> Vector3:
 	_point_cd -= delta
 	if _dodge_t > 0.0:
 		_dodge_t -= delta
-		if state in [S.ROUTINE, S.AT_PLACE, S.CHAT, S.WATCH, S.FLEE, S.FOLLOW]:
+		if state in [S.ROUTINE, S.AT_PLACE, S.CHAT, S.WATCH, S.FLEE, S.FOLLOW, S.HELP]:
 			return _dodge_dir
-	if state in [S.ROUTINE, S.AT_PLACE, S.CHAT, S.WATCH]:
+	if state in [S.ROUTINE, S.AT_PLACE, S.CHAT, S.WATCH, S.HELP, S.FLEE]:
 		var cv: = _check_cars(delta)
 		if cv != Vector3.ZERO:
 			_release_seat()
@@ -814,11 +828,20 @@ func _brain(delta: float) -> Vector3:
 					say(["Toparlandım abi, devam!", "Of... İyiyim, iyiyim.", "Kafam döndü ama buradayım."].pick_random(), 2.0)
 					_resume()
 					return Vector3.ZERO
+				if _hit_by_ai:
+					# v0.74.0: başka bir arabanın çarptığı yaya — kalkınca söylenir, topallayarak yoluna devam eder
+					_hit_by_ai = false
+					say(["Ah belim... Kör müsün kardeşim!", "Of... Ehliyeti kim verdi buna?", "Allah'tan hafif sıyırdı..."].pick_random(), 2.6)
+					inj.injure(["sag_bacak", "sol_bacak"].pick_random(), 30.0)
+					_resume()
+					return Vector3.ZERO
 				_flee_from = player.global_position if player else global_position
 				set_state(S.FLEE)
 			return Vector3.ZERO
 		S.FOLLOW:
 			return _crew_follow(delta)
+		S.HELP:
+			return _help_tick(delta)
 		S.SURRENDER:
 			model.set_pose("hands_up")
 			if player:
@@ -859,28 +882,116 @@ func _plan_flee() -> void :
 
 
 func _check_cars(delta: float) -> Vector3:
+	# v0.74.0: zaman tahminli kaçış — aracın gidiş çizgisine 2.2 m'den yakın ve 1.6 sn içinde
+	# ulaşacaksa yana atla (eskiden yalnız 9 m'de ve tam önündeyse tepki veriyordu, çoğu yaya geç kalıyordu)
 	_car_check -= delta
 	if _car_check > 0.0 or main == null or lod > 0:
 		return Vector3.ZERO
-	_car_check = 0.2
+	_car_check = 0.15
 	for c in main.cars:
-		if not is_instance_valid(c) or absf(c.speed) < 6.0:
+		if not is_instance_valid(c):
+			continue
+		var spd: float = absf(c.speed)
+		if spd < 3.5:
 			continue
 		var to: Vector3 = global_position - c.global_position
 		to.y = 0
 		var d: = to.length()
-		if d > 9.0:
+		if d > 18.0:
 			continue
 		var fwd: Vector3 = c.forward() * signf(c.speed)
-		if fwd.dot(to.normalized()) > 0.8:
-			var side: = fwd.cross(Vector3.UP).normalized()
-			if side.dot(to) < 0.0:
-				side = - side
-			_dodge_t = 0.45
-			_dodge_dir = side * 6.5
-			say(["Hoop! Kör müsün?!", "Yavaş lan!", "Ay! Az kalsın!"].pick_random(), 1.6)
-			korku = minf(100.0, korku + 8.0)
-			return _dodge_dir
+		var along: = to.dot(fwd)
+		if along < 0.5:
+			continue
+		var side: = fwd.cross(Vector3.UP).normalized()
+		var lat: = to.dot(side)
+		if absf(lat) > 2.3:
+			continue
+		var tta: = along / spd
+		if tta > 1.6:
+			continue
+		var away: = side if lat >= 0.0 else - side
+		# kenara en yakın taraf kapalıysa (duvar) öbür yana
+		if main.has_method("has_los") and not main.has_los(global_position + Vector3(0, 0.6, 0), global_position + away * 2.5 + Vector3(0, 0.6, 0)):
+			away = - away
+		_dodge_t = clampf(0.35 + (2.4 - absf(lat)) * 0.12, 0.35, 0.65)
+		_dodge_dir = away * (6.0 if tta < 0.8 else 4.5)
+		if _dodge_t > 0.0 and randf() < 0.7:
+			say(["Hoop! Kör müsün?!", "Yavaş lan!", "Ay! Az kalsın!", "Ezecektin beni!", "Dikkat etsene!"].pick_random(), 1.6)
+		korku = minf(100.0, korku + 8.0)
+		return _dodge_dir
+	return Vector3.ZERO
+
+
+## v0.74.0: kaza tepkisi — cesur ve sosyal olanlar yaralının başına koşar (biri ambulans arar, biri çömelir),
+## meraklılar uzaktan bakar, ürkekler çığlık atıp uzaklaşır. Oyuncunun yaptığı kazada biri polisi de arar.
+func _react_accident(e: Dictionary, d: float, by_player: bool) -> void:
+	var victim = e.get("victim")
+	var vpos: Vector3 = e["pos"]
+	if victim is Node3D and is_instance_valid(victim):
+		vpos = (victim as Node3D).global_position
+	_flee_from = vpos
+	_flee_planned = false
+	var c: float = traits["cesaret"]
+	var so: float = traits["sosyal"]
+	if e.get("crime", false) and by_player and randf() < so * 0.7:
+		_call_event = e.duplicate()
+	if (d < 5.0 and (korku > 55.0 or c < 0.3)) or c < 0.18:
+		_cower_t = randf_range(0.5, 1.1)
+		say(["Aaaa!", "Allahım!", "Ezildi adam!", "Yardım edin!"].pick_random(), 1.8)
+		set_state(S.FLEE)
+		return
+	var helpers: = 0
+	var caller: = false
+	if victim is NPC:
+		for n in main.npcs:
+			if n != self and is_instance_valid(n) and n is NPC and n.state == S.HELP and n._help_target == victim:
+				helpers += 1
+				if n._help_role == 1:
+					caller = true
+	if victim is NPC and d < 24.0 and helpers < 3 and c > 0.4 and (so > 0.35 or helpers == 0):
+		_help_target = victim
+		_help_role = 1 if not caller else (2 if helpers < 2 else 0)
+		_help_arrived = false
+		say(["Kaza var! Yardım edin!", "Abi iyi misin?!", "Ambulans çağırın!", "Kıpırdatmayın onu!"].pick_random(), 2.0)
+		set_state(S.HELP)
+		return
+	say(["Vay be, ne oldu?", "Gördün mü? Çarptı!", "Yazık oldu...", "Herkes dikkat etsin şu yolda."].pick_random(), 2.2)
+	set_state(S.WATCH)
+
+
+func _help_tick(delta: float) -> Vector3:
+	var tgt: Vector3 = _flee_from
+	var alive_v: = _help_target != null and is_instance_valid(_help_target)
+	if alive_v:
+		tgt = _help_target.global_position
+	if state_t > 22.0 or (alive_v and _help_target is NPC and (_help_target as NPC).state not in [S.DOWN, S.DEAD] and _help_arrived):
+		if alive_v and _help_target is NPC and (_help_target as NPC).state not in [S.DOWN, S.DEAD]:
+			say(["Geçmiş olsun, dikkat et.", "İyisin değil mi? Hadi bakalım.", "Şükür ayağa kalktı."].pick_random(), 2.2)
+		_help_target = null
+		_resume()
+		return Vector3.ZERO
+	var to: = tgt - global_position
+	to.y = 0
+	var stop_d: = 1.3 if _help_role == 2 else (2.6 if _help_role == 1 else 3.6)
+	if to.length() > stop_d:
+		model.look_at_point(tgt + Vector3(0, 0.4, 0))
+		return _avoid(to.normalized() * (4.2 if to.length() > 6.0 else 2.4))
+	_face(tgt, delta)
+	model.look_at_point(tgt + Vector3(0, 0.3, 0))
+	if not _help_arrived:
+		_help_arrived = true
+		match _help_role:
+			1:
+				model.set_pose("phone")
+				say(["Alo, 112? Kaza var, adam yerde yatıyor!", "Ambulans lazım, hemen! Adam yaralı!", "Alo acil mi? Araba çarptı birine!"].pick_random(), 3.2)
+			2:
+				model.crouch = true
+				say(["Abi beni duyuyor musun?", "Kıpırdama, ambulans geliyor.", "Nefes alıyor, sakin olun!"].pick_random(), 2.8)
+			_:
+				say(["Geri çekilin, hava alsın!", "Kimse dokunmasın!"].pick_random(), 2.2)
+	elif _help_role == 1 and state_t > 9.0 and model.pose == "phone":
+		model.set_pose("")
 	return Vector3.ZERO
 
 
@@ -1103,6 +1214,9 @@ func witness(e: Dictionary) -> void :
 			change(0, - sev * 3.0, sev * 6.0, sev * 4.0, 2.0)
 			return
 		change(sev * 8.0 * (1.0 - c) * near, sev * 4.0 * traits["saldirganlik"], - sev * 6.0 * near, resp_delta, - sev * 3.0)
+	if e["type"] in ACCIDENT_TYPES and not is_busy() and state not in [S.FIGHT, S.CONFRONT, S.FLEE, S.HELP, S.FOLLOW]:
+		_react_accident(e, d, by_player)
+		return
 	if not e.get("crime", false) or is_busy() or state == S.CONFRONT:
 		return
 	_flee_from = pos
@@ -1558,6 +1672,7 @@ func die(killer: Node3D) -> void :
 		knock_out(killer)
 		return
 	_release_seat()
+	_end_floor_timer()
 	set_state(S.DEAD)
 	_dead_t = 0.0
 	model.set_pose("")
@@ -1575,7 +1690,41 @@ func die(killer: Node3D) -> void :
 	if main:
 		main.on_npc_died(self, killer)
 
+## v0.74.0: bayılan/ölen karakter havada kalmasın — yer çekimi, savrulma sönümü, en son çare yere ışın atıp oturtma
+func _settle_body(delta: float) -> void:
+	if _settled:
+		return
+	_settle_t += delta
+	if not is_on_floor():
+		velocity.y -= gravity * delta
+	else:
+		velocity.y = -0.2
+	_knock = _knock.move_toward(Vector3.ZERO, delta * 9.0)
+	velocity.x = _knock.x
+	velocity.z = _knock.z
+	move_and_slide()
+	if is_on_floor() and _knock.length_squared() < 0.01:
+		_settled = true
+		velocity = Vector3.ZERO
+	elif _settle_t > 2.5:
+		var sp: = get_world_3d().direct_space_state
+		var q: = PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 0.5, 0), global_position + Vector3(0, -30, 0), 1)
+		q.exclude = [get_rid()]
+		var hit: = sp.intersect_ray(q)
+		global_position.y = (hit["position"] as Vector3).y + 0.02 if not hit.is_empty() else 0.05
+		velocity = Vector3.ZERO
+		_settled = true
+
+## yerdeyken tetiklenen bayılma/ölüm: düşme zamanlayıcısı kalkışı tetiklemesin (eskiden bayılan biri ayakta donuyordu)
+func _end_floor_timer() -> void:
+	if _floor_t > 0.0:
+		_floor_t = 0.0
+		RagdollController.active.erase(self)
+	_settled = false
+	_settle_t = 0.0
+
 func knock_out(attacker: Node3D) -> void :
+	_end_floor_timer()
 	if is_crew and main and main.get("crew_talk") != null:
 		main.crew_talk.on_crew_down(self)
 	if is_crew:
@@ -1606,9 +1755,14 @@ func hit_by_car(car: Node, spd: float) -> void :
 			knock_out(car)
 		return
 	if spd > 11.0:
-		die(player if car == (player.vehicle if player else null) else car)
+		var by_p: bool = car == (player.vehicle if player else null)
+		die(player if by_p else car)
+		if not by_p and main:
+			main.events.report("kaza", car, self, global_position, 2.5, false)
 		return
 	health -= spd * 3.0
+	_end_floor_timer()
+	_knock = ((global_position - car.global_position) * Vector3(1, 0, 1)).normalized() * minf(spd * 0.45, 5.0)
 	set_state(S.DOWN)
 	model.set_knocked(true)
 	collision_layer = 0
@@ -1619,12 +1773,18 @@ func hit_by_car(car: Node, spd: float) -> void :
 		change(30.0, 30.0, -25.0, -5.0, -20.0)
 		if main:
 			main.events.report("arac_carp", player, self, global_position, 2.0, true)
+	else:
+		# v0.74.0: trafik/polis aracının çarptığı yaya — suç değil "kaza"; çevredekiler toplanır, ambulans arar
+		_hit_by_ai = true
+		if main:
+			main.events.report("kaza", car, self, global_position, 1.5, false)
 	state_t = 4.0
 
 
 
 func crew_injured() -> void :
 	_release_seat()
+	_end_floor_timer()
 	_fight_target = null
 	health = 0.0
 	crew_hosp = CREW_HOSP_T

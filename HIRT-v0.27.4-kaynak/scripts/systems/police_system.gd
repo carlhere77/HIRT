@@ -226,7 +226,7 @@ func _dispatch(inc: Dictionary, force_new: bool = false) -> void :
 				bd = d
 				best = c
 	if best == null:
-		best = main.spawn_car(_spawn_point(), 0.0, "police", Color(0.12, 0.2, 0.5), "Polis Aracı")
+		best = _spawn_police(Color(0.12, 0.2, 0.5), "Polis Aracı")
 		_register_car(best)
 	best.investigate_pos = inc["pos"]
 	inc["investigated"] = true
@@ -314,6 +314,21 @@ func on_officer_assaulted(o: Officer) -> void :
 	Game.add_wanted(3, "Polise saldırdın!")
 	report_incident({"type": "polis_saldiri", "actor": main.player, "pos": o.global_position, "sev": 3.0, "outfit": Game.outfit}, true, o)
 
+## v0.74.0: polis aracı boş bir şeritte, oyuncuya doğru bakarak ve görüş dışında doğar
+## (eskiden aynı kavşak noktasına yaw=0 ile doğup üst üste biniyorlardı)
+func _spawn_police(col: Color, nm: String, model: String = "") -> Car:
+	var pp: = _player_pos()
+	var xf: Array = main.free_road_spot(pp, 50.0, 120.0, pp, true)
+	if xf.is_empty():
+		xf = main.free_road_spot(pp, 40.0, 160.0, pp, false)
+	var c: Car
+	if xf.is_empty():
+		c = main.spawn_car(_spawn_point(), 0.0, "police", col, nm, model)
+	else:
+		c = main.spawn_car(xf[0], float(xf[1]), "police", col, nm, model)
+	c.reset_physics_interpolation()
+	return c
+
 func _spawn_point() -> Vector3:
 	var best: = Vector3(87, 0.3, 4)
 	var pp: = _player_pos()
@@ -336,11 +351,14 @@ func car_target(c: Car) -> Vector3:
 	if c.sees_player:
 		var p: Player = main.player
 		var pp: = _player_pos()
-		var vel: Vector3 = p.vehicle.velocity if p.vehicle != null else p.velocity
-
-		if p.vehicle != null and cars.find(c) == 1 and vel.length() > 6.0:
+		# v0.74.0: hız fizik hızından değil sürüş yönünden — çarpışma anındaki ani velocity sıçraması hedefi
+		# şehrin öbür ucuna atıyordu; tahmin mesafesi de sınırlı ve yakındayken küçülür
+		var vel: Vector3 = (p.vehicle.forward() * float(p.vehicle.speed)) if p.vehicle != null else Vector3(p.velocity.x, 0, p.velocity.z)
+		var dist: = c.global_position.distance_to(pp)
+		if p.vehicle != null and cars.find(c) == 1 and vel.length() > 6.0 and dist > 25.0:
 			return _intersection_ahead(pp, vel)
-		return pp + vel * 0.8
+		var lead: = clampf(dist / 25.0, 0.25, 1.0)
+		return pp + (vel * 0.9 * lead).limit_length(14.0)
 	return last_seen
 
 func _intersection_ahead(pp: Vector3, vel: Vector3) -> Vector3:
@@ -400,13 +418,13 @@ func process_police(delta: float) -> void :
 		elif c0.model_id == "zirhli":
 			has_riot = true
 	if Game.wanted >= 2 and not has_sivil:
-		_register_car(main.spawn_car(_spawn_point(), 0.0, "police", Color(0.06, 0.06, 0.07), "Sivil Ekip", "sivil_polis"))
+		_register_car(_spawn_police(Color(0.06, 0.06, 0.07), "Sivil Ekip", "sivil_polis"))
 		main.hud.show_notify("Sivil ekipler de peşinde! İşaretsiz araçlara dikkat.")
 	if Game.wanted >= 4 and not has_riot:
-		_register_car(main.spawn_car(_spawn_point(), 0.0, "police", Color(0.1, 0.15, 0.35), "Çevik Kuvvet", "zirhli"))
+		_register_car(_spawn_police(Color(0.1, 0.15, 0.35), "Çevik Kuvvet", "zirhli"))
 		main.hud.show_notify("Çevik kuvvet sahada! Kalkanlı ekipler geliyor.")
 	while cars.size() < want:
-		var c: Car = main.spawn_car(_spawn_point(), 0.0, "police", Color(0.12, 0.2, 0.5), "Polis Aracı")
+		var c: Car = _spawn_police(Color(0.12, 0.2, 0.5), "Polis Aracı")
 		_register_car(c)
 
 	var p: Player = main.player
@@ -441,7 +459,7 @@ func process_police(delta: float) -> void :
 
 	var close: = false
 	for c in cars:
-		if c.sees_player and c.global_position.distance_to(_player_pos()) < (6.5 if p.vehicle != null else 4.8):
+		if c.sees_player and c.global_position.distance_to(_player_pos()) < (7.5 if p.vehicle != null else 4.8):
 			close = true
 	var slow: = p.vehicle == null or absf(p.vehicle.speed) < 2.0
 	if close and slow and seen_now:
@@ -476,6 +494,11 @@ func _process_barricades(delta: float) -> void :
 	var at: = _intersection_ahead(_player_pos(), vel)
 	if at.distance_to(_player_pos()) < 25.0 or main.player.global_position.x > 200.0:
 		return
+	# v0.74.0: barikat noktasında başka araç varsa (trafik/park) barikatı kurma — üst üste doğmasın
+	for oc in Car.all_cars:
+		if is_instance_valid(oc) and (oc as Node3D).global_position.distance_to(at) < 8.0:
+			_barricade_cd = 8.0
+			return
 	var dir: = vel.normalized()
 	var yaw: = atan2(dir.x, dir.z) + PI * 0.5
 	var side: = Vector3(dir.z, 0, - dir.x)

@@ -129,6 +129,8 @@ func class_name_tr() -> String:
 static var all_cars: Array = []   # v0.28.0: trafik farkındalığı için kayıt
 static var dbg_log: = false
 static var dbg_hits: = 0
+static var dbg_police_wall: = 0
+var _wall_dbg_ms: = 0
 static var dbg_parked_hits: = 0
 var _park_bump: = 0
 var _jam_t: = 0.0
@@ -958,6 +960,11 @@ func _physics_process(delta: float) -> void :
 			speed *= 0.9
 		if absf(n.y) < 0.6:
 			var impact: = - f.dot(n) * speed
+			if impact > 7.0 and other is Car:
+				_report_crash(other, impact)
+			if impact > 3.0 and mode == Mode.POLICE and not (other is Car) and Time.get_ticks_msec() > _wall_dbg_ms:
+				dbg_police_wall += 1
+				_wall_dbg_ms = Time.get_ticks_msec() + 1500
 			if impact > 2.0:
 				if mode != Mode.PLAYER and other is Car and other.mode != Mode.PLAYER and _hit_cooldown <= 0.0:
 					if other.mode == Mode.PARKED:
@@ -1051,19 +1058,23 @@ func _ai(delta: float) -> Vector3:
 		var ppos: Vector3 = police_sys.car_target(self)
 		var dist: = global_position.distance_to(ppos)
 		# v0.28.0: yakında olsa bile arada bina/duvar varsa doğrudan dalma, yol ağından git (polis duvara çarpmasın)
-		if (dist < 28.0 and _los_clear(ppos)) or ppos.x > 200.0:
+		if (dist < 30.0 and _los_clear(ppos)) or ppos.x > 200.0:
 			target = ppos
 			_path = PackedVector3Array()
 		else:
 			_repath_t -= delta
-			if _repath_t <= 0.0 or _path.is_empty():
-				_repath_t = 1.2
+			# v0.74.0: hedef 12 m'den fazla kaydıysa hemen yeni rota; aksi hâlde 0.8 sn'de bir
+			if _repath_t <= 0.0 or _path.is_empty() or ppos.distance_to(_path_goal) > 12.0:
+				_repath_t = 0.8
+				_path_goal = ppos
 				_path = world.road_path(global_position, ppos)
-				_path_i = 0
-				if _path.size() > 1:
-					_path_i = 1
+				_path_i = _path_start_index()
 			target = _follow_path(ppos, false)
+		_police_recover(delta, dist)
 		if player.vehicle == null and global_position.distance_to(player.global_position) < 5.5:
+			return Vector3(0, 0, 1)
+		# v0.74.0: duran şüpheli aracın yanında dur (eskiden 4 m/s ile üstüne binip birbirlerini itiyorlardı)
+		if player.vehicle != null and absf(float(player.vehicle.speed)) < 2.5 and global_position.distance_to(player.vehicle.global_position) < 4.6 and sees_player:
 			return Vector3(0, 0, 1)
 		if not sees_player and dist < 6.0:
 			return Vector3(0.3, 0, 0)
@@ -1203,6 +1214,18 @@ func _ai(delta: float) -> Vector3:
 				want_v = minf(want_v, maxf(3.0, hd * 1.1))
 				if hd < 3.0 and absf(speed) > 5.0:
 					brake = 1.0
+	# v0.74.0: yaya koridoru — tek orta ışın yandaki yayayı kaçırıyor, araba insanlara çarpıyordu;
+	# aracın genişliğinde bir kutu ile önü taranır, yaya varsa mesafeye göre yavaşla/dur, gerekirse korna
+	var pd: = _ped_ahead(space, f, half_l, 4.0 + maxf(speed, 0.0) * 1.15)
+	if pd < INF:
+		want_v = minf(want_v, maxf(0.0, (pd - 2.8) * 0.85))
+		if pd < 3.2 + maxf(speed, 0.0) * 0.35:
+			brake = 1.0
+			want_v = 0.0
+		_horn_cd -= delta
+		if _horn_cd <= 0.0 and pd < 9.0 and _on_screen():
+			_horn_cd = randf_range(4.0, 7.0)
+			Sfx.play_at("horn", global_position, get_parent(), -12.0, randf_range(0.9, 1.1))
 	if brake < 0.5:
 		_wait_t = maxf(0.0, _wait_t - delta * 0.5)
 	# geri dönüş (hedef arkada kaldıysa): önü dar ise üç noktada dönüş — geri vites, ters direksiyon
@@ -1325,7 +1348,12 @@ func _follow_path(final_target: Vector3, use_lane: bool) -> Vector3:
 		if _path_i >= _path.size():
 			return final_target if not use_lane else wp
 	var la: = clampf(4.0 + absf(speed) * 0.45, 5.0, 12.0)
-	_preview = _path_point_ahead(la * 2.5, use_lane, final_target)
+	var pv: = la * 2.5
+	if mode == Mode.POLICE and chasing:
+		# v0.74.0: hızlı kovalamacada virajı daha erken gör (fren mesafesi hızla büyür)
+		la = clampf(4.0 + absf(speed) * 0.5, 5.0, 16.0)
+		pv = maxf(la * 2.5, absf(speed) * 2.1)
+	_preview = _path_point_ahead(pv, use_lane, final_target)
 	return _path_point_ahead(la, use_lane, final_target)
 
 ## v0.27.1: yol çizgisinde (gerekirse şerit kaydırmalı) mevcut konumdan `dist` metre ilerideki nokta
@@ -1502,7 +1530,7 @@ func _car_awareness(f: Vector3, _delta: float) -> Vector3:
 			continue   # park hâlindekiler ışınlarla aşılıyor
 		# 0) v0.32.0: gövde izdüşümü — öndeki aracın (dönen/çapraz duran dahil) herhangi bir noktası
 		# benim önümdeki koridora giriyorsa takip mesafesi uygula; merkez çizgisine bakmak yan duranı kaçırıyordu
-		if not police_chase and a > -o_half and a < 20.0:
+		if a > -o_half and a < (20.0 if not police_chase else 14.0 + maxf(speed, 0.0) * 0.6):
 			var of0: Vector3 = o.forward()
 			var or0: = of0.cross(Vector3.UP)
 			var ow: float = float(o._cdef().get("W", 1.9)) * 0.5 if o.has_method("_cdef") else 0.95
@@ -1514,11 +1542,23 @@ func _car_awareness(f: Vector3, _delta: float) -> Vector3:
 					var ca: = c.dot(f)
 					if ca > my_half - 0.3 and absf(c.dot(right)) < corr:
 						gapc = minf(gapc, ca - my_half)
-			if gapc < INF:
+			if gapc < INF and police_chase and o.mode == Mode.POLICE:
+				pass   # diğer ekip araçları: birbirini beklemesinler (kilitleniyorlardı), yalnız yan bıyıklar ayırır
+			elif gapc < INF and police_chase:
+				# v0.74.0: kovalamacadaki polis önündeki sivil araca gömülmesin — boş yana kır, gerekirse yavaşla
+				var o_fwd1: = maxf(0.0, ov.dot(f))
+				var safe1: = 2.0 + maxf(speed - o_fwd1, 0.0) * 0.55
+				if gapc < safe1:
+					var lo: = rel.dot(right)
+					steer_add += (-0.75 if lo > 0.0 else 0.75) * clampf(1.0 - gapc / safe1, 0.25, 1.0)
+					cap_v = minf(cap_v, o_fwd1 + maxf(2.5, gapc * 1.2))
+				if gapc < 1.2 and speed > 2.5:
+					brk = 1.0
+			elif gapc < INF:
 				var o_fwd0: = maxf(0.0, ov.dot(f))
-				var safe0: = 2.0 + maxf(speed, 0.0) * 0.8
+				var safe0: = 2.6 + maxf(speed, 0.0) * 0.95
 				if gapc < safe0:
-					cap_v = minf(cap_v, o_fwd0 + maxf(0.0, gapc - 2.0) * 0.8)
+					cap_v = minf(cap_v, o_fwd0 + maxf(0.0, gapc - 2.4) * 0.7)
 				if gapc < 1.8:
 					brk = 1.0
 					cap_v = 0.0
@@ -1535,13 +1575,15 @@ func _car_awareness(f: Vector3, _delta: float) -> Vector3:
 				if gap < 9.0 and o_fwd < speed - 2.0:
 					steer_add += (-0.65 if l > 0.0 else 0.65) * clampf(1.0 - gap / 9.0, 0.2, 1.0)
 					cap_v = minf(cap_v, maxf(o_fwd + 4.0, 7.0))
-				if gap < 1.6:
+				if gap < 1.6 and (speed > 2.5 or o.mode != Mode.POLICE):
 					brk = 1.0
+					if o.mode != Mode.POLICE:
+						blocker = o
 			else:
-				var safe: = 2.5 + maxf(speed, 0.0) * 0.9
+				var safe: = 3.2 + maxf(speed, 0.0) * 1.05   # v0.74.0: takip mesafesi açıldı (2.5+0.9v)
 				if gap < safe:
-					cap_v = minf(cap_v, maxf(0.0, o_fwd) + maxf(0.0, gap - 2.5) * 0.8)
-				if gap < 2.2:
+					cap_v = minf(cap_v, maxf(0.0, o_fwd) + maxf(0.0, gap - 3.0) * 0.7)
+				if gap < 2.6:
 					brk = 1.0
 					cap_v = 0.0
 					blocker = o
@@ -1552,10 +1594,10 @@ func _car_awareness(f: Vector3, _delta: float) -> Vector3:
 		if dv2 < 0.5:
 			continue
 		var t: = - rel.dot(dv) / dv2
-		if t <= 0.0 or t > 2.6:
+		if t <= 0.0 or t > 3.2:
 			continue
 		var closest: = rel + dv * t
-		if closest.length() > 3.4:
+		if closest.length() > 3.8:
 			continue
 		if a < -1.0 and ov.dot(f) > 0.0:
 			continue   # arkamdan aynı yöne gelen: o bana göre ayarlar
@@ -1643,14 +1685,134 @@ func _car_behind(f: Vector3, rng: float) -> bool:
 	return false
 
 
+var _horn_cd: = 0.0
+var _ped_t: = 0.0
+var _ped_d: = INF
+var _ped_box: BoxShape3D
+
+## v0.74.0: önündeki yaya (NPC ya da yaya oyuncu) — en yakın olanın ön tampona uzaklığı, yoksa INF.
+## Kovalamacadaki polis, yakaladığı yaya oyuncuyu "engel" saymaz.
+func _ped_ahead(space: PhysicsDirectSpaceState3D, f: Vector3, half_l: float, look: float) -> float:
+	_ped_t -= get_physics_process_delta_time()
+	if _ped_t > 0.0:
+		return _ped_d
+	_ped_t = 0.1
+	_ped_d = INF
+	if _ped_box == null:
+		_ped_box = BoxShape3D.new()
+	var w: = float(_cdef().get("W", 1.9)) + 1.1
+	_ped_box.size = Vector3(w, 1.6, look)
+	var q: = PhysicsShapeQueryParameters3D.new()
+	q.shape = _ped_box
+	q.collision_mask = (1 << 3) | (1 << 1)
+	q.exclude = [get_rid()]
+	var c: = global_position + Vector3(0, 0.9, 0) + f * (half_l + look * 0.5)
+	q.transform = Transform3D(Basis.looking_at(f, Vector3.UP), c)
+	for h in space.intersect_shape(q, 12):
+		var o: Object = h["collider"]
+		if o == null or not (o is Node3D):
+			continue
+		if chasing and player != null and o == player:
+			continue
+		if o.get("state") != null and o is NPC and (o as NPC).state in [NPC.S.DOWN, NPC.S.DEAD]:
+			continue
+		var a: = ((o as Node3D).global_position - global_position).dot(f) - half_l
+		_ped_d = minf(_ped_d, maxf(0.0, a))
+	return _ped_d
+
+var _path_goal: = Vector3.INF
+var _rec_t: = 0.0
+var _rec_n: = 0
+var _rec_win: = 0.0
+
+## v0.74.0: rotanın ilk noktası — en yakın kavşak arkada kaldıysa (araç zaten ilk iki nokta arasındaysa)
+## onu atla; önündeyse önce ona git (eskiden hep 1'den başlıyor, köşeyi kesip binaya giriyordu)
+func _path_start_index() -> int:
+	if _path.size() < 2:
+		return 0
+	var p0: = _path[0]
+	var p1: = _path[1]
+	var seg: = p1 - p0
+	seg.y = 0.0
+	var rel: = global_position - p0
+	rel.y = 0.0
+	if rel.length() < 7.0 or (seg.length() > 0.5 and seg.dot(rel) > 0.0 and absf(seg.normalized().cross(Vector3.UP).dot(rel)) < 9.0):
+		return 1
+	return 0
+
+## v0.74.0: kovalamacada geride kalan/sıkışan polis — ekrandan uzaktaysa ve oyuncu da uzaktaysa
+## oyuncuya doğru bakan boş bir şeride alınır (kovalamaca kopmasın, duvar dibinde dönüp durmasın)
+func _police_recover(delta: float, dist: float) -> void:
+	_rec_win += delta
+	if _rec_win > 12.0:
+		_rec_win = 0.0
+		_rec_n = 0
+	if _reverse_t > 0.0 and _rec_t <= 0.0:
+		_rec_n += 1
+		_rec_t = 1.5
+	_rec_t -= delta
+	var far: = dist > 130.0
+	var stuck: = _rec_n >= 3
+	if not (far or stuck) or main_ref() == null or _on_screen():
+		return
+	if player != null and global_position.distance_to(player.global_position) < 45.0:
+		return
+	var pp: Vector3 = player.global_position if player.vehicle == null else player.vehicle.global_position
+	var xf: Array = main_ref().free_road_spot(pp, 55.0, 95.0, pp, true)
+	if xf.is_empty():
+		return
+	global_position = xf[0]
+	rotation = Vector3(0, float(xf[1]), 0)
+	speed = 6.0
+	_v = forward() * speed
+	velocity = _v
+	_path = PackedVector3Array()
+	_reverse_t = 0.0
+	_turn_t = 0.0
+	_stuck_t = 0.0
+	_rec_n = 0
+	_rec_win = 0.0
+	reset_physics_interpolation()
+
+func main_ref() -> Node:
+	if police_sys != null:
+		return police_sys.main
+	if player != null and player.get("main") != null:
+		return player.main
+	return null
+
+static var _crash_rep_ms: = 0
+## v0.74.0: sert araç–araç çarpışması çevredeki yayalara "kaza" olarak duyurulur (bakışırlar, söylenirler)
+func _report_crash(other: Object, impact: float) -> void:
+	var now: = Time.get_ticks_msec()
+	if now - _crash_rep_ms < 4000:
+		return
+	_crash_rep_ms = now
+	var m: = main_ref()
+	if m == null or m.get("events") == null:
+		return
+	m.events.report("arac_kaza", self, other as Node3D, global_position, clampf(impact / 8.0, 0.6, 1.5), false)
+
 var _los_t: = 0.0
 var _los_ok: = true
 func _los_clear(p: Vector3) -> bool:
 	_los_t -= get_physics_process_delta_time()
 	if _los_t > 0.0:
 		return _los_ok
-	_los_t = 0.3
-	var q: = PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 0.8, 0), p + Vector3(0, 0.8, 0), 1)
-	q.exclude = [get_rid()]
-	_los_ok = get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+	_los_t = 0.25
+	# v0.74.0: tek ince ışın bina köşesinin yanından geçip "yol açık" diyordu, polis köşeye gömülüyordu —
+	# artık araç genişliğinde üç ışın (orta + iki yan) bakılıyor
+	var space: = get_world_3d().direct_space_state
+	var a: = global_position + Vector3(0, 0.8, 0)
+	var b: = p + Vector3(0, 0.8, 0)
+	var side: = (b - a).cross(Vector3.UP)
+	side.y = 0.0
+	side = side.normalized() * 1.15 if side.length() > 0.01 else Vector3.ZERO
+	_los_ok = true
+	for off in [Vector3.ZERO, side, - side]:
+		var q: = PhysicsRayQueryParameters3D.create(a + off, b + off, 1)
+		q.exclude = [get_rid()]
+		if not space.intersect_ray(q).is_empty():
+			_los_ok = false
+			break
 	return _los_ok

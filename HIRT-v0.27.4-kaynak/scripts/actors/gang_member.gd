@@ -845,6 +845,7 @@ func take_hit(attacker: Node3D, dmg: float, heavy: bool, lethal: bool = false) -
 		start_fight(attacker)
 
 func knock_out(attacker: Node3D) -> void :
+	_end_floor_timer()   # v0.74.0: yerdeyken bayılan çete üyesi düşme sayacı bitince ayağa dikilip havada donuyordu
 	if territory:
 		territory.release_token(self)
 	set_state(S.DOWN)

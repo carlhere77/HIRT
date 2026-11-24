@@ -2259,6 +2259,60 @@ func spawn_car(pos: Vector3, yaw: float, kind: String, col: Color, nm: String = 
 		CarMods.apply(c)
 	return c
 
+## v0.74.0: araç doğurmak için boş bir yol noktası — şeridin içinde, yol yönüne bakan, başka araçtan
+## en az 10 m uzak ve (hide ise) kameranın görmediği yer. Dönüş: [konum, yaw] ya da [] (bulunamadı).
+## face verilirse o noktaya doğru giden şerit seçilir (polis oyuncuya doğru yola çıkar).
+func free_road_spot(center: Vector3, dmin: float, dmax: float, face: Vector3 = Vector3.INF, hide: bool = true) -> Array:
+	var g: AStar3D = world.graph
+	if g == null or g.get_point_count() == 0:
+		return []
+	var cam: = get_viewport().get_camera_3d()
+	var best: Array = []
+	var best_sc: = - INF
+	for _k in 60:
+		var id: int = randi() % g.get_point_count()
+		var cons: = g.get_point_connections(id)
+		if cons.is_empty():
+			continue
+		var a: = g.get_point_position(id)
+		var b: = g.get_point_position(cons[randi() % cons.size()])
+		var d: = b - a
+		d.y = 0.0
+		var ln: = d.length()
+		if ln < 20.0:
+			continue
+		d /= ln
+		var t: = randf_range(10.0, ln - 10.0)
+		var lane: = 3.4 if absf(a.z) < 1.0 and absf(b.z) < 1.0 else 2.0
+		var dir: = d
+		var sc: = randf() * 0.2
+		if face != Vector3.INF:
+			var tf: = face - (a + d * t)
+			tf.y = 0.0
+			if tf.length() > 0.1:
+				sc = d.dot(tf.normalized())
+				if sc < 0.0:
+					dir = - d
+					sc = - sc
+		var p: = a + d * t + dir.cross(Vector3.UP) * lane
+		p.y = 0.3
+		var dc: = Vector2(p.x - center.x, p.z - center.z).length()
+		if dc < dmin or dc > dmax:
+			continue
+		if hide and cam != null and not cam.is_position_behind(p) and p.distance_to(cam.global_position) < 95.0:
+			continue
+		var free: = true
+		for o in Car.all_cars:
+			if is_instance_valid(o) and (o as Node3D).global_position.distance_to(p) < 10.0:
+				free = false
+				break
+		if not free:
+			continue
+		if sc > best_sc:
+			best_sc = sc
+			best = [p, atan2( - dir.x, - dir.z)]
+	return best
+
 func remove_car(c: Car) -> void :
 	cars.erase(c)
 	if police:
