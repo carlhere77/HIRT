@@ -783,6 +783,22 @@ func on_zone_captured(z: String) -> void :
 		refresh_hint()
 
 
+## v0.75.0: Haydar parkta indirilince park doğrudan bizim olur — parkta kalan Çakallar dağılır,
+## ayrıca "Parkı al" görevi açılmaz (Park düşünce Doğu Yakası da kendiliğinden bizim olur)
+func _park_falls_with_haydar() -> void:
+	if Game.zones.get("Park", "") == "biz":
+		return
+	var t = main.territory
+	for g in t.members.duplicate():
+		if is_instance_valid(g) and not g.is_neutralized() and g.zone == "Park" and g.boss_id == "":
+			g.say(["Haydar abi düştü! Kaçın!", "Park gitti, dağılın!", "Bitti bu iş, kaç!"].pick_random(), 2.0)
+			g.disband = true
+			g._flee_from = main.player.global_position
+			g.set_state(NPC.S.FLEE)
+			g.always_hostile = false
+	t.capture("Park")
+	main.hud.show_notify("Kasap Haydar düştü — Park artık bizim!")
+
 func on_boss_down(id: String) -> void :
 	if ax().on_boss_down(id):
 		return
@@ -793,6 +809,7 @@ func on_boss_down(id: String) -> void :
 				Game.flags["m5_done"] = true
 				Game.add_money(300, "Haydar'ın cebinden")
 				Game.change_rep(0, 8)
+				_park_falls_with_haydar()
 				refresh_hint()
 			elif stage() == 13:
 				Game.flags["m13_haydar"] = true

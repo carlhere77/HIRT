@@ -124,6 +124,8 @@ var _retarget_c: = 0.0
 var _chain_n: = 0
 var _car_check: = 0.0
 # v0.74.0: kaza/olay tepkileri
+## v0.75.0: ekip üyeleri her darbeden yarım hasar alır = canları iki katı dayanır
+const CREW_DMG_MULT: = 0.5
 const ACCIDENT_TYPES: = ["arac_carp", "kaza", "arac_kaza"]
 var _help_target: Node3D = null
 var _help_role: = 0   # 0 bakıyor, 1 ambulans arıyor, 2 başında çömelmiş
@@ -1622,6 +1624,8 @@ func take_hit(attacker: Node3D, dmg: float, heavy: bool, lethal: bool = false) -
 	var was_block: = is_blocking()
 	if was_block:
 		dmg *= 0.3
+	if is_crew:
+		dmg *= CREW_DMG_MULT   # v0.75.0: ekip üyelerinin canı 2 kat
 	health -= dmg
 	_poise_hit(attacker, dmg, heavy, was_block)
 	Sfx.play_at("stab" if lethal and dmg > 14.0 else "punch", global_position + Vector3(0, 1.4, 0), get_parent(), -2.0, randf_range(0.85, 1.15))
@@ -1748,7 +1752,7 @@ func hit_by_car(car: Node, spd: float) -> void :
 		return
 	if is_crew:
 
-		health -= spd * (6.0 if spd > 11.0 else 3.0)
+		health -= spd * (6.0 if spd > 11.0 else 3.0) * CREW_DMG_MULT
 		_knock = ((global_position - car.global_position) * Vector3(1, 0, 1)).normalized() * 3.0
 		if health <= 0.0:
 			health = 0.0
@@ -2269,7 +2273,7 @@ func combat_effect(info: Dictionary) -> void:
 	if kb >= 3.0 and _floor_t <= 0.0 or eff == "push":
 		var kind: = DamageSystem.impact_environment(main, self, dir, kb * 1.5)
 		if kind != "":
-			health -= DamageSystem.WALL_DMG
+			health -= DamageSystem.WALL_DMG * (CREW_DMG_MULT if is_crew else 1.0)
 			DamageSystem.apply_environment(main, self, kind, global_position + Vector3(0, 1.0, 0) + dir * 0.5)
 			RagdollController.knock_down(self, dir * -0.2, 0.5, 1.8)
 			if health <= 0.0:
