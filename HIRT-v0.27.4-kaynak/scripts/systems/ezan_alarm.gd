@@ -130,18 +130,25 @@ func wake_alarm(id: String) -> void:
 	fired[id] = Game.day
 	Game.flags["ezan_alarm_gun"] = fired
 	ring(0.0)
-	main.hud.show_dialog(tr("Ezan Vakti Pro · ALARM"), tr("%s  ·  %s namazı vakti girdi.\nKalk, abdestini al; Kavaklık Camii'nde cemaat seni bekler.") % [hm(Game.day_time), tr(CamiSystem.AD[id])], [
+	var ch: Array = [
 		[tr("Kalk (alarmı kapat)"), func(): stop_ring()],
 		[tr("5 dakika ertele"), func():
 			stop_ring()
 			Game.day_time += 5.0 / 60.0
 			wake_alarm.call_deferred(id)],
+		[tr("08:00'e kadar uyu"), func():
+			stop_ring()
+			main.sleep_until(8.0)],
 		[tr("Kalk ve camiye yol göster"), func():
 			stop_ring()
 			var P: Dictionary = main.world.points
 			if P.has("cami_center"):
 				main.hud.minimap.target = P["cami_center"]
-				main.hud.show_notify(tr("Kavaklık Camii haritada işaretlendi."))]])
+				main.hud.show_notify(tr("Kavaklık Camii haritada işaretlendi."))]]
+	# v0.77.2: sabah ezanından sonra yalnız 08:00'e kadar uyunabilir (günün son uykusu; öğlene kadar şekerleme kalktı)
+	if id != "sabah" or Game.day_time >= 7.9:
+		ch.remove_at(2)
+	main.hud.show_dialog(tr("Ezan Vakti Pro · ALARM"), tr("%s  ·  %s namazı vakti girdi.\nKalk, abdestini al; Kavaklık Camii'nde cemaat seni bekler.") % [hm(Game.day_time), tr(CamiSystem.AD[id])], ch)
 
 func _make_beep() -> AudioStreamWAV:
 	var rate: = 22050

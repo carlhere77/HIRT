@@ -175,9 +175,20 @@ static func build_track(w, asphalt: Material, paint: Material, dark: Material) -
 		w.box(Vector3(0.4, 1.1, seg[1] - seg[0]), Vector3(312.8, 0.55, zc), conc)
 		w.box(Vector3(0.12, 1.6, seg[1] - seg[0]), Vector3(312.8, 1.9, zc), Tex.color_mat(Color(0.4, 0.42, 0.45, 0.35), 0.4, 0.6), false)
 	# start-finiş: dama çizgi, grid, köprü (portal) ve start ışıkları
-	for k in 12:
-		for r in 2:
-			w.box(Vector3(1.0, 0.014, 0.5), Vector3(314.5 + k * 1.0, 0.08, START_Z - 0.25 + r * 0.5), white if (k + r) % 2 == 0 else Tex.color_mat(Color(0.05, 0.05, 0.05), 0.6), false)
+	# v0.77.2: start çizgisi yenilendi — pistin tam genişliğinde üç sıra dama bant, iki yanında beyaz şerit,
+	# asfalta boyalı START yazısı ve çizgiye bakan direklerde dama bayraklar
+	var blk := Tex.color_mat(Color(0.04, 0.04, 0.04), 0.6)
+	for k in 28:
+		for r in 3:
+			w.box(Vector3(0.5, 0.014, 0.5), Vector3(313.25 + k * 0.5, 0.08, START_Z - 0.5 + r * 0.5), white if (k + r) % 2 == 0 else blk, false)
+	for zz in [START_Z - 0.85, START_Z + 0.85]:
+		w.box(Vector3(14.0, 0.014, 0.18), Vector3(320.0, 0.081, zz), white, false)
+	var st_lbl: Label3D = w.label("START", Vector3(320.0, 0.09, START_Z + 3.4), 220, Color(1, 1, 1, 0.92), 0.0, 0)
+	st_lbl.rotation.x = -PI * 0.5
+	for px2 in [312.2, 327.8]:
+		for k in 4:
+			for r in 3:
+				w.box(Vector3(0.05, 0.3, 0.3), Vector3(px2 + (0.38 if px2 < 320.0 else -0.38), 5.3 - r * 0.3, START_Z + 0.3 + k * 0.3), white if (k + r) % 2 == 0 else blk, false)
 	for g in 8:
 		var gz := START_Z + 6.0 + g * 6.0
 		var gx := 317.0 if g % 2 == 0 else 323.0

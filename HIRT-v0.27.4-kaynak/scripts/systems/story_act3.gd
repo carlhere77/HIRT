@@ -101,6 +101,9 @@ func hint() -> bool:
 		27:
 			if f("a27_won"):
 				mm._set_target(Vector3(309.0, 0, -20.0), "Selim'i yendin! Paddock'ta Drift Selim'le konuş.")
+			elif f("a27_talked") and main.get("_race_armed") and main.player.vehicle == null and int(main._race_checkpoint) == 0:
+				var rc: Variant = main.race_car_target()
+				mm._set_target(rc if rc != null else _P("drift_alan"), "Arabana bin: start çizgisinin gerisindeki sarı pist arabası. Selim'in süresi: %d sn." % int(RACE_LIMIT))
 			elif f("a27_talked") and main.get("_race_armed"):
 				mm._set_target(main.RACE_GATES[mini(int(main._race_checkpoint), main.RACE_GATES.size() - 1)], "Yarıştasın! Sarı oku ve ışık sütununu takip et; dört kapıdan geçip start çizgisine dön. Selim'in süresi: %d sn." % int(RACE_LIMIT))
 			elif f("a27_talked"):
@@ -261,7 +264,7 @@ func talk(pid: String) -> void:
 				Game.flags["a27_talked"] = true
 				IntroVoice.play(main, "selim_1")
 				hud.show_dialog("Drift Selim", "Mahallenin yeni ağası mı? Hah! Burası pist, sokak değil. Bir tur at; benim rekorum %d saniye. Altına inersen bahsi sen alırsın, inemezsen arabanı bana bırakırsın. Paddock'taki yarış noktasından başla." % int(RACE_LIMIT), [
-					["Bahse varım.", func(): mm.refresh_hint()]])
+					["Bahse varım.", func(): main._race_begin()]])
 			else:
 				hud.show_dialog("Drift Selim", "Ne bakıyorsun?", [])
 		"act_husamettin":

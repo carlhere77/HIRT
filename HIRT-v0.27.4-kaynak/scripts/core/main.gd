@@ -1469,25 +1469,39 @@ func _casino_door_interact() -> void :
 
 func _race_signup() -> void :
 	hud.show_dialog("Doğu Pisti", "Bir tur yaklaşık 670 m: start düzlüğü, güney firketesi, şikan, kuzey firketesi ve tekrar start-finiş köprüsü. Kayarak sürüş puan kazandırır.", [
-		["Tura katıl", func():
-			_race_armed = true
-			_race_checkpoint = 0
-			_race_time = 0.0
-			_race_drift = 0.0
-			missions.refresh_hint.call_deferred()
-			# v0.47.0: pistte araba yoksa yarış yapılamıyordu — start çizgisinin gerisine bir pist arabası konur
-			var have: bool = player.vehicle != null
-			for c in cars:
-				if is_instance_valid(c) and c.global_position.distance_to(world.points["drift_alan"]) < 35.0 and c.kind in ["player_owned", "mission", "race"]:
-					have = true
-			if not have:
-				if _race_car != null and is_instance_valid(_race_car):
-					remove_car(_race_car)
-				_race_car = spawn_car(Vector3(320.0, 0.4, 24.0), 0.0, "mission", Color(0.95, 0.75, 0.05), "Pist arabası", "rapida")
-				hud.show_notify(tr("Start çizgisinin gerisindeki sarı pist arabasına bin, sarı oku takip et."))
-			else:
-				hud.show_notify(tr("Arabaya bin ve sarı oku takip et: başlangıç çizgisinden geç."))], 
+		["Tura katıl", func(): _race_begin()],
 		["Vazgeç", Callable()]])
+
+## v0.77.2: yarışı kur — Selim'le konuşunca da doğrudan çağrılır ("Arabana bin" görevi hemen gelir)
+func _race_begin() -> void:
+	_race_armed = true
+	_race_checkpoint = 0
+	_race_time = 0.0
+	_race_drift = 0.0
+	# v0.47.0: pistte araba yoksa yarış yapılamıyordu — start çizgisinin gerisine bir pist arabası konur
+	var have: bool = player.vehicle != null
+	for c in cars:
+		if is_instance_valid(c) and c.global_position.distance_to(world.points["drift_alan"]) < 35.0 and c.kind in ["player_owned", "mission", "race"]:
+			have = true
+	if not have:
+		if _race_car != null and is_instance_valid(_race_car):
+			remove_car(_race_car)
+		_race_car = spawn_car(Vector3(320.0, 0.4, 2.0), 0.0, "mission", Color(0.95, 0.75, 0.05), "Pist arabası", "rapida")
+		hud.show_notify(tr("Arabana bin: start çizgisinin gerisindeki sarı pist arabası."))
+	elif player.vehicle == null:
+		hud.show_notify(tr("Arabana bin, sonra start çizgisinden geç."))
+	else:
+		hud.show_notify(tr("Start çizgisinden geç: tur başlasın."))
+	missions.refresh_hint.call_deferred()
+
+## Yarış için binilecek araç (pist arabası ya da yakındaki kendi araban)
+func race_car_target() -> Variant:
+	if _race_car != null and is_instance_valid(_race_car):
+		return _race_car.global_position
+	for c in cars:
+		if is_instance_valid(c) and c.kind in ["player_owned", "mission", "race"] and c.global_position.distance_to(world.points["drift_alan"]) < 35.0:
+			return c.global_position
+	return null
 
 ## v0.27.9: yarış yön oku — oyuncunun üstünde sıradaki kapıyı gösteren 3B ok + kapıda ışık sütunu + haritada hedef
 var _race_arrow: Node3D
@@ -1497,6 +1511,7 @@ var _race_away: = 0.0
 var _race_ia: Interactable = null
 var _race_result_t: = 0.0
 var _race_result: = ""
+var _race_in_car: = false
 func _race_guide() -> void:
 	if not _race_armed:
 		if _race_arrow and _race_arrow.visible:
@@ -1548,6 +1563,10 @@ func _race_guide() -> void:
 		_race_beacon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(_race_beacon)
 	var gate: Vector3 = RACE_GATES[mini(_race_checkpoint, RACE_GATES.size() - 1)]
+	if player.vehicle == null and _race_checkpoint == 0:
+		var rc: Variant = race_car_target()
+		if rc != null:
+			gate = rc
 	var body: Node3D = player.vehicle if player.vehicle != null else player
 	var from: = body.global_position + Vector3(0, 3.2 if player.vehicle != null else 2.6, 0)
 	var dir: = Vector3(gate.x - from.x, 0, gate.z - from.z)
@@ -1583,6 +1602,12 @@ func _race_update(delta: float) -> void :
 	if missions.stage() == 27 and Game.flags.get("a27_talked", false) and not Game.flags.get("a27_won", false):
 		info += tr("  ·  Selim: 80 sn")
 	hud.set_race_info(info)
+	var in_car: = player.vehicle != null
+	if in_car != _race_in_car:
+		_race_in_car = in_car
+		missions.refresh_hint()
+		if in_car and _race_checkpoint == 0:
+			hud.show_notify(tr("Sarı oku takip et: start çizgisinden geç."))
 	var ppos: Vector3 = player.vehicle.global_position if player.vehicle != null else player.global_position
 	if ppos.distance_to(Vector3(350, 0, -50)) > 260.0 or (player.vehicle == null and _race_checkpoint > 0):
 		_race_away += delta
@@ -2626,12 +2651,29 @@ func do_sleep() -> void :
 		ezan_alarm.wake_alarm.call_deferred(str(plan[1]))
 
 ## v0.56.0: gündüz şekerleme — sıradaki açık ezan alarmına kadar uyu (alarm uyandırır)
+## v0.77.2: sabah ezanından sonra 08:00'e kadar uyku — günün son uykusu (ardından gündüz şekerlemesi yok)
+func sleep_until(h: float) -> void:
+	Game.day_time = h
+	Game.flags["son_uyku_gun"] = Game.day
+	Game.stamina = 100.0
+	Game.health = minf(100.0, Game.health + 40.0)
+	Game.stamina_changed.emit(100.0)
+	_place_population()
+	var sp: Vector3 = player.global_position
+	Game.save_game(sp)
+	Game.autosave(sp)
+	hud.show_notify(tr("Saat 08:00. Günaydın!"))
+
 func nap_choice(save_pos: Vector3) -> Array:
 	if ezan_alarm == null:
+		return []
+	if int(Game.flags.get("son_uyku_gun", -1)) == Game.day:
 		return []
 	var na: Array = ezan_alarm.next_alarm()
 	if na.is_empty() or Game.day_time + float(na[2]) >= UYKU_BAS or float(na[2]) < 0.2:
 		return []
+	if str(na[0]) == "ogle" and Game.day_time < 12.0:
+		return []   # öğlene kadar uyku kaldırıldı
 	return [tr("Şekerleme yap: %s alarmına kadar (%s)") % [tr(CamiSystem.AD[na[0]]), EzanAlarm.hm(float(na[1]))], func():
 		Game.day_time = float(na[1])
 		Game.stamina = 100.0

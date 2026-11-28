@@ -284,6 +284,33 @@ func _rect(r: Rect2) -> Rect2:
 	var a: = _w2m(Vector3(r.end.x, 0, r.end.y))
 	return Rect2(a, r.size * _scale)
 
+## v0.77.2: kendi araban için harita iğnesi — gölgeli yuvarlak rozet, içinde araba silueti, ucu arabanın yerini gösterir
+## (eskiden üstünde "A" yazan mavi dikdörtgen + iki daire vardı, yapay duruyordu)
+func _draw_car_pin(tip: Vector2, big: bool) -> void:
+	var sc: = 1.25 if big else 1.0
+	var r: = 9.5 * sc
+	var c: = tip + Vector2(0, -r - 6.0 * sc)
+	# gölge
+	draw_circle(c + Vector2(1.2, 1.6), r + 1.6, Color(0, 0, 0, 0.35))
+	# iğne ucu
+	var tail: = PackedVector2Array([c + Vector2(-r * 0.55, r * 0.7), c + Vector2(r * 0.55, r * 0.7), tip])
+	draw_colored_polygon(tail, Color(1, 1, 1))
+	draw_circle(c, r + 1.6, Color(1, 1, 1))
+	draw_circle(c, r, Color(0.12, 0.45, 0.95))
+	draw_circle(tip, 1.8 * sc, Color(0.12, 0.45, 0.95))
+	# araba silueti (yandan): gövde, kabin, camlar, tekerlekler
+	var u: = sc
+	var body: = PackedVector2Array([
+		c + Vector2(-6.6, 1.6) * u, c + Vector2(-6.6, -0.4) * u, c + Vector2(-5.4, -1.2) * u, c + Vector2(-2.8, -1.5) * u,
+		c + Vector2(-1.4, -3.6) * u, c + Vector2(2.4, -3.6) * u, c + Vector2(4.0, -1.5) * u, c + Vector2(6.2, -1.0) * u,
+		c + Vector2(6.8, 0.0) * u, c + Vector2(6.8, 1.6) * u])
+	draw_colored_polygon(body, Color(1, 1, 1))
+	draw_colored_polygon(PackedVector2Array([c + Vector2(-1.0, -3.0) * u, c + Vector2(0.4, -3.0) * u, c + Vector2(0.4, -1.6) * u, c + Vector2(-2.1, -1.6) * u]), Color(0.12, 0.45, 0.95))
+	draw_colored_polygon(PackedVector2Array([c + Vector2(1.0, -3.0) * u, c + Vector2(2.2, -3.0) * u, c + Vector2(3.3, -1.6) * u, c + Vector2(1.0, -1.6) * u]), Color(0.12, 0.45, 0.95))
+	for wx in [-3.9, 3.9]:
+		draw_circle(c + Vector2(wx, 1.7) * u, 1.75 * u, Color(0.08, 0.1, 0.14))
+		draw_circle(c + Vector2(wx, 1.7) * u, 0.7 * u, Color(0.8, 0.82, 0.86))
+
 func _draw() -> void :
 	_scale = _big_base_scale() * _big_zoom if big else (SCALE * 0.6 if Game.flags.get("tel_uydu", false) else SCALE)
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.08, 0.09, 0.1, 0.985 if big else 0.78))
@@ -373,14 +400,9 @@ func _draw() -> void :
 			var cp: = _w2m(c.global_position)
 			if not big and (cp.x < -8 or cp.y < -8 or cp.x > size.x + 8 or cp.y > size.y + 8):
 				continue
-			var cr: = Rect2(cp - Vector2(7, 4.5), Vector2(14, 9))
-			draw_rect(cr.grow(1.5), Color(0, 0, 0, 0.8))
-			draw_rect(cr, Color(0.25, 0.65, 1.0))
-			draw_circle(cp + Vector2(-4, 4.5), 2.2, Color(0.05, 0.05, 0.05))
-			draw_circle(cp + Vector2(4, 4.5), 2.2, Color(0.05, 0.05, 0.05))
-			draw_string(font, cp + Vector2(-4, 3.5), "A", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1, 1, 1))
+			_draw_car_pin(cp, big)
 			if big:
-				draw_string(font, cp + Vector2(10, 4), tr("Arabam"), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.6, 0.85, 1.0))
+				draw_string(font, cp + Vector2(13, -14), tr("Arabam"), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.75, 0.9, 1.0))
 	if player:
 		var pos: = player.global_position
 		var yaw: = player.model.rotation.y

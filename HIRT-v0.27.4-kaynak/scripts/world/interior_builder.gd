@@ -157,6 +157,24 @@ static func _build_home_blender(w: WorldBuilder, data: Dictionary) -> void:
 		var v: Array = pts[k]
 		w.points[k] = o + Vector3(v[0], v[1], v[2])
 	w.safe_zones.append([o + Vector3(-6.0, 0, 0), 16.5])
+	# v0.77.2: giriş kapısı boşluğu kapı kanadıyla kapatılır — eskiden açık kalıyordu, dışarısı boşluk olduğu için
+	# oyuncu kapıdan geçip aşağı düşüyordu. Çıkış yine "home_exit" etkileşimiyle (E) olur.
+	for d in data.get("doors", []):
+		if str(d[0]) != "giris":
+			continue
+		var x: = float(d[2])
+		var z0: = float(d[3])
+		var z1: = float(d[4])
+		var zc: = (z0 + z1) * 0.5
+		var wd: = z1 - z0 - 0.14
+		var leaf: = Tex.color_mat(Color(0.3, 0.19, 0.11), 0.55)
+		var brass: = Tex.color_mat(Color(0.82, 0.66, 0.3), 0.3, 0.9)
+		w.box(Vector3(0.06, 2.2, wd), o + Vector3(x, 1.1, zc), leaf, true)
+		for k in 2:
+			w.box(Vector3(0.012, 0.8, wd - 0.24), o + Vector3(x - 0.035, 0.65 + k * 0.95, zc), Tex.color_mat(Color(0.25, 0.15, 0.09), 0.6), false)
+		w.box(Vector3(0.06, 0.03, 0.14), o + Vector3(x - 0.06, 1.0, zc + wd * 0.38), brass, false)
+		w.box(Vector3(0.02, 0.06, 0.06), o + Vector3(x - 0.035, 1.0, zc + wd * 0.42), brass, false)
+		w.box(Vector3(0.2, 2.25, z1 - z0 + 0.4), o + Vector3(x + 0.18, 1.12, zc), leaf, true)
 
 static func build_home(w: WorldBuilder) -> void :
 	if ResourceLoader.exists(HOME_GLB):
