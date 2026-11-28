@@ -417,6 +417,7 @@ func _say_now(who: Node3D, nm: String, text: String, dur: float) -> void :
 		else:
 			who.model.talk(minf(dur, 3.0))
 			Sfx.babble_at(who.global_position, who, false)
+		_gesture(who, text, vd)
 
 func _say_clear() -> void :
 	if not _ff and (not _q.is_empty() or _voice_playing()):
@@ -468,6 +469,10 @@ func _shot(a: Vector3, la: Vector3, b: Vector3, lb: Vector3, dur: float, on_fram
 				on_frame.call(t * dur)
 			if Engine.has_meta("intro_audit") and (i == 0 or i == n - 1):
 				_audit(lk, "baş" if i == 0 else "son")
+			if OS.has_environment("HIRT_INTRO_STILLS") and i == n - 1:
+				_tick()
+				await get_tree().process_frame
+				get_viewport().get_texture().get_image().save_jpg("%s/shot_%02d.jpg" % [OS.get_environment("HIRT_INTRO_STILLS"), _shot_no])
 			_tick()
 			await get_tree().process_frame
 		return await _wait_lines()
@@ -880,15 +885,248 @@ func play(on_done: Callable) -> void :
 	await _run()
 	await _finish()
 
+# ---------------------------------------------------------------- v0.77.0 yeni sinematik yönetimi
+## Her replik konuşanın Blender klibiyle (jest) oynanır; dinleyen başla onaylar ya da tepki verir.
+## Metin -> [klip, aynalı]
+const GEST: = {
+	"Merak etme Hasan Abi. Torunun bana emanet.": ["konus_dert", false],
+	"Tamam dede. Cemil Abi başımın üstünde.": ["bas_onay", false],
+	"Söz dede. Ocağı da mahalleyi de kimseye bırakmayacağım.": ["konus_soz", false],
+	"Artık burası bizim Cemil Abi. Dedemin ocağını çakallara yem etmeyeceğiz.": ["konus_anlat", false],
+	"Dedenin emaneti başımın üstünde evlat. Bu kapıdan kimse haraç alamaz.": ["konus_vurgu", false],
+	"Çaylar benden abi, Hasan Abi'nin ruhuna!": ["cay_kaldir", false],
+	"Ben mahalleyi bir dolaşayım. Siz ocağa göz kulak olun.": ["konus_sakin", false],
+	"Sen git evlat. Burası bize emanet.": ["bas_onay", false],
+	"Cemil! Hırt Hasan öldü. Bu ocak artık bana haraç verecek: haftalık beş bin.": ["konus_anlat", true],
+	"Bu ocak elli yıldır kimseye haraç vermedi Necmi. Bizden de çıkmaz.": ["konus_vurgu", false],
+	"Racon değişti Cemil! Hasan Abi toprak oldu, bu mahallenin yeni sahibi benim.": ["konus_kizgin", false],
+	"Hasan Abi'nin torunu var. Sen bu ocağın eşiğinden içeri adım atamazsın.": ["konus_tehdit", false],
+	"Ödemezseniz bu ocak her gün böyle yanar!": ["konus_tehdit", true],
+	"Silah mı çekiyorsun bana? Hasan Abi'nin ocağında?": ["konus_kizgin", false],
+	"Hırt Hasan'ın torunu duysun: o ocağı da bu mahalleyi de alacağım. Karşıma çıkan, dedesinin yanına gider!": ["konus_tehdit", false],
+	"Cemil Abi! Necati! İyi misiniz?": ["konus_seslen", false],
+	"İyiyiz evlat. Camlar gitti ama ocak yerinde.": ["konus_dert", false],
+	"Bunun hesabını soracağız Cemil Abi. Çakallara yem olmayacağız.": ["konus_vurgu", false],
+}
+
+func _gesture(who: Node3D, text: String, vd: float = 0.0) -> void:
+	if who == null or not is_instance_valid(who) or who.get("model") == null:
+		return
+	var g: Array = GEST.get(IntroVoice.key(text), [])
+	if g.is_empty():
+		return
+	var m: HumanModel = who.model
+	if m.clip_playing() and m.clip_name in ["siper_dal", "irkil", "araba_in", "araba_bin", "masa_devir", "kos_dur_bak", "silah_cek", "dede_el", "kalk"]:
+		return
+	m.play_clip(str(g[0]), bool(g[1]))
+	# uzun replikte jest bitince ikinci, sakin bir jestle konuşma sürer (eller ölü gibi inmesin)
+	var L: = HumanModel.clip_length(str(g[0]))
+	if vd > L + 0.9 and str(g[0]).begins_with("konus"):
+		var follow: = "konus_sakin" if str(g[0]) != "konus_sakin" else "konus_anlat"
+		get_tree().create_timer(maxf(0.1, L - 0.35)).timeout.connect( func():
+			if active and is_instance_valid(m) and _cur_who == who and _voice_playing():
+				m.play_clip(follow, randf() < 0.5, 0.9, 0.35))
+
+func _clip(n: Node3D, nm: String, mirror: bool = false, speed: float = 1.0, blend: float = 0.2) -> void:
+	if n != null and is_instance_valid(n) and n.get("model") != null:
+		(n.model as HumanModel).play_clip(nm, mirror, speed, blend)
+
+## Odak uzaklığı (mm, 24 mm film yüksekliği) -> dikey görüş açısı
+func _lens(mm: float) -> void:
+	cam.fov = rad_to_deg(2.0 * atan(12.0 / mm))
+
+static func _fd(a: Vector3, b: Vector3) -> Vector3:
+	var d: = a - b
+	d.y = 0.0
+	return d.normalized() if d.length() > 0.001 else Vector3(0, 0, 1)
+
+static func _rt(d: Vector3) -> Vector3:
+	return Vector3( - d.z, 0.0, d.x)
+
+static func _e01(x: float) -> float:
+	var k: = clampf(x, 0.0, 1.0)
+	return k * k * (3.0 - 2.0 * k)
+
+func _head_of(n: Node3D) -> Vector3:
+	if n != null and n.get("model") != null and (n.model as HumanModel)._head != null:
+		return (n.model as HumanModel)._head.global_position + Vector3(0, 0.08, 0)
+	return n.global_position + Vector3(0, 1.62, 0)
+
+func _face(n: Node3D, at: Vector3) -> void:
+	if n != null and n.get("model") != null:
+		n.model.rotation.y = bc_dir(n.global_position, at)
+
+# ---- sahne düzeni: gizlenen etiketler ve masalar, devrilen masalar
+var _hidden_labels: Array = []
+func _hide_labels(center: Vector3, radius: float) -> void:
+	for l in main.get_tree().root.find_children("*", "Label3D", true, false):
+		var lb: Label3D = l
+		if lb.visible and lb.global_position.distance_to(center) < radius and not lb.get_parent() is CharacterBody3D:
+			lb.visible = false
+			_hidden_labels.append(lb)
+
+var _table_hidden: Array = []
+var _table_flip: Array = []      # [masa kaydı, 0..1 devrilme]
+func _stage_tables(cover_a: Vector3, cover_b: Vector3) -> void:
+	for t in main.world.points.get("cay_masalari", []):
+		var p: Vector3 = t["pos"]
+		if p.distance_to(cover_a) < 0.6 or p.distance_to(cover_b) < 0.6:
+			_table_flip.append(t)
+		elif absf(p.z - cover_a.z) < 1.0:
+			# devrilen masaların sırasındaki boş masalar kadrajı kalabalıklaştırıyordu: kaldırılır
+			(t["node"] as Node3D).visible = false
+			_table_hidden.append(t)
+
+## Masayı devir: tabla sokağa (-Z) bakan siper olur, taburelerden biri yana düşer
+func _flip_table(t: Dictionary, k: float) -> void:
+	var e: = _e01(k)
+	var masa: Node3D = t["masa"]
+	masa.rotation = Vector3(- PI * 0.5 * e, 0.0, 0.0)
+	masa.position = Vector3(0.0, 0.47 * sin(e * PI * 0.5), 0.36 * e)
+	var st: Array = t["stools"]
+	if st.size() > 0:
+		var s0: Node3D = st[0]
+		s0.rotation = Vector3(0, 0.4 * e, PI * 0.5 * e)
+		s0.position = Vector3(-0.75 - 0.25 * e, 0.225 - 0.045 * e, -0.1 * e)
+
+func _unstage_tables() -> void:
+	for t in _table_hidden:
+		if is_instance_valid(t["node"]):
+			(t["node"] as Node3D).visible = true
+	for t in _table_flip:
+		if is_instance_valid(t["masa"]):
+			(t["masa"] as Node3D).rotation = Vector3.ZERO
+			(t["masa"] as Node3D).position = Vector3.ZERO
+			var st: Array = t["stools"]
+			for i in st.size():
+				(st[i] as Node3D).rotation = Vector3.ZERO
+				(st[i] as Node3D).position = Vector3(-0.75 if i == 0 else 0.75, 0.225, 0)
+	_table_hidden.clear()
+	_table_flip.clear()
+	for lb in _hidden_labels:
+		if is_instance_valid(lb):
+			lb.visible = true
+	_hidden_labels.clear()
+
+# ---- araba: koltuk noktaları, kapıdan iniş/biniş
+func _seat_ground(idx: int) -> Vector3:
+	var sp: Dictionary = CarModels.seat_points(str(_car.get("model_id")))
+	var p: Vector3 = CarSeats._host(_car).to_global(sp["seats"][idx])
+	p.y = _car.global_position.y
+	return p
+
+func _car_model_yaw() -> float:
+	return _car.rotation.y + PI
+
+## Kapının dışında, inme/binme klibinin başladığı/bittiği nokta (koltuktan 0,9 m dışarı)
+func _seat_out(idx: int, mirror: bool) -> Vector3:
+	var right: Vector3 = Basis(Vector3.UP, _car_model_yaw()) * Vector3.RIGHT
+	return _seat_ground(idx) + right * (-0.9 if mirror else 0.9)
+
+const DOOR_OF: = ["on_sol", "on_sag", "arka_sol", "arka_sag"]
+
+## Arabadan in: kapı açılır, karakter Blender klibiyle (araba_in) iner, kapı kapanır.
+func _exit_car(n: Node3D, idx: int, speed: float = 1.0) -> void:
+	if _car == null or not is_instance_valid(_car) or n == null:
+		return
+	var mirror: = idx % 2 == 1
+	var door: String = DOOR_OF[idx]
+	var m: HumanModel = n.model
+	CarSeats.unseat(m)
+	n.global_position = _seat_ground(idx)
+	n.visible = true
+	m.position = Vector3.ZERO
+	m.rotation.y = _car_model_yaw()
+	m.set_pose("")
+	m.play_clip("araba_in", mirror, speed, 0.01)
+	var L: = HumanModel.clip_length("araba_in") / speed
+	var t: = 0.0
+	while t < L:
+		await get_tree().process_frame
+		if not active or _car == null:
+			return
+		t += get_process_delta_time()
+		CineDoors.set_open(_car, door, _e01((t * speed * 30.0 - 15.0) / 14.0))
+	var c: Dictionary = m.clip_commit()
+	n.global_position = c["pos"]
+	m.rotation.y = c["yaw"]
+	t = 0.0
+	await get_tree().create_timer(0.35).timeout
+	while t < 0.5:
+		await get_tree().process_frame
+		if not active or _car == null:
+			return
+		t += get_process_delta_time()
+		CineDoors.set_open(_car, door, 1.0 - _e01(t / 0.5))
+	CineDoors.set_open(_car, door, 0.0)
+	_cine("door_close", -8.0)
+
+## Arabaya bin: kapının önüne yürür/koşar, kapıyı açar, Blender klibiyle (araba_bin) oturur, kapıyı kapatır.
+func _enter_car(n: Node3D, idx: int, run: bool, speed: float = 1.0, pose_after: = "") -> void:
+	if _car == null or not is_instance_valid(_car) or n == null:
+		return
+	var mirror: = idx % 2 == 1
+	var door: String = DOOR_OF[idx]
+	var m: HumanModel = n.model
+	var out: = _seat_out(idx, mirror)
+	out.y = n.global_position.y
+	var a: = n.global_position
+	var v: = 4.2 if run else 1.5
+	var dur: = maxf(0.3, a.distance_to(out) / v)
+	var t: = 0.0
+	while t < dur:
+		await get_tree().process_frame
+		if not active:
+			return
+		t += get_process_delta_time()
+		_move(n, a, out, t, 0.0, dur, v)
+	_walk.erase(m)
+	var y0: = m.rotation.y
+	var y1: = _car_model_yaw()
+	t = 0.0
+	while t < 0.22:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+		m.rotation.y = lerp_angle(y0, y1, _e01(t / 0.22))
+	n.global_position = _seat_ground(idx)
+	m.position = Vector3.ZERO
+	m.rotation.y = y1
+	m.set_pose("")
+	m.play_clip("araba_bin", mirror, speed, 0.05)
+	var L: = HumanModel.clip_length("araba_bin") / speed
+	t = 0.0
+	var closed: = false
+	while t < L:
+		await get_tree().process_frame
+		if not active or _car == null:
+			return
+		t += get_process_delta_time()
+		var f: = t * speed * 30.0
+		var k: = _e01((f - 2.0) / 11.0) * (1.0 - _e01((f - 57.0) / 11.0))
+		CineDoors.set_open(_car, door, k)
+		if f > 66.0 and not closed:
+			closed = true
+			_cine("door_close", -6.0)
+	CineDoors.set_open(_car, door, 0.0)
+	m.clip_clear()
+	CarSeats.seat(_car, m, idx)
+	if pose_after != "":
+		m.set_pose(pose_after)
+
+func _car_at(p: Vector3, yaw: float) -> void:
+	_drive_car(p, yaw)
+
 func _run() -> void :
 	_ff = Engine.has_meta("intro_to_raid") or Engine.has_meta("intro_to_reply") or Engine.has_meta("intro_audit")
+	HumanModel.load_clips()
 	var P: Dictionary = main.world.points
 
+	# ------------------------------------------------------------ oyuncular
 	var beds: Array = P["hosp_beds"]
 	var bed: Vector3 = (beds[0] as Array)[0]
 	_dede = IndoorPerson.new()
-	_dede.setup("dede", "Dede Hırt Hasan", {"gender": "m", "age": "yasli", "style": "shirt", "top": Color(0.52, 0.68, 0.84), "bottom": Color(0.48, 0.62, 0.78), 
-		"hair": "short", "hair_col": Color(0.9, 0.9, 0.88), "beard": true, "stubble": false, "build": 0.9, "nose": 1.3, 
+	_dede.setup("dede", "Dede Hırt Hasan", {"gender": "m", "age": "yasli", "style": "shirt", "top": Color(0.52, 0.68, 0.84), "bottom": Color(0.48, 0.62, 0.78),
+		"hair": "short", "hair_col": Color(0.9, 0.9, 0.88), "beard": true, "stubble": false, "build": 0.9, "nose": 1.3,
 		"skin": Color(0.84, 0.66, 0.52), "shoes": "sneaker", "shoe_col": Color(0.82, 0.82, 0.8)}, {"yatak": {"pos": bed, "yaw": 0.0, "pose": "bed"}}, [[0.0, "yatak"]])
 	_dede.player = main.player
 	main.add_child(_dede)
@@ -903,7 +1141,6 @@ func _run() -> void :
 		_cemil_pos = _cemil.global_position
 		_cemil_yaw = _cemil.model.rotation.y if _cemil.model else 0.0
 		_freeze(_cemil)
-
 		_cemil_top = _cemil.model.look.get("top", _cemil_top)
 		_cemil.model.apply_outfit({"top": Color(0.72, 0.07, 0.06), "style": "puffer"})
 	_necati = main.npc_by_id("necati")
@@ -911,17 +1148,20 @@ func _run() -> void :
 		_necati_pos = _necati.global_position
 		_necati_yaw = _necati.model.rotation.y if _necati.model else 0.0
 		_freeze(_necati)
+	var nec: = _necati
 
 	var shr: Dictionary = main.world.shops.get("cay", {})
-	var door_r: Vector3 = shr.get("door_out", Vector3(-34.0, 0, 8.7))
-	var in_r: Vector3 = shr.get("inside", Vector3(-34.0, 0, 12.2))
-
+	var door_r: Vector3 = shr.get("door_out", Vector3(-34.0, 0, 8.2))
+	var in_r: Vector3 = shr.get("inside", Vector3(-34.0, 0, 11.7))
 	var side: = signf(in_r.z - door_r.z)
 	if side == 0.0:
 		side = 1.0
+	_side = side
 	var zf: float = door_r.z + side * 1.3
 	var front: = Vector3(door_r.x, 0, zf)
-	var road_z: = zf - side * 6.0
+	_front = front
+	var curb_z: = 5.8 * side   # kaldırım kenarına park (eskiden şerit ortasında, kaldırıma taşıyordu)
+	var lane_z: = 3.4 * side
 	for m in main.territory.members:
 		if is_instance_valid(m) and (m as GangMember).boss_id == "necmi" and not m.is_neutralized():
 			_boss_was = true
@@ -935,469 +1175,643 @@ func _run() -> void :
 	for g in [_boss] + men:
 		_freeze(g)
 		(g as GangMember).set_state(NPC.S.AT_PLACE)
-	_car = main.spawn_car(Vector3(front.x - 45.0, 0.02, road_z), - PI * 0.5, "civil", Color(0.05, 0.05, 0.06), "Necmi'nin BWM F30'u", "bavyera")
+		(g as Node3D).visible = false
+	var car_stop: = Vector3(door_r.x - 6.0, 0.02, curb_z)
+	_car = main.spawn_car(Vector3(car_stop.x - 55.0, 0.02, lane_z), - PI * 0.5, "civil", Color(0.05, 0.05, 0.06), "Necmi'nin BWM F30'u", "bavyera")
 	_car.set_physics_process(false)
 	_car.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	var car_stop: = Vector3(front.x - 3.5, 0.02, road_z)
+	CineDoors.attach(_car)
+	_car.visible = false
+
+	# ocağın içindeki siper masaları (Cemil ve Necati devirir); aynı sıradaki boş masalar kaldırılır
+	var tab_c: = Vector3(door_r.x + 2.6, 0, door_r.z + side * 5.4)
+	var tab_n: = Vector3(door_r.x + 5.4, 0, door_r.z + side * 5.4)
+	var tabs: Array = main.world.points.get("cay_masalari", [])
+	var best_c: = INF
+	var best_n: = INF
+	for t in tabs:
+		var p: Vector3 = t["pos"]
+		if p.distance_to(tab_c) < best_c and p.distance_to(Vector3(door_r.x + 2.6, 0, door_r.z + side * 5.4)) < 2.0:
+			best_c = p.distance_to(tab_c)
+	for t in tabs:
+		var p2: Vector3 = t["pos"]
+		if absf(p2.z - tab_c.z) < 1.2:
+			if absf(p2.x - (door_r.x + 2.6)) < 0.8:
+				tab_c = p2
+			elif absf(p2.x - (door_r.x + 5.4)) < 0.8:
+				tab_n = p2
+	_stage_tables(tab_c, tab_n)
+	var flip_c: Dictionary = {}
+	var flip_n: Dictionary = {}
+	for t in _table_flip:
+		if (t["pos"] as Vector3).distance_to(tab_c) < 0.1:
+			flip_c = t
+		else:
+			flip_n = t
+
 	_audio_start()
+	_lens(35.0)
 	if not await _card_show("Dedem Hırt Hasan, bu mahallenin son delikanlısıydı.", 3.2): return
 
-
+	# ============================================================ 1. HASTANE
 	_set_time(15.5)
 	_beep_on = true
-	pass  # v0.25.2: dramatik kalp atışı kaldırıldı
-	var head: Vector3 = _dede.model._head.global_position if _dede.model._head else bed + Vector3(0, 0.75, 0)
-
-	var away: Vector3 = PlacesBuilder.HOSP_O - bed
-	away.y = 0.0
-	away = away.normalized() if away.length() > 0.1 else Vector3(0, 0, 1)
-	var perp: = Vector3( - away.z, 0, away.x)
+	_hide_labels(bed, 6.0)
+	var ax: = Vector3(0, 0, 1)    # yataktan odaya doğru
+	var px: = Vector3(1, 0, 0)    # yatağın sağ yanı (refakatçi koltuğu tarafı)
+	var floor_y: float = PlacesBuilder.HOSP_O.y
+	var hd: Vector3 = _dede.model._head.global_position if _dede.model._head else bed + Vector3(0, 0.25, -0.75)
+	var B: = Vector3(bed.x, floor_y, bed.z)
+	var G: = Vector3(bed.x + 0.75, floor_y, hd.z + 0.15)
+	var G0: = G
+	var Cm: = Vector3(bed.x - 0.95, floor_y, hd.z + 1.25)
 	if _cemil != null:
-
-		var cp: Vector3 = bed + away * 0.9 - perp * 1.6
-		cp.y = PlacesBuilder.HOSP_O.y
-		_place(_cemil, cp, bc_dir(cp, head))
-	var hd: Vector3 = head
-	var upv: = Vector3.UP
-
-	var gp: Vector3 = bed + away * 1.15 + perp * 0.75
-	gp.y = PlacesBuilder.HOSP_O.y
-	main.player.teleport(gp + Vector3(0, 0.05, 0), 0.0)
-	main.player.visible = true
-
-	main.player.process_mode = Node.PROCESS_MODE_DISABLED
-	main.player.global_position = gp
-	main.player.reset_physics_interpolation()
-	main.player.model.process_mode = Node.PROCESS_MODE_ALWAYS
-	_anim.append(main.player.model)
-	main.player.model.rotation.y = bc_dir(gp, head)
-	main.player.model.set_pose("")
-	var gh: Vector3 = gp + Vector3(0, 1.62, 0)
-	_fade_to(0.0, 0.8)
-	_say(_dede, "Dede Hırt Hasan", "Torunum... gel, yaklaş. Vaktim az.", 3.6)
-	var bc: = bed.lerp(head, 0.55) + Vector3(0, 0.3, 0)
-	if not await _shot(bc + away * 3.4 + perp * 1.7 + upv * 1.4, bc, bc + away * 2.6 + perp * 1.3 + upv * 1.15, bc + (hd - bc) * 0.3, 3.8): return
-
-	_say(_dede, "Dede Hırt Hasan", "Bak oğlum... bu Cemil. Kırk yıldır benim adamım. Bundan sonra senin adamın.", 5.2)
-	pass  # v0.25.2: dramatik kalp atışı kaldırıldı
-	var cemh: Vector3 = (_cemil.global_position + upv * 1.6) if _cemil != null else hd
-	var mid_h: = hd.lerp(cemh, 0.5)
-
-	if not await _shot(hd + perp * 1.9 + away * 1.4 + upv * 0.9, mid_h.lerp(hd, 0.2), hd + perp * 2.1 + away * 1.6 + upv * 0.95, mid_h.lerp(hd, 0.3), 5.2): return
+		_place(_cemil, Cm, bc_dir(Cm, hd))
+	_player_on(G0, bc_dir(G0, hd))
+	var up: = Vector3.UP
+	var dede_mirror: = (G - bed).x < 0.0
+	var gh: = G + Vector3(0, 1.62, 0)
+	var cemh: = Cm + Vector3(0, 1.62, 0)
+	_dede.model.bed_head_turn = 0.0
+	_fade_to(0.0, 0.9)
+	# 1.1 geniş: torun yatağa yaklaşır, dede elini ona uzatır
+	_lens(28.0)
+	var come: = func(t: float):
+		_move(main.player, G0, G, t, 0.5, 2.9, 1.2)
+		if t >= 2.9:
+			_face(main.player, hd)
+		_dede.model.bed_head_turn = lerpf(0.0, 0.45, _e01((t - 0.3) / 1.6))
+	_clip(_dede, "dede_el", dede_mirror, 1.0, 0.3)
+	if not await _shot(B + ax * 4.6 + px * 2.2 + up * 1.95, B + px * 0.4 + up * 0.85, B + ax * 3.9 + px * 1.9 + up * 1.8, B + px * 0.5 + up * 0.9, 4.2, _timed([
+		_at(0.4, _dede, "Dede Hırt Hasan", "Torunum... gel, yaklaş. Vaktim az.")], come)): return
+	_face(main.player, hd)
+	main.player.global_position = G
+	# 1.2 torunun omzunun üstünden dede; Cemil'i tanıtırken başını Cemil'e çevirir
+	_lens(45.0)
+	var to_cemil: = func(t: float):
+		_dede.model.bed_head_turn = lerpf(0.45, -0.5, _e01((t - 1.2) / 1.0))
+		if t > 3.6 and _cemil != null and not _cemil.has_meta("intro_nod"):
+			_cemil.set_meta("intro_nod", true)
+			_clip(_cemil, "bas_onay")
+	var dgh: = _fd(gh, hd)
+	var ots_g: = gh + dgh * 1.35 + _rt(dgh) * 0.62 + up * 0.22
+	if not await _shot(ots_g, hd, ots_g + (hd - ots_g).normalized() * 0.18, hd, 6.0, _timed([
+		_at(0.2, _dede, "Dede Hırt Hasan", "Bak oğlum... bu Cemil. Kırk yıldır benim adamım. Bundan sonra senin adamın.")], to_cemil)): return
 	if _cemil != null:
-
-		_say(_cemil, "Kara Cemil", "Merak etme Hasan Abi. Torunun bana emanet.", 2.8)
-		if not await _shot(hd + perp * 0.55 - away * 0.05 + upv * 0.6, cemh, hd + perp * 0.45 + away * 0.1 + upv * 0.55, cemh, 2.8): return
-
-	if Engine.has_meta("intro_to_reply") and not Engine.has_meta("intro_audit"):
-		_ff = false
-	_say(main.player, "Ben", "Tamam dede. Cemil Abi başımın üstünde.", 3.6)
-	if not await _shot(gh + (hd - gh).normalized() * 1.25 + upv * 0.1 + perp * 0.25, gh, gh + (hd - gh).normalized() * 1.0 + upv * 0.05 + perp * 0.2, gh, 3.6): return
-
-	_say(_dede, "Dede Hırt Hasan", "Ocak artık senin. O ocak bizim namusumuz; esnafı koru, racondan şaşma.", 5.0)
-	pass  # v0.25.2: dramatik kalp atışı kaldırıldı
-	if not await _shot(hd + upv * 0.8 + away * 1.05 + perp * 0.3, hd + upv * 0.05, hd + upv * 0.6 + away * 0.8 + perp * 0.22, hd + upv * 0.05, 5.0): return
-	_say(_dede, "Dede Hırt Hasan", "Çakal Necmi'ye bu mahalleyi bırakma... oğlum.", 4.2)
-	pass  # v0.25.2: dramatik kalp atışı kaldırıldı
-	if not await _shot(hd + upv * 0.62 + away * 0.85 - perp * 0.25, hd + upv * 0.05, hd + upv * 0.5 + away * 0.62 - perp * 0.18, hd + upv * 0.05, 4.2): return
-
-	_say(main.player, "Ben", "Söz dede. Ocağı da mahalleyi de kimseye bırakmayacağım.", 4.6)
-	if not await _shot(gh + (hd - gh).normalized() * 1.1 + upv * 0.05 - perp * 0.2, gh, gh + (hd - gh).normalized() * 0.85 - perp * 0.15, gh + Vector3(0, -0.05, 0), 4.6): return
+		_cemil.remove_meta("intro_nod")
+	# 1.3 Cemil (torunun yanından)
+	_lens(50.0)
+	var dgc: = _fd(gh, cemh)
+	var cam_c: = gh + dgc * 0.95 - _rt(dgc) * 0.42 + up * 0.06
+	if not await _shot(cam_c, cemh + Vector3(0, -0.05, 0), cam_c + (cemh - cam_c).normalized() * 0.12, cemh, 3.4, _timed([
+		_at(0.15, _cemil, "Kara Cemil", "Merak etme Hasan Abi. Torunun bana emanet.")])): return
+	# 1.4 torun yakın (Cemil tarafından)
+	_lens(55.0)
+	var dcg: = _fd(cemh, gh)
+	var cam_g: = gh + dcg * 1.3 + _rt(dcg) * 0.28
+	if not await _shot(cam_g, gh, cam_g + (gh - cam_g).normalized() * 0.1, gh, 3.0, _timed([
+		_at(0.1, main.player, "Ben", "Tamam dede. Cemil Abi başımın üstünde.")])): return
+	# 1.5 dede yakın: vasiyet
+	_lens(55.0)
+	_dede.model.bed_head_turn = 0.45
+	var cam_d: = hd + ax * 0.9 + px * 0.22 + up * 0.48
+	if not await _shot(cam_d, hd, cam_d + (hd - cam_d).normalized() * 0.2, hd, 6.4, _timed([
+		_at(0.2, _dede, "Dede Hırt Hasan", "Ocak artık senin. O ocak bizim namusumuz; esnafı koru, racondan şaşma.")])): return
+	# 1.6 yatağın ayak ucundan ikili plan
+	_lens(35.0)
+	var mid2: = hd.lerp(gh, 0.5) + Vector3(0, -0.15, 0)
+	if not await _shot(B + ax * 2.6 + px * 0.25 + up * 1.5, mid2, B + ax * 2.25 + px * 0.3 + up * 1.45, mid2, 4.4, _timed([
+		_at(0.2, _dede, "Dede Hırt Hasan", "Çakal Necmi'ye bu mahalleyi bırakma... oğlum.")])): return
+	# 1.7 torun söz verir (elini kalbine koyar)
+	_lens(45.0)
+	var dhg: = _fd(hd, gh)
+	var cam_p: = gh + dhg * 1.25 - _rt(dhg) * 0.3 + up * 0.02
+	if not await _shot(cam_p, gh, cam_p + (gh - cam_p).normalized() * 0.1, gh, 4.6, _timed([
+		_at(0.15, main.player, "Ben", "Söz dede. Ocağı da mahalleyi de kimseye bırakmayacağım.")])): return
+	# 1.8 geniş: monitör susar
+	_lens(28.0)
 	_say_clear()
-	main.player.visible = false
-	main.player.process_mode = Node.PROCESS_MODE_INHERIT
-	_anim.erase(main.player.model)
-	main.player.model.process_mode = Node.PROCESS_MODE_INHERIT
 	_beep_on = false
-	Sfx.play("monitor", -14.0, 0.98)
+	var flat: = func(t: float):
+		_dede.model.bed_head_turn = lerpf(0.45, 0.1, _e01(t / 2.5))
+		if t > 0.6 and not _dede.has_meta("intro_flat"):
+			_dede.set_meta("intro_flat", true)
+			Sfx.play("monitor", -14.0, 0.98)
+	if not await _shot(B + ax * 4.4 + px * 0.7 + up * 1.8, B + up * 1.0, B + ax * 4.7 + px * 0.8 + up * 1.85, B + up * 1.0, 3.0, flat): return
+	_dede.remove_meta("intro_flat")
+	_player_off()
 	_music(-14.0, -40.0)
-	await _fade_to(1.0, 0.7)
+	await _fade_to(1.0, 0.8)
 	if _skip: return
 	if not await _card_show("Cenazeden üç gün sonra...\nHIRT ÇAY OCAĞI", 2.8): return
 
-
-
-	_front = front
-	_side = side
-	var nec: = _necati
-	_clear_stage(front, 70.0)
-
-	for g in [_boss] + men:
-		(g as Node3D).visible = false
-
-
+	# ============================================================ 2. SABAH — OCAK
+	_clear_stage(front, 75.0)
 	_set_time(9.6)
-	var sz: = - side
-	var sign_at: = door_r + Vector3(0, 3.4, - sz * 1.3)
-	_fade_to(0.0, 0.7)
-	_music(-10.0, -40.0)
-	_cine("shop_bell", -10.0)
-	get_tree().create_timer(1.6).timeout.connect( func(): if active: _cine("tea_clink", -8.0))
-	get_tree().create_timer(4.5).timeout.connect( func(): if active: _cine("tea_clink", -10.0, 1.08))
-	_say(null, "", "Cemil Abi kırk yıl dedemin yanında çay taşımış, onun adamıymış.", 4.6)
-	if not await _shot(door_r + Vector3(7.5, 2.6, sz * 7.0), sign_at, door_r + Vector3(4.0, 2.0, sz * 5.0), sign_at + Vector3(0, -0.8, 0), 4.6): return
-
-
-	var p_me: = _L(0.5, 2.9)
-	var p_cm: = _L(-0.5, 3.4)
-	var p_nc: = _L(-1.1, 5.2)
-	_player_on(p_me, bc_dir(p_me, p_cm))
+	var F: = front
+	var S: = side
+	var Pm: = Vector3(F.x + 0.7, 0, door_r.z + S * 4.0)        # oyuncu
+	var C2: = Vector3(F.x - 0.25, 0, door_r.z + S * 4.75)      # Cemil
+	var Np: = Vector3(F.x - 1.4, 0, door_r.z + S * 6.4)        # Necati (arkada, tepsiyle)
+	_player_on(Pm, bc_dir(Pm, C2))
 	if _cemil != null:
-		_place(_cemil, p_cm, bc_dir(p_cm, p_me))
-		_cemil.model.set_pose("point", 3.0)
+		_place(_cemil, C2, bc_dir(C2, Pm))
 	if nec != null:
-		_place(nec, p_nc, bc_dir(p_nc, p_me.lerp(p_cm, 0.5)))
-		nec.model.crouch = false
-		nec.model.cover_crouch = false
-	var grp: = p_me.lerp(p_cm, 0.5) + Vector3(0, 1.5, 0)
-	_say(null, "", "Ocağın anahtarını bana uzattı. Artık ocak benim, Cemil Abi de benim adamım.", 4.8)
-	if not await _shot(_L(1.4, 5.5, 1.7), grp, _L(1.2, 5.2, 1.65), grp + Vector3(0, -0.05, 0), 15.0, _timed([
-		_at(7.5, main.player, "Ben", "Artık burası bizim Cemil Abi. Dedemin ocağını çakallara yem etmeyeceğiz.")])): return
-	var cmh: = p_cm + Vector3(0, 1.62, 0)
-	_say(_cemil, "Kara Cemil", "Dedenin emaneti başımın üstünde evlat. Bu kapıdan kimse haraç alamaz.", 5.0)
-	if not await _shot(_L(1.5, 2.85, 1.75), cmh, _L(1.9, 2.3, 1.8), p_cm.lerp(p_nc, 0.5) + Vector3(0, 1.5, 0), 15.0, _timed([
-		_at(7.5, nec, "Çaycı Necati", "Çaylar benden abi, Hasan Abi'nin ruhuna!")])): return
-
-	var p_out: = _L(0.0, -2.6)
-	var p_door: = _L(0.0, 0.4)
-	_say(main.player, "Ben", "Ben mahalleyi bir dolaşayım. Siz ocağa göz kulak olun.", 4.0)
+		_place(nec, Np, bc_dir(Np, Pm.lerp(C2, 0.5)))
+	var sign_at: = door_r + Vector3(0, 3.4, - S * 0.6)
+	_fade_to(0.0, 0.8)
+	_cine("shop_bell", -10.0)
+	get_tree().create_timer(1.8).timeout.connect( func(): if active: _cine("tea_clink", -9.0))
+	# 2.1 açılış: tabeladan kapıya vinç inişi
+	_lens(24.0)
+	if not await _shot(door_r + Vector3(6.8, 4.6, - S * 7.5), sign_at, door_r + Vector3(4.6, 1.9, - S * 6.0), door_r + Vector3(0, 1.4, S * 0.4), 4.0, _timed([
+		_at(0.3, null, "", "Cemil Abi kırk yıl dedemin yanında çay taşımış, onun adamıymış.")])): return
+	# 2.2 içeride: Cemil anahtarı uzatır, oyuncu alır
+	_lens(35.0)
+	var two: = Pm.lerp(C2, 0.5) + Vector3(0, 1.45, 0)
+	var keys: = func(t: float):
+		if t > 0.5 and not _cemil.has_meta("intro_key"):
+			_cemil.set_meta("intro_key", true)
+			_clip(_cemil, "anahtar_ver")
+		if t > 1.25 and not main.player.has_meta("intro_key"):
+			main.player.set_meta("intro_key", true)
+			_clip(main.player, "anahtar_al")
+	var side_cam: = two + Vector3(2.7, 0.05, S * 0.35)
+	if not await _shot(side_cam, two, side_cam + Vector3(-0.35, 0, 0), two, 5.6, _timed([
+		_at(0.2, null, "", "Ocağın anahtarını bana uzattı. Artık ocak benim, Cemil Abi de benim adamım.")], keys)): return
+	_cemil.remove_meta("intro_key")
+	main.player.remove_meta("intro_key")
+	# 2.3 Cemil'in omzunun üstünden oyuncu
+	_lens(42.0)
+	var ph: = Pm + Vector3(0, 1.6, 0)
+	var ch2: = C2 + Vector3(0, 1.65, 0)
+	var dpc: = (ph - ch2)
+	dpc.y = 0
+	dpc = dpc.normalized()
+	var perp2: = Vector3( - dpc.z, 0, dpc.x)
+	var ots_c: = ch2 - dpc * 0.9 + perp2 * 0.42 + Vector3(0, 0.08, 0)
+	if not await _shot(ots_c, ph, ots_c + dpc * 0.12, ph, 4.8, _timed([
+		_at(0.15, main.player, "Ben", "Artık burası bizim Cemil Abi. Dedemin ocağını çakallara yem etmeyeceğiz.")])): return
+	# 2.4 ters açı: oyuncunun omzunun üstünden Cemil
+	var ots_p: = ph + dpc * 0.9 - perp2 * 0.42 + Vector3(0, 0.08, 0)
+	if not await _shot(ots_p, ch2, ots_p - dpc * 0.12, ch2, 5.0, _timed([
+		_at(0.15, _cemil, "Kara Cemil", "Dedenin emaneti başımın üstünde evlat. Bu kapıdan kimse haraç alamaz.")])): return
+	# 2.5 Necati bardağını kaldırır
+	_lens(45.0)
+	var nh: = Np + Vector3(0, 1.5, 0)
+	if not await _shot(nh + Vector3(1.6, 0.05, - S * 1.5), nh, nh + Vector3(1.4, 0.05, - S * 1.3), nh, 3.4, _timed([
+		_at(0.1, nec, "Çaycı Necati", "Çaylar benden abi, Hasan Abi'nin ruhuna!")])): return
+	# 2.6 oyuncu çıkar: içeriden kapıya doğru
+	_lens(32.0)
+	var p_door: = Vector3(F.x, 0, door_r.z + S * 0.4)
+	var p_out: = Vector3(F.x - 1.5, 0, door_r.z - S * 1.6)
 	var leave_me: = func(t: float):
-		if t < 11.5:
-			_move(main.player, p_me, p_door, t, 8.5, 11.5, 1.5)
+		if t < 5.6:
+			return
+		if t < 8.2:
+			_move(main.player, Pm, p_door, t, 5.6, 8.2, 1.5)
 		else:
-			_move(main.player, p_door, p_out, t, 11.5, 14.5, 1.5)
-	if not await _shot(_L(0.0, 8.5, 1.75), _L(0.0, 1.8, 1.35), _L(0.0, 7.6, 1.7), _L(0.0, 0.8, 1.3), 15.0, _timed([
-		_at(5.5, _cemil, "Kara Cemil", "Sen git evlat. Burası bize emanet.")], leave_me)): return
+			_move(main.player, p_door, p_out, t, 8.2, 10.0, 1.5)
+		if _cemil != null:
+			_cemil.model.rotation.y = lerp_angle(_cemil.model.rotation.y, bc_dir(_cemil.global_position, main.player.global_position), 0.08)
+	var back: = Vector3(F.x + 0.4, 1.7, door_r.z + S * 9.0)
+	if not await _shot(back, Pm.lerp(C2, 0.5) + Vector3(0, 1.3, 0), back + Vector3(-0.2, 0, - S * 0.6), door_r + Vector3(0, 1.3, 0), 10.0, _timed([
+		_at(0.2, main.player, "Ben", "Ben mahalleyi bir dolaşayım. Siz ocağa göz kulak olun."),
+		_at(4.0, _cemil, "Kara Cemil", "Sen git evlat. Burası bize emanet.")], leave_me, false)): return
 	_say_clear()
 	_player_off()
-	await _fade_to(1.0, 0.5)
+	await _fade_to(1.0, 0.6)
 	if _skip: return
 	if not await _card_show("Aynı gün öğleden sonra\nHIRT ÇAY OCAĞI", 2.4): return
 
-
+	# ============================================================ 3. NECMİ GELİR
 	_ff = Engine.has_meta("intro_to_pov") or Engine.has_meta("intro_audit")
-	_music(-40.0, -9.0)
-	_set_time(10.6)
-	for k in men.size():
-		(men[k] as Node3D).visible = false
-	_boss.visible = false
-	var p_cd: = _L(0.0, -0.6)
-	var p_nd: = _L(0.7, 0.9)
-	var p_bs: = _L(-0.4, -3.1)
-	if _cemil != null:
-		_place(_cemil, p_cd, bc_dir(p_cd, p_bs))
-	if nec != null:
-		_place(nec, p_nd, bc_dir(p_nd, p_bs))
-	_fade_to(0.0, 0.6)
-	var cam_a: = front + Vector3(-9.0, 1.6, - side * 4.2)
-	var skid_done: = [false]
-	_cine("rumble", -10.0, 0.9)
-	var arrive: = func(t: float):
-		var k: = clampf(t / 6.0, 0.0, 1.0)
-		var e: = 1.0 - pow(1.0 - k, 2.4)
-		_drive_car(Vector3(front.x - 45.0, 0.02, road_z).lerp(car_stop, e))
-
-		if t >= 5.2 and not skid_done[0]:
-			skid_done[0] = true
-			pass  # v0.25.3: Necmi sahnesi lastik sesi kaldırıldı
-	# v0.69.0: araba gelirken Necmi direksiyonda tespih çekiyor, adamları yanında ve arkada oturuyor (görünür)
+	_set_time(15.2)
+	_car.visible = true
+	# Necmi direksiyonda tespih çeker; adamlar ön ve arka sağ koltukta
+	_boss.visible = true
 	_boss.model.set_weapon("")
 	CarSeats.seat(_car, _boss.model, 0)
 	_boss.model.set_pose("drive_tesbih")
 	for k in men.size():
 		var gm: GangMember = men[k]
+		gm.visible = true
 		gm.model.set_weapon("")
-		CarSeats.seat(_car, gm.model, k + 1)
-	_say_clear()
-	if not await _shot(cam_a, Vector3(front.x - 30, 1.0, road_z), cam_a + Vector3(1.5, 0.1, 0), car_stop + Vector3(0, 0.8, 0), 6.2, arrive): return
-	_drive_car(car_stop)
-	# arabadan inip ocağın önüne geçerler (sonraki planda dışarıdalar)
-	CarSeats.unseat(_boss.model)
-	for k in men.size():
-		CarSeats.unseat((men[k] as GangMember).model)
-		(men[k] as GangMember).model.set_weapon("tabanca")
-	if not skid_done[0]:
-		pass  # v0.25.3: Necmi sahnesi lastik sesi kaldırıldı
-
-	_place(_boss, p_bs, bc_dir(p_bs, p_cd))
-	_boss.visible = true
-	_boss.model.set_weapon("")
-	var p_men: = [_L(-2.0, -4.2), _L(1.8, -4.3)]
-	for k in men.size():
-		var g: GangMember = men[k]
-		_place(g, p_men[k], bc_dir(p_men[k], p_cd))
-		g.visible = true
-		g.model.set_weapon("")
-
-
-	var bh: = p_bs + Vector3(0, 1.6, 0)
-	var ch: = p_cd + Vector3(0, 1.65, 0)
-	var mid: = bh.lerp(ch, 0.5)
-	_say(_boss, "Çakal Necmi", "Cemil! Hırt Hasan öldü. Bu ocak artık bana haraç verecek: haftalık beş bin.", 5.0)
-	if not await _shot(mid + Vector3(3.8, 0.1, 0.3), mid, mid + Vector3(3.3, 0.08, 0.1), mid, 15.0, _timed([
-		_at(7.5, _cemil, "Kara Cemil", "Bu ocak elli yıldır kimseye haraç vermedi Necmi. Bizden de çıkmaz.")])): return
-	_boss.model.set_pose("talk", 6.0)
-	_say(_boss, "Çakal Necmi", "Racon değişti Cemil! Hasan Abi toprak oldu, bu mahallenin yeni sahibi benim.", 5.0)
-	if not await _shot(mid + Vector3(-4.0, 0.15, -0.2), mid, mid + Vector3(-3.5, 0.1, 0.0), mid, 15.0, _timed([
-		_at(7.5, _cemil, "Kara Cemil", "Hasan Abi'nin torunu var. Sen bu ocağın eşiğinden içeri adım atamazsın.")])): return
-
-	_boss.model.set_pose("point", 4.0)
-	_say(_boss, "Çakal Necmi", "Ödemezseniz bu ocak her gün böyle yanar!", 4.0)
-	if not _ff:
-		get_tree().create_timer(maxf(0.1, SHOT_MIN - 4.2)).timeout.connect( func(): if active and not _skip: _cine("riser", -9.0))
-	var guns_up: = [false]
+		CarSeats.seat(_car, gm.model, 1 if k == 0 else 3)
+	var Cd: = Vector3(F.x - 0.1, 0, door_r.z + S * 0.5)        # Cemil kapı eşiğinde
+	var Nd: = Vector3(F.x + 1.05, 0, door_r.z + S * 0.9)       # Necati arkasında
+	var Nn: = Vector3(F.x - 0.3, 0, door_r.z - S * 1.05)       # Necmi kaldırımda, Cemil'in karşısında
+	var M0: = Vector3(F.x - 2.1, 0, door_r.z - S * 1.75)
+	var M1: = Vector3(F.x + 1.6, 0, door_r.z - S * 1.85)
+	if _cemil != null:
+		_place(_cemil, Cd, bc_dir(Cd, Nn))
+	if nec != null:
+		_place(nec, Nd, bc_dir(Nd, Nn))
+	# varış: şeritten kaldırım kenarına süzülüp durur
+	var arrive_x0: = car_stop.x - 55.0
+	var arrive: = func(t: float):
+		var k: = clampf(t / 6.4, 0.0, 1.0)
+		var e: = 1.0 - pow(1.0 - k, 2.6)
+		var x: = lerpf(arrive_x0, car_stop.x, e)
+		var u: = clampf((x - (car_stop.x - 14.0)) / 14.0, 0.0, 1.0)
+		var z: = lerpf(lane_z, curb_z, _e01(u))
+		var dz: = (curb_z - lane_z) * 6.0 * u * (1.0 - u) / 14.0
+		_car_at(Vector3(x, 0.02, z), - PI * 0.5 - atan(dz))
+	_fade_to(0.0, 0.6)
+	_cine("rumble", -12.0, 0.9)
+	_lens(35.0)
+	var c31: = Vector3(F.x + 9.0, 1.05, door_r.z - S * 0.9)
+	if not await _shot(c31, Vector3(car_stop.x - 30.0, 0.9, lane_z), c31 + Vector3(-0.4, 0.05, 0), car_stop + Vector3(0, 0.9, 0), 6.6, arrive): return
+	_car_at(car_stop, - PI * 0.5)
+	# 3.2 iniş: sürücü kapısı (sokak tarafı) açılır, Necmi iner; adamlar kaldırım tarafından iner
+	_lens(30.0)
+	var c32: = car_stop + Vector3(-4.6, 1.4, - S * 3.4)
+	var exits: = func(t: float):
+		if t >= 0.2 and not _boss.has_meta("intro_out"):
+			_boss.set_meta("intro_out", true)
+			_boss.model.set_pose("")
+			_exit_car(_boss, 0)
+		for k in men.size():
+			var gm2: GangMember = men[k]
+			if t >= 0.5 + k * 0.35 and not gm2.has_meta("intro_out"):
+				gm2.set_meta("intro_out", true)
+				_exit_car(gm2, 1 if k == 0 else 3)
+	if not await _shot(c32, car_stop + Vector3(0.3, 1.0, - S * 1.2), c32 + Vector3(0.6, 0.0, S * 0.2), car_stop + Vector3(0.6, 1.2, - S * 1.4), 4.4, exits): return
+	_boss.remove_meta("intro_out")
+	for g in men:
+		g.remove_meta("intro_out")
+	# 3.3 ocağa yürürler; Cemil ve Necati kapıya çıkar (içeriden, Cemil'in arkasından)
+	_lens(32.0)
+	var b0: = _boss.global_position
+	var m0a: Vector3 = men[0].global_position
+	var m1a: Vector3 = men[1].global_position
+	var b_mid: = Vector3(car_stop.x + 2.9, 0, car_stop.z - S * 1.4)
+	var walk_up: = func(t: float):
+		if t < 2.2:
+			_move(_boss, b0, b_mid, t, 0.0, 2.2, 1.6)
+		else:
+			_move(_boss, b_mid, Nn, t, 2.2, 5.0, 1.5)
+		_move(men[0], m0a, M0, t, 0.6, 4.6, 1.5)
+		_move(men[1], m1a, M1, t, 0.9, 5.2, 1.6)
+		if t >= 5.0:
+			_face(_boss, Cd)
+		if t >= 4.6:
+			_face(men[0], Cd)
+		if t >= 5.2:
+			_face(men[1], Cd)
+	var c33: = Cd + Vector3(2.1, 1.6, S * 0.9)
+	if not await _shot(c33, Nn + Vector3(-1.0, 1.2, - S * 1.0), c33 + Vector3(-0.1, 0, - S * 0.25), Nn + Vector3(0, 1.45, 0), 5.6, walk_up): return
+	_face(_boss, Cd)
+	_place(_boss, Nn, bc_dir(Nn, Cd))
+	_place(men[0], M0, bc_dir(M0, Cd))
+	_place(men[1], M1, bc_dir(M1, Cd))
+	# 3.4 – 3.9 yüzleşme: omuz üstü çekimler (180° kuralı: Cemil hep sağda, Necmi solda)
+	var nh2: = _head_of(_boss)
+	var chd: = _head_of(_cemil)
+	var dcn: = (nh2 - chd)
+	dcn.y = 0
+	dcn = dcn.normalized()
+	var pr: = Vector3( - dcn.z, 0, dcn.x)
+	_lens(42.0)
+	var o34: = chd - dcn * 0.95 + pr * 0.45 + Vector3(0, 0.08, 0)
+	if not await _shot(o34, nh2, o34 + dcn * 0.14, nh2, 6.2, _timed([
+		_at(0.2, _boss, "Çakal Necmi", "Cemil! Hırt Hasan öldü. Bu ocak artık bana haraç verecek: haftalık beş bin.")])): return
+	var o35: = nh2 + dcn * 0.95 + pr * 0.45 + Vector3(0, 0.08, 0)
+	if not await _shot(o35, chd, o35 - dcn * 0.14, chd, 5.0, _timed([
+		_at(0.15, _cemil, "Kara Cemil", "Bu ocak elli yıldır kimseye haraç vermedi Necmi. Bizden de çıkmaz.")])): return
+	# 3.6 profil ikili
+	_lens(35.0)
+	var mid3: = nh2.lerp(chd, 0.5) + Vector3(0, -0.1, 0)
+	var prof: = mid3 + pr * 3.4 + Vector3(0, -0.05, 0)
+	if not await _shot(prof, mid3, prof - pr * 0.35, mid3, 5.4, _timed([
+		_at(0.15, _boss, "Çakal Necmi", "Racon değişti Cemil! Hasan Abi toprak oldu, bu mahallenin yeni sahibi benim.")])): return
+	# 3.7 Cemil yakın
+	_lens(55.0)
+	var o37: = chd + dcn * 1.05 + pr * 0.42
+	if not await _shot(o37, chd, o37 - dcn * 0.12, chd, 5.0, _timed([
+		_at(0.15, _cemil, "Kara Cemil", "Hasan Abi'nin torunu var. Sen bu ocağın eşiğinden içeri adım atamazsın.")])): return
+	# 3.8 Necmi yakın; arkasında adamları silah çeker
 	var draw: = func(t: float):
-		if t >= 4.5 and not guns_up[0]:
-			guns_up[0] = true
-			pass  # v0.25.3: Necmi sahnesi silah kurma sesi kaldırıldı
-			for g in men:
-				(g as GangMember).model.set_weapon("tabanca")
-				(g as GangMember).model.set_pose("aim", 30.0)
-				(g as GangMember).model.rotation.y = bc_dir((g as Node3D).global_position, p_cd)
-		if t >= 12.0 and _boss.model.pose != "aim":
-			_boss.model.set_weapon("tabanca")
-			_boss.model.set_pose("aim", 20.0)
-	if not await _shot(ch + Vector3(1.25, -0.1, side * 0.35), bh, ch + Vector3(1.1, -0.12, side * 0.2), bh, 15.0, _timed([
-		_at(7.0, _cemil, "Kara Cemil", "Silah mı çekiyorsun bana? Hasan Abi'nin ocağında?"), 
-		_at(12.5, _boss, "Çakal Necmi", "Sıkın!")], draw)): return
+		for k in men.size():
+			var gm3: GangMember = men[k]
+			if t >= 1.4 + k * 0.25 and not gm3.has_meta("intro_draw"):
+				gm3.set_meta("intro_draw", true)
+				_clip(gm3, "silah_cek", false, 1.0, 0.1)
+				get_tree().create_timer(0.36).timeout.connect( func():
+					if active:
+						gm3.model.set_weapon("tabanca"))
+				get_tree().create_timer(0.95).timeout.connect( func():
+					if active:
+						gm3.model.set_pose("aim", 60.0))
+	var o38: = nh2 - dcn * 1.45 + pr * 0.5
+	if not await _shot(o38, nh2, o38 + dcn * 0.12, nh2, 3.4, _timed([
+		_at(0.1, _boss, "Çakal Necmi", "Ödemezseniz bu ocak her gün böyle yanar!")], draw)): return
+	for g in men:
+		g.remove_meta("intro_draw")
+		g.model.set_weapon("tabanca")
+		g.model.set_pose("aim", 60.0)
+		g.model.rotation.y = bc_dir(g.global_position, Cd)
+	# 3.9 Cemil'in tepkisi, Necmi "Sıkın!"
+	_lens(50.0)
+	var sikin: = func(t: float):
+		if t >= 3.9 and _boss.model.pose != "point":
+			_boss.model.set_pose("point", 3.0)
+	if not await _shot(o37 + pr * 0.1, chd, o37 + pr * 0.1 - dcn * 0.1, chd, 4.6, _timed([
+		_at(0.1, _cemil, "Kara Cemil", "Silah mı çekiyorsun bana? Hasan Abi'nin ocağında?"),
+		_at(3.8, _boss, "Çakal Necmi", "Sıkın!")], sikin)): return
 
-
-	var tb: = _L(2.6, 4.1)
-	var p_cc: = _L(2.3, 4.8)
-	var p_nn: = _L(3.3, 5.15)
-	var dview: = _L(0.0, -1.0, 1.3)
+	# ============================================================ 4. ÇATIŞMA
+	var CC: = Vector3(tab_c.x - 0.25, 0, tab_c.z + S * 0.78)    # Cemil devrilmiş masanın arkasında
+	var NC: = Vector3(tab_n.x - 0.15, 0, tab_n.z + S * 0.78)
+	var Ca: = Vector3(tab_c.x - 0.9, 0, tab_c.z - S * 0.75)     # masaya varış (önünden)
+	var Na: = Vector3(tab_n.x + 0.6, 0, tab_n.z - S * 0.7)
+	var dview: = door_r + Vector3(0, 1.2, - S * 2.0)
 	if _cemil != null:
 		_cemil.model.set_weapon("tabanca")
 	if nec != null:
 		nec.model.set_weapon("tabanca")
-	_boss.model.set_pose("")
-	_boss.model.set_weapon("")
-	var p_bs2: = _L(-0.6, -5.0)
 	var fire_n: = [0]
-	var gnext: = [0.4, 0.75]     # her adamın bir sonraki atış zamanı
-	var gburst: = [3, 2]         # seride kalan mermi
-	var gang_fire: = func(t: float, inside: bool):
-		if t < 0.4 or t > 13.0 or (t > 6.0 and t < 7.2):
+	var gnext: = [0.35, 0.6]
+	var gburst: = [3, 2]
+	var gang_fire: = func(t: float, t_end: float):
+		if t < 0.3 or t > t_end:
 			return
 		for gi in men.size():
 			if t < float(gnext[gi]):
 				continue
-			var g: GangMember = men[gi]
+			var g4: GangMember = men[gi]
 			fire_n[0] += 1
 			gburst[gi] = int(gburst[gi]) - 1
 			if int(gburst[gi]) <= 0:
 				gburst[gi] = randi_range(2, 4)
-				gnext[gi] = t + randf_range(0.7, 1.5)   # şarjör/nişan arası
+				gnext[gi] = t + randf_range(0.7, 1.4)
 			else:
-				gnext[gi] = t + randf_range(0.11, 0.2)  # seri
-			var mz: Vector3 = g.global_position + Vector3(0, 1.42, 0) + Vector3(0, 0, side * 0.55)
+				gnext[gi] = t + randf_range(0.12, 0.22)
+			var mz: Vector3 = g4.global_position + Vector3(0, 1.42, 0) + Vector3(0, 0, S * 0.55)
 			var aim: Vector3
-			if inside and fire_n[0] %3 == 0:
-				aim = tb + Vector3(randf_range(-0.5, 0.5), randf_range(0.7, 1.1), 0)
-			elif inside:
-				aim = _L(randf_range(-1.3, 1.3), randf_range(3.0, 11.0), randf_range(0.9, 2.6))
+			if fire_n[0] % 3 == 0:
+				aim = (tab_c if gi == 0 else tab_n) + Vector3(randf_range(-0.4, 0.4), randf_range(0.5, 0.9), 0)
 			else:
-				aim = front + Vector3(randf_range(-3.5, 3.5), randf_range(1.0, 3.6), side * randf_range(0.5, 3.0))
-			_shoot_from(mz, aim, -4.0 if not inside else -7.0, g)
-			if fire_n[0] %3 == 1:
-				_cine_glass(-4.0)
-			elif fire_n[0] %3 == 2:
-				_cine(["wood_0", "wood_1", "plate_0", "metal_0"][randi() % 4], -7.0, randf_range(0.9, 1.15))
-	_cover_table(_L(2.75, 4.05), bc_dir(_L(2.75, 4.05), dview))
+				aim = Vector3(F.x + randf_range(-4.5, 4.5), randf_range(1.0, 2.8), door_r.z + S * randf_range(0.3, 9.0))
+			_shoot_from(mz, aim, -6.0, g4)
+			if fire_n[0] % 3 == 1:
+				_cine_glass(-5.0)
+			elif fire_n[0] % 3 == 2:
+				_cine(["wood_0", "wood_1", "plate_0", "metal_0"][randi() % 4], -8.0, randf_range(0.9, 1.15))
+	# 4.1 içeriden geniş: Cemil ve Necati masalara koşar, devirir, siper alır
+	_music(-40.0, -6.0)
+	_lens(26.0)
 	var run_in: = func(t: float):
-		_move(_boss, p_bs, p_bs2, t, 0.2, 1.2, 3.0)
-		if _cemil != null:
-			_move(_cemil, p_cd, p_cc, t, 0.2, 1.6, 5.0)
-			if t >= 1.6:
-				_cover(_cemil, true, dview)
+		if t < 1.25:
+			_move(_cemil, Cd, Ca, t, 0.15, 1.25, 4.5)
+		elif t < 1.75:
+			if not _cemil.has_meta("intro_flip"):
+				_cemil.set_meta("intro_flip", true)
+				_face(_cemil, tab_c)
+				_clip(_cemil, "masa_devir", false, 1.2, 0.08)
+			if flip_c.size() > 0:
+				_flip_table(flip_c, (t - 1.32) / 0.32)
+		else:
+			if flip_c.size() > 0:
+				_flip_table(flip_c, 1.0)
+			_move(_cemil, Ca, CC, t, 1.75, 2.3, 3.0)
+			if not _cemil.has_meta("intro_dive"):
+				_cemil.set_meta("intro_dive", true)
+				_clip(_cemil, "siper_dal", false, 1.3, 0.1)
+			if t > 2.3:
+				_face(_cemil, dview)
 		if nec != null:
-			_move(nec, p_nd, p_nn, t, 0.1, 1.4, 5.0)
-			if t >= 1.4:
-				_cover(nec, true, dview)
-		gang_fire.call(t, false)
-	_music(-40.0, -5.0)
-	if not _ff:
-		get_tree().create_timer(0.55).timeout.connect( func(): if active and not _skip: _cine("burst", -5.0))
-	_say(_cemil, "Kara Cemil", "Necati, masanın arkasına!", 2.0)
-	var fa: = _L(-7.5, -3.2, 1.4)
-	if not await _shot(fa, front + Vector3(0, 1.4, side * 1.0), fa + Vector3(1.2, 0.3, side * 0.8), front + Vector3(0.5, 1.4, side * 1.0), 5.5, _timed([
-		_at(2.6, null, "", "")], run_in, false)): return
-
-	if _cemil != null:
-		_place(_cemil, p_cc, 0.0)
-		_cover(_cemil, true, dview)
-		_snap_crouch(_cemil)
+			if t < 1.35:
+				_move(nec, Nd, Na, t, 0.25, 1.35, 4.5)
+			elif t < 1.85:
+				if not nec.has_meta("intro_flip"):
+					nec.set_meta("intro_flip", true)
+					_face(nec, tab_n)
+					_clip(nec, "masa_devir", true, 1.2, 0.08)
+				if flip_n.size() > 0:
+					_flip_table(flip_n, (t - 1.42) / 0.32)
+			else:
+				if flip_n.size() > 0:
+					_flip_table(flip_n, 1.0)
+				_move(nec, Na, NC, t, 1.85, 2.4, 3.0)
+				if not nec.has_meta("intro_dive"):
+					nec.set_meta("intro_dive", true)
+					_clip(nec, "siper_dal", true, 1.3, 0.1)
+				if t > 2.4:
+					_face(nec, dview)
+		gang_fire.call(t, 99.0)
+	var w41: = Vector3(F.x + 4.6, 1.55, door_r.z + S * 11.2)
+	if not await _shot(w41, door_r + Vector3(0.6, 1.1, S * 2.0), w41 + Vector3(-0.4, -0.1, - S * 0.6), Vector3(tab_c.x + 1.0, 0.9, tab_c.z), 4.4, _timed([
+		_at(0.15, _cemil, "Kara Cemil", "Necati, masanın arkasına!")], run_in, false)): return
+	for n2 in [_cemil, nec]:
+		if n2 != null:
+			n2.remove_meta("intro_flip")
+			n2.remove_meta("intro_dive")
+	if flip_c.size() > 0:
+		_flip_table(flip_c, 1.0)
+	if flip_n.size() > 0:
+		_flip_table(flip_n, 1.0)
+	_place(_cemil, CC, bc_dir(CC, dview))
+	_clip(_cemil, "siper_dal", false, 50.0, 0.01)
 	if nec != null:
-		_place(nec, p_nn, 0.0)
-		_cover(nec, true, dview)
-		_snap_crouch(nec)
+		_place(nec, NC, bc_dir(NC, dview))
+		_clip(nec, "siper_dal", true, 50.0, 0.01)
+	# 4.2 masaların arkasından alçak açı: camlar kırılır
+	_lens(32.0)
+	var in_fire: = func(t: float):
+		gang_fire.call(t, 99.0)
+	var lowc: = Vector3(tab_n.x + 2.4, 0.85, tab_n.z + S * 2.0)
+	if not await _shot(lowc, tab_c.lerp(tab_n, 0.4) + Vector3(0, 0.75, 0), lowc + Vector3(0.2, 0.0, S * 0.3), tab_c.lerp(tab_n, 0.45) + Vector3(0, 0.8, 0), 3.2, _timed([
+		_at(0.2, nec, "Çaycı Necati", "Abi, bunlar delirmiş!")], in_fire, false)): return
+	# 4.3 karşılık: Cemil siperden kalkıp ateş eder, Necati de
 	var back_n: = [0]
 	var rnext: = [0.0]
-	var return_fire: = func(t: float, out_shot: bool):
-		var up: = (t > 4.0 and t < 6.6) or (t > 9.2 and t < 11.8) or (out_shot and t < 3.0)
-		_cover(_cemil, not up, dview)
-		_cover(nec, not (up and t > 4.4), dview)
-		if up and t >= float(rnext[0]):
-			rnext[0] = t + (randf_range(0.16, 0.26) if back_n[0] % 3 != 2 else randf_range(0.5, 0.9))
+	var return_fire: = func(t: float, t0: float, t1: float):
+		var up_c: = t > t0 and t < t1
+		var up_n: = t > t0 + 0.4 and t < t1 - 0.2
+		for pair in [[_cemil, up_c], [nec, up_n]]:
+			var nn: NPC = pair[0]
+			if nn == null:
+				continue
+			if pair[1]:
+				if nn.model.clip_playing():
+					nn.model.stop_clip(0.2)
+				_cover(nn, false, dview)
+			else:
+				_cover(nn, true, dview)
+		if up_c and t >= float(rnext[0]):
+			rnext[0] = t + (randf_range(0.18, 0.28) if back_n[0] % 3 != 2 else randf_range(0.5, 0.8))
 			back_n[0] += 1
-			var sh: NPC = _cemil if back_n[0] %2 == 0 or nec == null else nec
-			if sh == null or sh.model.crouch:
-				return
+			var sh: NPC = _cemil if back_n[0] % 2 == 0 or nec == null or not up_n else nec
 			var mz2: Vector3 = sh.global_position + Vector3(0, 1.4, 0) + (dview - sh.global_position).normalized() * 0.45
-			var aim2: Vector3 = (men[back_n[0] %men.size()] as Node3D).global_position + Vector3(randf_range(-1.2, 1.2), randf_range(0.6, 1.8), randf_range(-1.0, 0.4))
-			_shoot_from(mz2, aim2, -6.0 if out_shot else -3.0, sh)
-	var in_fight: = func(t: float):
-		gang_fire.call(t, true)
-		return_fire.call(t, false)
-		pass   # kamera sarsıntısı artık her atışta (_kick)
-	if Engine.has_meta("intro_to_cover") and not Engine.has_meta("intro_audit"):
-		_ff = false
-	_say(nec, "Çaycı Necati", "Abi, bunlar delirmiş!", 2.5)
-	# v0.69.0: yandan, alçak açı — devrilmiş masanın arkasındaki Cemil ve Necati, camın ardında Necmi'nin adamları
-	if not await _shot(_L(6.4, 4.0, 1.05), _L(2.4, 4.3, 0.95), _L(6.1, 5.0, 1.0), _L(2.2, 3.6, 1.05), 12.5, _timed([
-		_at(3.2, _cemil, "Kara Cemil", "Hasan Abi'nin ocağına kurşun sıkılmaz! Ver ateşi Necati!")], in_fight, false)): return
-
-	var p_bcar: = car_stop + Vector3(0.7, 0, side * 1.5)
-	var p_mcar: = [car_stop + Vector3(-1.0, 0, side * 1.3), car_stop + Vector3(1.6, 0, side * 1.3)]
+			var aim2: Vector3 = (men[back_n[0] % men.size()] as Node3D).global_position + Vector3(randf_range(-1.2, 1.2), randf_range(0.6, 1.8), randf_range(-1.0, 0.4))
+			_shoot_from(mz2, aim2, -4.0, sh)
+	var fight: = func(t: float):
+		gang_fire.call(t, 99.0)
+		return_fire.call(t, 4.0, 99.0)
+	_lens(35.0)
+	var c43: = Vector3(tab_c.x - 2.6, 1.05, tab_c.z + S * 2.2)
+	if not await _shot(c43, tab_c.lerp(tab_n, 0.5) + Vector3(0, 0.9, - S * 0.2), c43 + Vector3(0.3, 0.05, S * 0.2), tab_c.lerp(tab_n, 0.5) + Vector3(0, 1.0, - S * 0.4), 6.2, _timed([
+		_at(0.2, _cemil, "Kara Cemil", "Hasan Abi'nin ocağına kurşun sıkılmaz! Ver ateşi Necati!")], fight, false)): return
+	# 4.4 dışarıdan: adamlar geri çekilir, kaldırım tarafından arabaya biner; Necmi sürücü kapısına koşar
+	_lens(30.0)
+	var b_door: = _seat_out(0, false)
 	var flee: = func(t: float):
-		return_fire.call(t, true)
-		if t < 3.0:
-			gang_fire.call(t, false)
-		_move(_boss, p_bs2, p_bcar, t, 3.3, 5.0, 4.5)
+		return_fire.call(t, -1.0, 2.6)
+		if t < 1.2:
+			gang_fire.call(t, 1.2)
 		for k in men.size():
-			var g: GangMember = men[k]
-			if t >= 3.4 and g.model.pose == "aim":
-				g.model.set_pose("")
-			if not g.has_meta("intro_boarding"):
-				_move(g, p_men[k], p_mcar[k], t, 3.4 + k * 0.5, 5.8 + k * 0.5, 2.6)
-				if t >= 5.8 + k * 0.5:
-					g.set_meta("intro_boarding", true)
-					g.model.set_weapon("")
-					_board(g, k + 1)
-		if t >= 5.0:
-			_boss.model.rotation.y = bc_dir(_boss.global_position, front)
-	_say_clear()
-	var sc: = front + Vector3(5.5, 1.3, - side * 8.0)
-	if not await _shot(sc, front + Vector3(-1.5, 1.1, - side * 4.5), sc + Vector3(-0.5, 0.0, side * 0.3), car_stop + Vector3(1.5, 1.0, side * 1.2), 6.6, _timed([
-		_at(3.0, _boss, "Çakal Necmi", "Çekilin! Binin arabaya!")], flee, false)): return
-	_music(-40.0, -16.0)
-	for k in men.size():
-		var g: GangMember = men[k]
-		if not CarSeats.is_seated(g.model):
-			g.model.set_weapon("")
-			CarSeats.seat(_car, g.model, k + 1)
+			var gm4: GangMember = men[k]
+			if t >= 1.0 + k * 0.3 and not gm4.has_meta("intro_flee"):
+				gm4.set_meta("intro_flee", true)
+				gm4.model.set_pose("")
+				gm4.model.set_weapon("")
+				_enter_car(gm4, 1 if k == 0 else 3, true, 1.45, "ride")
+		if t >= 0.8 and not _boss.has_meta("intro_flee"):
+			_boss.set_meta("intro_flee", true)
+		if _boss.has_meta("intro_flee") and t < 2.4:
+			_move(_boss, Nn, b_mid, t, 0.8, 2.4, 4.0)
+		elif _boss.has_meta("intro_flee") and t < 3.4:
+			_move(_boss, b_mid, b_door, t, 2.4, 3.4, 4.0)
+		if t >= 3.4:
+			_face(_boss, front)
+	var c44: = Vector3(F.x + 2.2, 1.35, door_r.z - S * 8.4)
+	if not await _shot(c44, Nn + Vector3(-1.0, 1.1, 0), c44 + Vector3(-0.8, 0.0, S * 0.2), car_stop + Vector3(1.5, 1.0, 0), 4.8, _timed([
+		_at(0.3, _boss, "Çakal Necmi", "Çekilin! Binin arabaya!")], flee, false)): return
+	for g in men:
+		g.remove_meta("intro_flee")
+	_boss.remove_meta("intro_flee")
 	_cover(_cemil, true, dview)
 	_cover(nec, true, dview)
-
-
-	_place(_boss, p_bcar, bc_dir(p_bcar, front))
+	_music(-40.0, -16.0)
+	# 4.5 Necmi sürücü kapısında tehdit eder (arabanın üstünden ocağı gösterir), sonra biner
+	_place(_boss, b_door, bc_dir(b_door, front))
 	_boss.model.set_weapon("tabanca")
-	_boss.model.set_pose("point", 6.0)
-	var bh2: = p_bcar + Vector3(0, 1.6, 0)
-	_say(_boss, "Çakal Necmi", "Hırt Hasan'ın torunu duysun: o ocağı da bu mahalleyi de alacağım. Karşıma çıkan, dedesinin yanına gider!", 6.0)
-	var dc: = _L(-0.5, -1.0, 1.5)
-	if not await _shot(dc, bh2, dc + (bh2 - dc).normalized() * 0.4, bh2 + Vector3(0, 0.05, 0), 5.0): return
+	var bh3: = _head_of(_boss)
+	_lens(45.0)
+	var c45: = Vector3(b_door.x + 1.6, 1.95, curb_z + S * 2.3)
+	if not await _shot(c45, bh3, c45 + (bh3 - c45).normalized() * 0.35, bh3 + Vector3(0, 0.02, 0), 6.6, _timed([
+		_at(0.15, _boss, "Çakal Necmi", "Hırt Hasan'ın torunu duysun: o ocağı da bu mahalleyi de alacağım. Karşıma çıkan, dedesinin yanına gider!")])): return
 	_say_clear()
-
-
+	# 4.6 biner ve uzaklaşır
 	_music(-11.0, -40.0)
-	# v0.65: Necmi arabaya kapıdan biner (kapı gerçekten açılıp kapanır), direksiyonda tespih çekerek uzaklaşır
-	var boarded: = [false]
+	_boss.model.set_weapon("")
+	var board_done: = [false]
 	var board_cb: = func(t: float):
-		if not boarded[0]:
-			boarded[0] = true
-			_boss_board()
-	var cb1: = car_stop + Vector3(-0.6, 1.5, -5.4)
-	if not await _shot(cb1, car_stop + Vector3(0.2, 1.0, -0.6), cb1 + Vector3(0.9, 0.0, 0.5), car_stop + Vector3(0.2, 1.1, -0.4), 4.6, board_cb): return
-	while _boss_boarding:
+		if not board_done[0]:
+			board_done[0] = true
+			_enter_car(_boss, 0, false, 1.15, "drive_tesbih")
+	var c46: = car_stop + Vector3(4.2, 1.3, - S * 4.8)
+	if not await _shot(c46, car_stop + Vector3(0.0, 1.0, - S * 0.8), c46 + Vector3(-0.5, 0.05, S * 0.2), car_stop + Vector3(0.3, 1.0, - S * 0.6), 3.4, board_cb): return
+	while _boss != null and not CarSeats.is_seated(_boss.model):
 		await get_tree().process_frame
-	_boss.global_position = _car.global_position
-	# v0.27.9: Necmi ileri gidip kavşakta (x=0) sağa döner ve uzaklaşır; araba sahne sonunda kaldırılır
-	# (eskiden düz 40 m gidip kavşağın ortasında kalıyordu).
-	var turn_x: = -2.0 - 4.0       # dönüş yayının başladığı x (kavşak şeridi x=-2)
-	var lane_x: = -2.0
-	var R: = absf(lane_x - turn_x) # dönüş yarıçapı
-	var dir_z: = 1.0               # sağa dönüş: doğuya giderken sağ = +z
-	var p_path: = func(sd: float) -> Array:
-		var L1: = turn_x - car_stop.x
-		if sd <= L1:
-			return [car_stop + Vector3(sd, 0, 0), - PI * 0.5]
-		var arc: = R * PI * 0.5
-		if sd <= L1 + arc:
-			var ang: = (sd - L1) / R
-			return [Vector3(turn_x + sin(ang) * R, car_stop.y, road_z + dir_z * (1.0 - cos(ang)) * R), - PI * 0.5 - ang * dir_z]
-		var s2: = sd - L1 - arc
-		return [Vector3(lane_x, car_stop.y, road_z + dir_z * (R + s2)), - PI * 0.5 - PI * 0.5 * dir_z]
+		if not active or _skip:
+			return
 	var leave: = func(t: float):
-		var sd: float = minf(0.5 * 7.0 * t * t, 14.0 * t - 7.0) if t > 2.0 else 0.5 * 7.0 * t * t
-		var pr: Array = p_path.call(sd)
-		_drive_car(pr[0], float(pr[1]))
-	var cw: = front + Vector3(6.0, 2.2, - side * 11.5)
-	if not await _shot(cw, car_stop + Vector3(0, 0.8, 0), cw + Vector3(-2.0, 0.6, 0), Vector3(lane_x, 0.8, road_z + 6.0), 5.4, leave): return
-	if _boss != null and is_instance_valid(_boss) and CarSeats.is_seated(_boss.model):
-		CarSeats.unseat(_boss.model)
-		_boss.visible = false
+		var sd: float = 0.5 * 4.5 * t * t if t < 2.4 else 0.5 * 4.5 * 2.4 * 2.4 + 10.8 * (t - 2.4)
+		var x: = car_stop.x + sd
+		var u: = clampf(sd / 12.0, 0.0, 1.0)
+		var z: = lerpf(curb_z, lane_z, _e01(u))
+		var dz: = (lane_z - curb_z) * 6.0 * u * (1.0 - u) / 12.0
+		_car_at(Vector3(x, 0.02, z), - PI * 0.5 - atan(dz))
+	_lens(28.0)
+	var cw: = Vector3(F.x + 0.6, 1.6, door_r.z + S * 1.2)
+	if not await _shot(cw, car_stop + Vector3(0, 0.9, 0), cw + Vector3(0.4, 0.0, 0), Vector3(F.x + 14.0, 0.9, lane_z), 5.4, leave): return
 	if _car != null and is_instance_valid(_car):
 		CarSeats.release_all(_car)
+		_boss.visible = false
 		for g in _spawned:
 			if is_instance_valid(g):
 				(g as Node3D).visible = false
+		CineDoors.detach(_car)
 		main.remove_car(_car)
 		_car = null
 
-
+	# ============================================================ 5. SONRASI
 	_music(-40.0, -14.0)
-	var r0: = _L(13.0, -2.2)
-	var r1: = _L(1.2, -2.0)
+	var r0: = Vector3(F.x - 16.0, 0, door_r.z - S * 0.8)
+	var r1: = Vector3(F.x - 0.9, 0, door_r.z - S * 0.7)
 	_player_on(r0, bc_dir(r0, r1))
 	var run_back: = func(t: float):
-		_move(main.player, r0, r1, t, 0.8, 5.6, 5.0)
-		if t >= 5.6:
-			main.player.model.rotation.y = bc_dir(r1, _L(1.0, 3.0))
-	_say_clear()
-	var rc: = _L(-3.0, -3.6, 1.6)
-	if not await _shot(rc, r0 + Vector3(0, 1.4, 0), rc + Vector3(1.3, 0, _side * 0.4), r1 + Vector3(0, 1.5, 0), 6.8, _timed([
-		_at(5.0, main.player, "Ben", "Cemil Abi! Necati! İyi misiniz?")], run_back, false)): return
-
-
-	var p_me2: = _L(1.0, 2.9)
-	var p_cm2: = _L(1.9, 4.2)
-	_player_on(p_me2, bc_dir(p_me2, p_cm2))
+		_move(main.player, r0, r1, t, 0.3, 4.0, 5.2)
+		if t >= 4.0 and not main.player.has_meta("intro_stop"):
+			main.player.set_meta("intro_stop", true)
+			_face(main.player, door_r + Vector3(0.6, 0, S * 3.0))
+			_clip(main.player, "kos_dur_bak", false, 1.0, 0.08)
+	_lens(30.0)
+	var c51: = Vector3(F.x + 5.0, 1.5, door_r.z - S * 1.7)
+	if not await _shot(c51, r0 + Vector3(4.0, 1.3, 0), c51 + Vector3(-0.3, 0, - S * 0.2), r1 + Vector3(0, 1.45, 0), 6.6, _timed([
+		_at(4.5, main.player, "Ben", "Cemil Abi! Necati! İyi misiniz?")], run_back, false)): return
+	main.player.remove_meta("intro_stop")
+	# 5.2 içeride: siperden kalkarlar
+	var Pi: = Vector3(F.x + 0.9, 0, door_r.z + S * 3.4)
+	var Ci: = Vector3(tab_c.x - 1.0, 0, tab_c.z - S * 0.5)
+	_player_on(Pi, bc_dir(Pi, Ci))
 	if _cemil != null:
-		_place(_cemil, p_cm2, bc_dir(p_cm2, p_me2))
+		_cemil.model.set_weapon("")
+		_cover(_cemil, true, dview)
 		_cemil.model.crouch = false
 		_cemil.model.cover_crouch = false
-		_cemil.model.set_weapon("")
+		_place(_cemil, CC, bc_dir(CC, Pi))
+		_clip(_cemil, "kalk", false, 1.0, 0.01)
 	if nec != null:
-		_place(nec, p_nn, bc_dir(p_nn, p_me2))
+		nec.model.set_weapon("")
 		nec.model.crouch = false
 		nec.model.cover_crouch = false
-		nec.model.set_weapon("")
-	_music(-12.0, -40.0)
-	var m2: = p_me2.lerp(p_cm2, 0.5) + Vector3(0, 1.55, 0)
-	_say(_cemil, "Kara Cemil", "İyiyiz evlat. Camlar gitti ama ocak yerinde.", 4.0)
-	if not await _shot(_L(-1.0, 5.3, 1.66), m2, _L(-0.8, 5.15, 1.63), m2, 15.0, _timed([
-		_at(7.5, main.player, "Ben", "Bunun hesabını soracağız Cemil Abi. Çakallara yem olmayacağız.")])): return
+		_place(nec, NC, bc_dir(NC, Pi))
+		_clip(nec, "kalk", true, 0.9, 0.01)
+	var stand_up: = func(t: float):
+		if t >= 1.2 and t < 3.0 and _cemil != null:
+			_move(_cemil, CC, Ci, t, 1.2, 3.0, 1.3)
+		if t >= 3.0:
+			_face(_cemil, Pi)
+	_lens(35.0)
+	var ci_h: = Ci + Vector3(0, 1.55, 0)
+	var m52: = Pi.lerp(Ci, 0.5) + Vector3(0, 1.4, 0)
+	var c52: = m52 + Vector3(-2.4, 0.15, S * 1.6)
+	if not await _shot(c52, m52, c52 + Vector3(0.25, 0, - S * 0.2), m52, 5.6, _timed([
+		_at(1.0, _cemil, "Kara Cemil", "İyiyiz evlat. Camlar gitti ama ocak yerinde.")], stand_up)): return
+	_place(_cemil, Ci, bc_dir(Ci, Pi))
+	# 5.3 oyuncu (Cemil'in omzunun üstünden); Cemil omzuna dokunur
+	_lens(45.0)
+	var ph5: = Pi + Vector3(0, 1.6, 0)
+	var dcp: = ph5 - ci_h
+	dcp.y = 0
+	dcp = dcp.normalized()
+	var pr5: = Vector3( - dcp.z, 0, dcp.x)
+	var o53: = ci_h - dcp * 1.0 + pr5 * 0.58 + Vector3(0, 0.1, 0)
+	var pat: = func(t: float):
+		if t >= 4.2 and not _cemil.has_meta("intro_pat"):
+			_cemil.set_meta("intro_pat", true)
+			var near: = Pi - dcp * 0.62
+			_cemil.global_position = Vector3(near.x, Ci.y, near.z)
+			_face(_cemil, Pi)
+			_clip(_cemil, "omuz_pat")
+	if not await _shot(o53, ph5, o53 + dcp * 0.12, ph5, 6.2, _timed([
+		_at(0.2, main.player, "Ben", "Bunun hesabını soracağız Cemil Abi. Çakallara yem olmayacağız.")], pat)): return
+	_cemil.remove_meta("intro_pat")
 	_say_clear()
 	_player_off()
-	await _fade_to(1.0, 0.6)
+	await _fade_to(1.0, 0.7)
 	if _skip: return
-	if not _ff:
-		_cine("boom_drop", -6.0)
 	if not await _card_show("Dedemin ocağı bana emanet.\nSavaş başladı.", 3.0): return
-
 	_title.text = "HIRT\nMahallenin Hâkimi"
-	_cine("drum_big", -2.0)
-	var n: = _secs(2.6)
+	var n: = _secs(2.8)
 	for i in n:
 		if _skip:
 			break
-		_title.modulate.a = minf(1.0, minf(float(i) / 20.0, float(n - i) / 20.0))
+		_title.modulate.a = minf(1.0, minf(float(i) / 24.0, float(n - i) / 24.0))
 		await get_tree().process_frame
 	_title.modulate.a = 0.0
 
 
 func _finish() -> void :
+	_unstage_tables()
+	for who in [_cemil, _necati, main.player, _boss]:
+		if who != null and is_instance_valid(who) and who.get("model") != null:
+			(who.model as HumanModel).clip_clear()
+	if _car != null and is_instance_valid(_car):
+		CineDoors.detach(_car)
 	_q.clear()
 	_hold_until = 0.0
 	_audio_stop()

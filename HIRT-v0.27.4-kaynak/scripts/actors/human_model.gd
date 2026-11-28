@@ -1003,6 +1003,7 @@ func _build() -> void :
 
 
 	var hip_x: = (0.085 if female else 0.095) * b
+	_hip_x0 = hip_x
 	_hip_l = Node3D.new();_hip_l.position = Vector3( - hip_x, 0.93, 0);add_child(_hip_l)
 	_hip_r = Node3D.new();_hip_r.position = Vector3(hip_x, 0.93, 0);add_child(_hip_r)
 	_kn_l = Node3D.new();_kn_l.position = Vector3(0, -0.45, 0);_hip_l.add_child(_kn_l)
@@ -1830,6 +1831,189 @@ func set_in_car(on: bool) -> void:
 	if _kn_r:
 		_kn_r.visible = not on   # v0.46.0: "drive" pozunda direksiyon açısı (-1..1)
 
+# ---------------------------------------------------------------- v0.77.0 Blender klipleri
+## Sinematik animasyonları Blender'da (anim_blender/) bu modelin eklem düzenine birebir uyan iskeletle hazırlandı,
+## her kare eklem açısı olarak pişirildi (assets/anim/klipler.json). Klip oynarken prosedürel pozun üstüne
+## ağırlıkla karışır; bitince yumuşakça bırakır. Araba klipleri kök hareketi (dönüş + pelvis ötelemesi) taşır.
+const CLIP_FILE: = "res://assets/anim/klipler.json"
+static var _clips: Dictionary = {}
+static var _clips_loaded: = false
+var _hip_x0: = 0.095
+var _clip: Dictionary = {}
+var clip_name: = ""
+var _clip_t: = 0.0
+var _clip_w: = 0.0
+var _clip_in: = 0.2
+var _clip_out: = 0.25
+var _clip_speed: = 1.0
+var _clip_mirror: = false
+var _clip_stop: = false
+var _clip_base_pos: = Vector3.ZERO
+var _clip_base_yaw: = 0.0
+var _clip_s: Dictionary = {}
+const CLIP_J: = ["hl", "hr", "kl", "kr", "al", "ar", "torso", "head", "sl", "sr", "el", "er"]
+const CLIP_SWAP: = {"hl": "hr", "hr": "hl", "kl": "kr", "kr": "kl", "al": "ar", "ar": "al", "sl": "sr", "sr": "sl", "el": "er", "er": "el"}
+
+static func load_clips() -> void:
+	if _clips_loaded:
+		return
+	_clips_loaded = true
+	if not FileAccess.file_exists(CLIP_FILE):
+		return
+	var js = JSON.parse_string(FileAccess.get_file_as_string(CLIP_FILE))
+	if not (js is Dictionary):
+		return
+	var fps: float = float(js.get("fps", 30))
+	for nm in (js["clips"] as Dictionary):
+		var c: Dictionary = js["clips"][nm]
+		var o: = {"fps": fps, "len": int(c["len"]), "loop": bool(c.get("loop", false)), "hold": bool(c.get("hold", false)),
+			"mask": c.get("mask", []), "root_motion": false}
+		for k in CLIP_J + ["pel", "root"]:
+			o[k] = PackedFloat32Array(c[k])
+		var r: PackedFloat32Array = o["root"]
+		var pl: PackedFloat32Array = o["pel"]
+		var n: int = r.size() / 4
+		for i in n:
+			if absf(r[i * 4 + 3]) > 0.01 or Vector2(pl[i * 3], pl[i * 3 + 2]).length() > 0.08:
+				o["root_motion"] = true
+				break
+		_clips[nm] = o
+
+static func has_clip(nm: String) -> bool:
+	load_clips()
+	return _clips.has(nm)
+
+static func clip_length(nm: String) -> float:
+	load_clips()
+	if not _clips.has(nm):
+		return 0.0
+	return float(_clips[nm]["len"]) / float(_clips[nm]["fps"])
+
+## Klip oynat. blend_in: karışma süresi (sn). mirror: sağ/sol aynalı.
+func play_clip(nm: String, mirror: bool = false, speed: float = 1.0, blend_in: float = 0.22, blend_out: float = 0.3) -> bool:
+	load_clips()
+	if not _clips.has(nm):
+		return false
+	var same: = not _clip.is_empty()
+	_clip = _clips[nm]
+	clip_name = nm
+	_clip_t = 0.0
+	_clip_speed = speed
+	_clip_mirror = mirror
+	_clip_in = maxf(0.001, blend_in)
+	_clip_out = maxf(0.001, blend_out)
+	_clip_stop = false
+	if not same:
+		_clip_w = 0.0
+	_clip_base_pos = position
+	_clip_base_yaw = rotation.y
+	return true
+
+func stop_clip(blend_out: float = 0.3) -> void:
+	if _clip.is_empty():
+		return
+	_clip_out = maxf(0.001, blend_out)
+	_clip_stop = true
+
+func clip_clear() -> void:
+	_clip = {}
+	clip_name = ""
+	_clip_w = 0.0
+	_clip_s = {}
+	position = Vector3(0.0, position.y, 0.0)
+
+func clip_playing() -> bool:
+	return not _clip.is_empty()
+
+func clip_progress() -> float:
+	if _clip.is_empty():
+		return 1.0
+	return clampf(_clip_t * float(_clip["fps"]) / float(_clip["len"]), 0.0, 1.0)
+
+## Kök hareketli klip bittiğinde: modelin vardığı yer/yön dünyada döner, model yerel olarak sıfırlanır.
+## Çağıran gövdeyi (NPC/oyuncu) dönen konuma taşır.
+func clip_commit() -> Dictionary:
+	var out: = {"pos": global_position, "yaw": rotation.y}
+	if _clip.is_empty() or _clip_s.is_empty():
+		return out
+	var pel: Vector3 = _clip_s["pel"]
+	var flat: = Vector3(pel.x, 0.0, pel.z)
+	var wp: = global_transform * flat
+	wp.y = get_parent().global_position.y if get_parent() is Node3D else wp.y
+	out["pos"] = Vector3(wp.x, wp.y, wp.z)
+	out["yaw"] = rotation.y
+	_clip = {}
+	clip_name = ""
+	_clip_w = 0.0
+	_clip_s = {}
+	position = Vector3(_clip_base_pos.x * 0.0, position.y, _clip_base_pos.z * 0.0)
+	return out
+
+func _clip_advance(delta: float) -> float:
+	if _clip.is_empty():
+		return 0.0
+	var fps: float = _clip["fps"]
+	var L: float = float(_clip["len"]) / fps
+	_clip_t += delta * _clip_speed
+	var ended: = false
+	if _clip_t >= L:
+		if _clip["loop"]:
+			_clip_t = fmod(_clip_t, L)
+		else:
+			_clip_t = L
+			ended = not _clip["hold"]
+	if _clip_stop:
+		_clip_w = maxf(0.0, _clip_w - delta / _clip_out)
+	else:
+		_clip_w = minf(1.0, _clip_w + delta / _clip_in)
+		if not _clip["loop"] and not _clip["hold"] and not _clip["root_motion"]:
+			var left: = L - _clip_t
+			_clip_w = minf(_clip_w, clampf(left / _clip_out, 0.0, 1.0))
+	if (_clip_stop and _clip_w <= 0.0) or (ended and not _clip["root_motion"] and _clip_w <= 0.001):
+		_clip = {}
+		clip_name = ""
+		_clip_s = {}
+		return 0.0
+	_clip_s = _clip_sample()
+	return _clip_w
+
+func _clip_sample() -> Dictionary:
+	var fps: float = _clip["fps"]
+	var n: int = int(_clip["len"])
+	var f: = clampf(_clip_t * fps, 0.0, float(n))
+	var i0: = int(floor(f))
+	var i1: = mini(i0 + 1, n)
+	var a: = f - float(i0)
+	var out: = {}
+	for k in CLIP_J:
+		var src: String = CLIP_SWAP.get(k, k) if _clip_mirror else k
+		var arr: PackedFloat32Array = _clip[src]
+		var v0: = Vector3(arr[i0 * 3], arr[i0 * 3 + 1], arr[i0 * 3 + 2])
+		var v1: = Vector3(arr[i1 * 3], arr[i1 * 3 + 1], arr[i1 * 3 + 2])
+		var v: = v0.lerp(v1, a)
+		if _clip_mirror:
+			v = Vector3(v.x, - v.y, - v.z)
+		out[k] = v
+	var pa: PackedFloat32Array = _clip["pel"]
+	var pv: = Vector3(pa[i0 * 3], pa[i0 * 3 + 1], pa[i0 * 3 + 2]).lerp(Vector3(pa[i1 * 3], pa[i1 * 3 + 1], pa[i1 * 3 + 2]), a)
+	var ra: PackedFloat32Array = _clip["root"]
+	var rv: = Vector4(ra[i0 * 4], ra[i0 * 4 + 1], ra[i0 * 4 + 2], ra[i0 * 4 + 3]).lerp(Vector4(ra[i1 * 4], ra[i1 * 4 + 1], ra[i1 * 4 + 2], ra[i1 * 4 + 3]), a)
+	if _clip_mirror:
+		pv.x = - pv.x
+		rv.x = - rv.x
+		rv.w = - rv.w
+	out["pel"] = pv
+	out["root"] = rv
+	return out
+
+func _clip_has(k: String) -> bool:
+	var m: Array = _clip.get("mask", [])
+	if m.is_empty():
+		return true
+	if _clip_mirror:
+		return m.has(CLIP_SWAP.get(k, k))
+	return m.has(k)
+
 func set_pose(p: String, dur: float = -1.0) -> void :
 	pose = p
 	_pose_t = dur
@@ -2314,6 +2498,16 @@ func animate(speed: float, delta: float, airborne: bool = false) -> void :
 		if _head:
 			_head.rotation.x = lerpf(_head.rotation.x, bed_head_tilt, k)
 			_head.rotation.y = lerpf(_head.rotation.y, bed_head_turn, k)
+		var bw: = _clip_advance(delta)
+		if bw > 0.0:
+			var bj: = {"sl": _sh_l, "sr": _sh_r, "el": _el_l, "er": _el_r, "head": _head}
+			for jk in bj:
+				if _clip_has(jk) and bj[jk] != null:
+					var jn: Node3D = bj[jk]
+					var tv: Vector3 = _clip_s[jk]
+					if jk == "head":
+						tv = Vector3(bed_head_tilt + tv.x, bed_head_turn + tv.y, tv.z)
+					jn.rotation = jn.rotation.lerp(tv, bw)
 		return
 	if knocked or pose == "down":
 		if _down_t < 0.0:
@@ -2697,6 +2891,21 @@ func animate(speed: float, delta: float, airborne: bool = false) -> void :
 	if _head and (_act != "" and (head_rx != 0.0 or head_ry != 0.0)):
 		_head.rotation.x = lerpf(_head.rotation.x, head_rx, minf(1.0, delta * 30.0))
 		_head.rotation.y = lerpf(_head.rotation.y, head_ry, minf(1.0, delta * 30.0))
+	var cw: = _clip_advance(delta)
+	if cw > 0.0:
+		var cs: = _clip_s
+		if _clip_has("hl"): hl = hl.lerp(cs["hl"], cw)
+		if _clip_has("hr"): hr = hr.lerp(cs["hr"], cw)
+		if _clip_has("kl"): kl = kl.lerp(cs["kl"], cw)
+		if _clip_has("kr"): kr = kr.lerp(cs["kr"], cw)
+		if _clip_has("sl"): sl = sl.lerp(cs["sl"], cw)
+		if _clip_has("sr"): sr = sr.lerp(cs["sr"], cw)
+		if _clip_has("el"): el = el.lerp(cs["el"], cw)
+		if _clip_has("er"): er = er.lerp(cs["er"], cw)
+		if _clip_has("torso"): torso = torso.lerp(cs["torso"], cw)
+		if _head and _clip_has("head"):
+			_head.rotation = _head.rotation.lerp(cs["head"], cw)
+		k = lerpf(k, 1.0, cw)
 	_approach(_hip_l, hl, k)
 	_approach(_hip_r, hr, k)
 	_approach(_kn_l, kl, k)
@@ -2716,6 +2925,9 @@ func animate(speed: float, delta: float, airborne: bool = false) -> void :
 		var ar: = Vector3( - (_hip_r.rotation.x + _kn_r.rotation.x) * 0.9 + maxf(0.0, s) * 0.35, 0, 0)
 		_approach(_an_l, al, k)
 		_approach(_an_r, ar, k)
+		if cw > 0.0:
+			_an_l.rotation = _an_l.rotation.lerp(_clip_s["al"], cw)
+			_an_r.rotation = _an_r.rotation.lerp(_clip_s["ar"], cw)
 
 	_breath += delta * (1.5 + amp * 2.5 + run * 2.0)
 	var br: = sin(_breath)
@@ -2725,6 +2937,25 @@ func animate(speed: float, delta: float, airborne: bool = false) -> void :
 	if amp < 0.02:
 		bob = br * 0.004
 	_torso.position.y = 0.98 + bob - _drop
+	if cw > 0.0:
+		# pelvis ötelemesi (oturma, çömelme, arabadan çıkış) kalça, pelvis ve gövdeyi birlikte taşır
+		var po: Vector3 = (_clip_s["pel"] as Vector3) * cw
+		if _pel:
+			_pel.position = Vector3(po.x, 0.95 - _drop + po.y, _torso.position.z + po.z)
+		_hip_l.position = Vector3( - _hip_x0 + po.x, 0.93 - _drop + po.y, _torso.position.z + po.z)
+		_hip_r.position = Vector3(_hip_x0 + po.x, 0.93 - _drop + po.y, _torso.position.z + po.z)
+		_torso.position = Vector3(po.x, _torso.position.y + po.y, _torso.position.z + po.z)
+		# klip kendi alçalmasını taşır: prosedürel oturma/çömelme düşüşü klip ağırlığıyla söner
+		var rv: Vector4 = _clip_s["root"]
+		var ro: = Vector3(rv.x, rv.y, rv.z).rotated(Vector3.UP, _clip_base_yaw) * cw
+		position = Vector3(_clip_base_pos.x + ro.x, lerpf(position.y, _clip_base_pos.y * 0.0 + ro.y, cw), _clip_base_pos.z + ro.z)
+		if _clip["root_motion"]:
+			rotation.y = _clip_base_yaw + rv.w * cw
+	elif _pel and _pel.position.x != 0.0:
+		_pel.position.x = 0.0
+		_hip_l.position.x = - _hip_x0
+		_hip_r.position.x = _hip_x0
+		_torso.position.x = 0.0
 
 
 

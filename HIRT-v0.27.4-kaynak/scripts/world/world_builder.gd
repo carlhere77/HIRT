@@ -1390,19 +1390,65 @@ func _hirt_cay_interior(x0: float, x1: float, zf: float, zb: float, cx: float, c
 	var tables: = [[-39.0, 13.6, "cay"], [-36.6, 13.6, "cay"], [-31.4, 13.6, "cay"], [-28.6, 13.6, "cay"], 
 		[-39.0, 17.6, "cay"], [-36.6, 17.6, "cay"], [-31.4, 17.6, "cay"], [-28.6, 17.6, "cay"], 
 		[-25.6, 13.6, "sanayi_cay"], [-25.6, 17.6, "sanayi_cay"]]
+	# v0.77.0: masalar ayrı düğüm (sinematikte kamera önündeki masalar gizlenebilsin, biri devrilebilsin)
+	var masalar: Array = []
 	for t in tables:
 		var tp: = Vector3(float(t[0]), 0, float(t[1]))
-		cylinder(0.45, 0.05, tp + Vector3(0, 0.75, 0), m_wood, false)
-		cylinder(0.06, 0.75, tp + Vector3(0, 0.375, 0), m_metal, true)
+		var mn: = Node3D.new()
+		mn.name = "CayMasa"
+		geo_root.add_child(mn)
+		mn.position = fp(tp)
+		var mk: = func(mesh: Mesh, at: Vector3, mat: Material, parent: Node3D = mn) -> MeshInstance3D:
+			var mi: = MeshInstance3D.new()
+			mi.mesh = mesh
+			mi.material_override = mat
+			mi.position = at
+			parent.add_child(mi)
+			return mi
+		var top: = CylinderMesh.new()
+		top.top_radius = 0.45
+		top.bottom_radius = 0.45
+		top.height = 0.05
+		top.radial_segments = 20
+		var pole: = CylinderMesh.new()
+		pole.top_radius = 0.06
+		pole.bottom_radius = 0.06
+		pole.height = 0.75
+		pole.radial_segments = 10
+		var foot: = CylinderMesh.new()
+		foot.top_radius = 0.24
+		foot.bottom_radius = 0.26
+		foot.height = 0.03
+		foot.radial_segments = 16
+		var masa: = Node3D.new()
+		masa.name = "Masa"
+		mn.add_child(masa)
+		mk.call(top, Vector3(0, 0.75, 0), m_wood, masa)
+		mk.call(pole, Vector3(0, 0.375, 0), m_metal, masa)
+		mk.call(foot, Vector3(0, 0.015, 0), m_metal, masa)
+		var cs: = CollisionShape3D.new()
+		var csh: = CylinderShape3D.new()
+		csh.radius = 0.06
+		csh.height = 0.75
+		cs.shape = csh
+		cs.position = fp(tp + Vector3(0, 0.375, 0))
+		_static_body.add_child(cs)
+		var stools: Array = []
 		for sx in [-0.75, 0.75]:
-			box(Vector3(0.36, 0.45, 0.36), tp + Vector3(sx, 0.225, 0), stool_mat, false)
+			stools.append(mk.call(_box_mesh(Vector3(0.36, 0.45, 0.36)), Vector3(sx, 0.225, 0), stool_mat))
 			seats.append([tp + Vector3(sx, 0, 0), PI * 0.5 if sx < 0 else - PI * 0.5, t[2]])
 		var kind: = r.randi() % 3
 		if kind == 0:
-			box(Vector3(0.5, 0.05, 0.36), tp + Vector3(0, 0.8, 0), Tex.color_mat(Color(0.55, 0.3, 0.12), 0.6), false)
+			mk.call(_box_mesh(Vector3(0.5, 0.05, 0.36)), Vector3(0, 0.8, 0), Tex.color_mat(Color(0.55, 0.3, 0.12), 0.6), masa)
 		elif kind == 1:
-			box(Vector3(0.7, 0.012, 0.7), tp + Vector3(0, 0.785, 0), cloth, false)
-		cylinder(0.035, 0.09, tp + Vector3(0.18, 0.83, 0.1), glass_tea)
+			mk.call(_box_mesh(Vector3(0.7, 0.012, 0.7)), Vector3(0, 0.785, 0), cloth, masa)
+		var gl: = CylinderMesh.new()
+		gl.top_radius = 0.035
+		gl.bottom_radius = 0.035
+		gl.height = 0.09
+		mk.call(gl, Vector3(0.18, 0.83, 0.1), glass_tea, masa)
+		masalar.append({"node": mn, "masa": masa, "stools": stools, "pos": fp(tp), "cs": cs})
+	points["cay_masalari"] = masalar
 
 	var st: = Vector3(-41.8, 0, 17.6)
 	cylinder(0.45, 0.05, st + Vector3(0, 0.75, 0), m_wood, false)
