@@ -2632,6 +2632,10 @@ func _on_interact() -> void :
 			sanayi.jobs.press()
 		"kulup":
 			kids.club_talk(int(ia.data))
+		"dovus_hoca":
+			DovusSalonu.coach_talk(self, ia.data)
+		"dovus_raf":
+			DovusSalonu.rack(self, ia.data)
 		"indoor":
 			var ip: IndoorPerson = ia.data
 			if ip.has_meta("owner"):

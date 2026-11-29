@@ -148,6 +148,14 @@ const ITEMS: = {
 	"cilekli_dilim": {"ad": "Çilekli Dilim Pasta", "tur": "tuketim", "fiyat": 45, "can": 15.0, "dayaniklilik": 35.0, "aciklama": "+15 can, +35 dayanıklılık. Taze çilekli, kremalı."}, 
 	"zeytinli_pogaca": {"ad": "Zeytinli Poğaça", "tur": "tuketim", "fiyat": 12, "can": 15.0, "dayaniklilik": 25.0, "aciklama": "+15 can, +25 dayanıklılık. Siyah zeytinli."}, 
 	"kasarli_pogaca": {"ad": "Kaşarlı Poğaça", "tur": "tuketim", "fiyat": 14, "can": 17.0, "dayaniklilik": 25.0, "aciklama": "+17 can, +25 dayanıklılık. Üstü eriyen kaşarlı."}, 
+	# v0.78.1: pide salonu (modeller: anim_blender/yemek_kur.py) ve dövüş salonu ekipmanı (anim_blender/dovus_kur.py)
+	"bafra_pidesi": {"ad": "Bafra Pidesi", "tur": "tuketim", "fiyat": 120, "can": 55.0, "dayaniklilik": 50.0, "aciklama": "+55 can, +50 dayanıklılık. İnce uzun, kapalı, kıymalı; üstü tereyağlı, dilimli."}, 
+	"kiymali_pide": {"ad": "Kıymalı Pide", "tur": "tuketim", "fiyat": 110, "can": 50.0, "dayaniklilik": 45.0, "aciklama": "+50 can, +45 dayanıklılık. Kıyma, domates, biber."}, 
+	"kasarli_pide": {"ad": "Kaşarlı Pide", "tur": "tuketim", "fiyat": 100, "can": 45.0, "dayaniklilik": 45.0, "aciklama": "+45 can, +45 dayanıklılık. Eriyen kaşar, ortası yumurtalı."}, 
+	"kusbasili_pide": {"ad": "Kuşbaşılı Pide", "tur": "tuketim", "fiyat": 140, "can": 60.0, "dayaniklilik": 50.0, "aciklama": "+60 can, +50 dayanıklılık. Kuşbaşı et, biber, domates."}, 
+	"karisik_pide": {"ad": "Karışık Pide", "tur": "tuketim", "fiyat": 135, "can": 58.0, "dayaniklilik": 50.0, "aciklama": "+58 can, +50 dayanıklılık. Kaşar, sucuk, kıyma, yumurta."}, 
+	"boks_eldiveni": {"ad": "Boks Eldiveni", "tur": "pasif", "fiyat": 250, "aciklama": "Ellerine birebir oturur. Takılıyken torba ve ring idmanında isabet bölgesi geniş; sokakta yumruk %20 hafif vurur. Envanterden tak/çıkar."}, 
+	"el_sargisi": {"ad": "El Sargısı", "tur": "pasif", "fiyat": 60, "aciklama": "Bilek ve boğumları sarar: yumruklar %10 daha sert. Envanterden tak/çıkar."}, 
 	"durum": {"ad": "Döner Dürüm", "tur": "tuketim", "fiyat": 45, "can": 40.0, "dayaniklilik": 50.0, "aciklama": "+40 can, +50 dayanıklılık. Halil usta acılı sarar."}, 
 	"enerji": {"ad": "Enerji İçeceği", "tur": "tuketim", "fiyat": 20, "can": 0.0, "dayaniklilik": 100.0, "aciklama": "Dayanıklılığı anında doldurur."}, 
 	"agri_kesici": {"ad": "Ağrı Kesici", "tur": "tuketim", "fiyat": 35, "can": 30.0, "dayaniklilik": 10.0, "aciklama": "+30 can"}, 
@@ -383,10 +391,19 @@ func equip(id: String) -> void :
 		hot_sel = hotbar.find(id) if id != "" else -1
 		inventory_changed.emit()
 
+## v0.78.1: boks eldiveni yumruğu %20 hafifletir, el sargısı %10 sertleştirir (takılıysa)
+func glove_mult() -> float:
+	var m: = 1.0
+	if flags.get("eldiven_takili", false) and has_item("boks_eldiveni"):
+		m *= 0.8
+	if flags.get("sargi_takili", false) and has_item("el_sargisi"):
+		m *= 1.1
+	return m
+
 func weapon_stats() -> Dictionary:
 	if equipped != "" and ITEMS.has(equipped):
 		return ITEMS[equipped]
-	var mult: = 1.6 if has_item("musta") else 1.0
+	var mult: = (1.6 if has_item("musta") else 1.0) * glove_mult()
 	return {"ad": "Muşta" if mult > 1.0 else "Yumruk", "hasar": 14.0 * mult, "menzil": 1.8, "bekleme": 0.32, "olumcul": false}
 
 

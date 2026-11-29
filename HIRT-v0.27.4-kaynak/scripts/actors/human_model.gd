@@ -603,6 +603,48 @@ func setup_appearance(a: Dictionary) -> void :
 	for k in a:
 		look[k] = a[k]
 	_build()
+	_reapply_gloves()
+
+## v0.78.1: boks eldiveni ("boks") ya da el sargısı ("sargi") — Blender'da oyunun iskeletli elinden yumruk pozunda
+## türetilen modeller (assets/models/dovus/eldiven_r/l.glb, sargi_r/l.glb) el köküne kimlik dönüşümüyle oturur.
+var gloves: = ""
+var _glove_nodes: Array = []
+func set_gloves(k: String) -> void:
+	if k == gloves:
+		return
+	gloves = k
+	for n in _glove_nodes:
+		if is_instance_valid(n):
+			n.queue_free()
+	_glove_nodes.clear()
+	for sd in _hand_rig:
+		var rig: Dictionary = _hand_rig[sd]
+		var hm: MeshInstance3D = rig["mesh"]
+		hm.visible = k != "boks"
+		if k == "":
+			continue
+		var am: ArrayMesh = ShopInteriors.glb_mesh("res://assets/models/dovus/%s_%s.glb" % ["eldiven" if k == "boks" else "sargi", sd])
+		if am == null:
+			hm.visible = true
+			continue
+		var root: Node = rig["skel"]
+		while root != null and not String(root.name).begins_with("El_"):
+			root = root.get_parent()
+		if root == null:
+			continue
+		var mi: = MeshInstance3D.new()
+		mi.name = "Eldiven"
+		mi.mesh = am
+		mi.visibility_range_end = 40.0
+		root.add_child(mi)
+		_glove_nodes.append(mi)
+
+func _reapply_gloves() -> void:
+	if gloves != "":
+		var g: = gloves
+		gloves = ""
+		_glove_nodes.clear()
+		set_gloves(g)
 
 
 func apply_outfit(changes: Dictionary) -> void :
@@ -611,6 +653,7 @@ func apply_outfit(changes: Dictionary) -> void :
 	var p: = pose
 	_build()
 	pose = p
+	_reapply_gloves()
 
 
 
@@ -2327,6 +2370,8 @@ func _gun_held() -> bool:
 
 func hand_profile(side: String) -> String:
 	var unarmed: = weapon_id == ""
+	if gloves == "boks" and unarmed and food_id == "":
+		return "fist"   # v0.78.1: eldivenin içinde el hep yumruk
 	if side == "r":
 		if _phone_prop != null and is_instance_valid(_phone_prop) and _phone_prop.visible:
 			return "phone"

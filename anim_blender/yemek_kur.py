@@ -432,8 +432,146 @@ def frame_cam(coll, objs, aspect_w, aspect_h, elev=0.62, azim=-0.55, pad=1.18):
     SC.camera = cam
     return cam
 
+# ------------------------------------------------------------------ v0.78.1: pide salonu
+DOUGH = M("pide_hamur", (0.72, 0.4, 0.13), 0.5, sss=0.1, coat=0.3)
+DOUGH_D = M("pide_kenar", (0.62, 0.33, 0.11), 0.5, coat=0.3)
+EGG = M("yumurta", (1.0, 0.62, 0.05), 0.2, coat=0.6)
+SUCUK = M("sucuk", (0.55, 0.1, 0.07), 0.4, coat=0.3)
+BOARD = M("tahta", (0.45, 0.28, 0.13), 0.7)
+BUTTER = M("tereyag", (0.95, 0.75, 0.3), 0.15, coat=0.8)
+
+def boat(c, length, width, rim_h, floor_h, mat, closed=False, nu=28, nv=12):
+    # pide gövdesi: uçları sivri, kenarları kalkık (açık) ya da üstü kapalı (Bafra) yassı kayık
+    import bmesh
+    me = bpy.data.meshes.new("pide")
+    bm = bmesh.new()
+    grid = []
+    for i in range(nu + 1):
+        u = i / nu
+        wv = width * 0.5 * (math.sin(math.pi * u) ** 0.65)
+        row = []
+        for j in range(nv + 1):
+            v = j / nv * 2.0 - 1.0
+            y = v * wv
+            if closed:
+                h = floor_h + rim_h * math.sqrt(max(0.0, 1.0 - v * v)) * (math.sin(math.pi * u) ** 0.4)
+            else:
+                e = abs(v)
+                h = floor_h + rim_h * (max(0.0, (e - 0.62) / 0.38) ** 0.6) * 1.0
+                if e > 0.92:
+                    h *= (1.0 - (e - 0.92) / 0.08 * 0.6)
+                h *= (math.sin(math.pi * u) ** 0.25)
+            row.append(bm.verts.new((length * (u - 0.5), y, h + 0.004)))
+        grid.append(row)
+    bot = [[bm.verts.new((grid[i][j].co.x, grid[i][j].co.y, 0.0)) for j in range(nv + 1)] for i in range(nu + 1)]
+    for i in range(nu):
+        for j in range(nv):
+            bm.faces.new((grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]))
+            bm.faces.new((bot[i][j + 1], bot[i + 1][j + 1], bot[i + 1][j], bot[i][j]))
+    for i in range(nu):
+        for j in (0, nv):
+            a, b2 = grid[i][j], grid[i + 1][j]
+            c2, d = bot[i + 1][j], bot[i][j]
+            try:
+                bm.faces.new((a, d, c2, b2) if j == 0 else (b2, c2, d, a))
+            except ValueError:
+                pass
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0005)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(me); bm.free()
+    o = bpy.data.objects.new("pide", me); c.objects.link(o)
+    o.data.materials.append(mat)
+    md = o.modifiers.new("ss", 'SUBSURF'); md.levels = 2
+    for p in o.data.polygons:
+        p.use_smooth = True
+    noise_disp(o, 0.0015, 0.02)
+    return o
+
+def board(c, length, width):
+    box(c, BOARD, (0, 0, 0.006), (length, width, 0.012), (0, 0, 0), 0.004)
+    return 0.012
+
+def fill_patch(c, mat, length, width, z, h=0.004):
+    o = sph(c, mat, (0, 0, z), (length * 0.4, width * 0.28, h), 32, 0)
+    noise_disp(o, 0.002, 0.01)
+    return o
+
+def cut_lines(c, length, width, z, n=5):
+    for k in range(1, n):
+        x = length * (k / n - 0.5)
+        box(c, M("kesik", (0.25, 0.12, 0.05), 0.9), (x, 0, z), (0.003, width * 0.6, 0.004), (0, 0, 0.12), 0.0)
+
+def mince_bits(c, length, width, z, n=40, mats=None):
+    mats = mats or [MINCE]
+    for k in range(n):
+        x = random.uniform(-length * 0.36, length * 0.36)
+        y = random.uniform(-width * 0.2, width * 0.2) * math.sin(math.pi * (x / length + 0.5))
+        sph(c, mats[k % len(mats)], (x, y, z), (0.006, 0.005, 0.003), 8)
+
+@product("bafra_pidesi")
+def _(c):
+    z = board(c, 0.5, 0.14)
+    L, W = 0.44, 0.075
+    b = boat(c, L, W, 0.014, 0.004, DOUGH, True)
+    b.location.z = z
+    # tereyağı parlaklığı, dilim kesikleri ve araları açılan dilimlerden görünen kıyma
+    o = sph(c, BUTTER, (0, 0, z + 0.0185), (L * 0.33, W * 0.18, 0.0012), 24)
+    for k in range(1, 7):
+        x = L * (k / 7 - 0.5)
+        box(c, MINCE, (x, 0, z + 0.012), (0.006, W * 0.62, 0.016), (0, 0, 0), 0.002)
+    for k in range(6):
+        sph(c, PARS, (random.uniform(-0.15, 0.15), random.uniform(-0.01, 0.01), z + 0.02), (0.006, 0.004, 0.002), 8)
+
+@product("kiymali_pide")
+def _(c):
+    z = board(c, 0.42, 0.18)
+    L, W = 0.36, 0.13
+    boat(c, L, W, 0.012, 0.004, DOUGH, False).location.z = z
+    fill_patch(c, MINCE, L, W, z + 0.009)
+    mince_bits(c, L, W, z + 0.012, 30, [TOMATO, PEPPER, MINCE])
+    cut_lines(c, L, W, z + 0.016)
+
+@product("kasarli_pide")
+def _(c):
+    z = board(c, 0.42, 0.18)
+    L, W = 0.36, 0.13
+    boat(c, L, W, 0.012, 0.004, DOUGH, False).location.z = z
+    k = fill_patch(c, KASAR, L, W, z + 0.009, 0.005)
+    sph(c, CHEESE_W, (0, 0, z + 0.013), (0.03, 0.026, 0.003), 16)
+    sph(c, EGG, (0, 0, z + 0.016), (0.014, 0.014, 0.006), 16)
+    cut_lines(c, L, W, z + 0.016)
+
+@product("kusbasili_pide")
+def _(c):
+    z = board(c, 0.42, 0.18)
+    L, W = 0.36, 0.13
+    boat(c, L, W, 0.012, 0.004, DOUGH, False).location.z = z
+    fill_patch(c, MINCE, L, W, z + 0.008, 0.003)
+    for k in range(18):
+        x = random.uniform(-L * 0.33, L * 0.33)
+        y = random.uniform(-W * 0.18, W * 0.18) * math.sin(math.pi * (x / L + 0.5))
+        box(c, KOFTE, (x, y, z + 0.014), (0.014, 0.012, 0.01), (0, 0, random.uniform(0, 3)), 0.003)
+    mince_bits(c, L, W, z + 0.016, 14, [PEPPER, TOMATO])
+    cut_lines(c, L, W, z + 0.02)
+
+@product("karisik_pide")
+def _(c):
+    z = board(c, 0.42, 0.18)
+    L, W = 0.36, 0.13
+    boat(c, L, W, 0.012, 0.004, DOUGH, False).location.z = z
+    fill_patch(c, KASAR, L, W, z + 0.009, 0.004)
+    mince_bits(c, L, W, z + 0.012, 18, [MINCE])
+    for k in range(9):
+        x = -L * 0.3 + k * L * 0.075
+        cyl(c, SUCUK, (x, (k % 2 - 0.5) * 0.02, z + 0.014), 0.011, 0.003, 16)
+    sph(c, EGG, (0.0, 0, z + 0.017), (0.012, 0.012, 0.005), 16)
+    cut_lines(c, L, W, z + 0.018)
+
 done = []
+ONLY = globals().get("ONLY")
 for name, fn in PRODUCTS.items():
+    if ONLY and name not in ONLY:
+        continue
     coll = bpy.data.collections.new("p_" + name); SC.collection.children.link(coll)
     fn(coll)
     objs = list(coll.objects)

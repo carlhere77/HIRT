@@ -36,9 +36,9 @@ static func _m(c: Color, r: float = 0.6, met: float = 0.0) -> Material:
 static func _room(w, o: Vector3, kind: String, title: String, i: int, open_front: bool = false, part: String = "all") -> void:
 	var floor_cols := {"yemek": Color(0.6, 0.45, 0.3), "bufe": Color(0.75, 0.75, 0.72), "eczane": Color(0.9, 0.9, 0.9), "kafe": Color(0.42, 0.28, 0.18),
 		"berber": Color(0.12, 0.12, 0.13), "pastane": Color(0.88, 0.82, 0.75), "manav": Color(0.55, 0.5, 0.42), "cicek": Color(0.7, 0.72, 0.65),
-		"kirtasiye": Color(0.7, 0.7, 0.74), "kuyumcu": Color(0.15, 0.12, 0.1), "spor": Color(0.2, 0.2, 0.22), "emlak": Color(0.5, 0.42, 0.35), "terzi": Color(0.55, 0.45, 0.35)}
+		"kirtasiye": Color(0.7, 0.7, 0.74), "kuyumcu": Color(0.15, 0.12, 0.1), "spor": Color(0.2, 0.2, 0.22), "dovus": Color(0.14, 0.14, 0.15), "emlak": Color(0.5, 0.42, 0.35), "terzi": Color(0.55, 0.45, 0.35)}
 	var wall_cols := {"yemek": Color(0.92, 0.85, 0.7), "eczane": Color(0.95, 0.97, 0.95), "kafe": Color(0.8, 0.7, 0.55), "berber": Color(0.85, 0.88, 0.9),
-		"pastane": Color(0.98, 0.9, 0.9), "kuyumcu": Color(0.35, 0.1, 0.12), "spor": Color(0.5, 0.52, 0.56), "cicek": Color(0.9, 0.95, 0.88)}
+		"pastane": Color(0.98, 0.9, 0.9), "kuyumcu": Color(0.35, 0.1, 0.12), "spor": Color(0.5, 0.52, 0.56), "dovus": Color(0.2, 0.2, 0.22), "cicek": Color(0.9, 0.95, 0.88)}
 	var fl: Material = Tex.pbr("tiles", Vector3(1, 1, 1), Tex.tiles(floor_cols.get(kind, Color(0.7, 0.7, 0.7)), (floor_cols.get(kind, Color(0.7, 0.7, 0.7)) as Color).darkened(0.12)), 0.6)
 	var wl: Material = _m(wall_cols.get(kind, Color(0.9, 0.88, 0.84)), 0.9)
 	var wood := _m(Color(0.42, 0.27, 0.15), 0.55)
@@ -96,10 +96,11 @@ static func _room_contents(w, o: Vector3, kind: String, title: String, i: int, w
 		counter_mat = white
 	elif kind == "kuyumcu":
 		counter_mat = _m(Color(0.12, 0.1, 0.08), 0.3)
-	w.box(Vector3(4.0, 1.0, 0.7), o + Vector3(0, 0.5, -HD + 1.9), counter_mat)
-	w.box(Vector3(4.1, 0.05, 0.8), o + Vector3(0, 1.02, -HD + 1.9), _m(Color(0.85, 0.85, 0.82), 0.2))
-	w.box(Vector3(0.35, 0.25, 0.3), o + Vector3(1.3, 1.17, -HD + 1.9), dark, false)   # yazar kasa
-	w.box(Vector3(0.3, 0.06, 0.02), o + Vector3(1.3, 1.25, -HD + 2.06), Tex.emissive_mat(Color(0.3, 1.0, 0.5), 1.2), false)
+	if kind != "dovus":   # v0.78.1: dövüş salonunda tezgâh ve kasa yok
+		w.box(Vector3(4.0, 1.0, 0.7), o + Vector3(0, 0.5, -HD + 1.9), counter_mat)
+		w.box(Vector3(4.1, 0.05, 0.8), o + Vector3(0, 1.02, -HD + 1.9), _m(Color(0.85, 0.85, 0.82), 0.2))
+		w.box(Vector3(0.35, 0.25, 0.3), o + Vector3(1.3, 1.17, -HD + 1.9), dark, false)   # yazar kasa
+		w.box(Vector3(0.3, 0.06, 0.02), o + Vector3(1.3, 1.25, -HD + 2.06), Tex.emissive_mat(Color(0.3, 1.0, 0.5), 1.2), false)
 	_title = title.to_upper()
 	_theme(w, o, kind, wood, dark, white, glass, i)
 	# ışık
@@ -360,7 +361,7 @@ static func _restaurant(w, o: Vector3, wood: Material, dark: Material, white: Ma
 	# ışıklı menü panosu (arka duvar, üstte)
 	var menu: Array = {
 		"doner": ["TAVUK DÖNER 90 ₺ · ET DÖNER 160 ₺", "İSKENDER 220 ₺ · AYRAN 20 ₺"],
-		"pide": ["KIYMALI PİDE 140 ₺ · KAŞARLI 130 ₺", "LAHMACUN 60 ₺ · KARIŞIK 170 ₺"],
+		"pide": ["BAFRA 120 ₺ · KIYMALI 110 ₺ · KAŞARLI 100 ₺", "KUŞBAŞILI 140 ₺ · KARIŞIK 135 ₺ · AYRAN · KOLA"],
 		"kofte": ["KÖFTE EKMEK 60 ₺ · IZGARA KÖFTE 120 ₺", "KAŞARLI 140 ₺ · İNEGÖL 130 ₺ · AYRAN · KOLA · SU"],
 		"borek": ["SU BÖREĞİ 40 ₺ · KIYMALI 45 ₺ · PEYNİRLİ 35 ₺", "ISPANAKLI 40 ₺ · AYRAN · KOLA · SU"],
 		"lokanta": ["KURU FASULYE 90 ₺ · PİLAV 50 ₺", "ÇORBA 60 ₺ · SULU YEMEK 110 ₺"]}[sub]
@@ -416,9 +417,9 @@ static func _restaurant(w, o: Vector3, wood: Material, dark: Material, white: Ma
 	# tezgâh üstü cam teşhir (salata, turşu) ve ekmek sepeti
 	w.box(Vector3(2.0, 0.35, 0.5), o + Vector3(-0.8, 1.22 + fy, -HD + 1.9), glass, false)
 	# v0.78.0: köfteci ve börekçide camın içinde Blender'da modellenen ürünler
-	var shown: Array = {"kofte": ["kofte_ekmek", "m_izgara_kofte", "m_inegol_kofte", "m_kasarli_kofte"], "borek": ["su_boregi", "kiymali_borek", "peynirli_borek", "ispanakli_borek"]}.get(sub, [])
+	var shown: Array = {"pide": ["bafra_pidesi", "kasarli_pide", "kiymali_pide", "karisik_pide"], "kofte": ["kofte_ekmek", "m_izgara_kofte", "m_inegol_kofte", "m_kasarli_kofte"], "borek": ["su_boregi", "kiymali_borek", "peynirli_borek", "ispanakli_borek"]}.get(sub, [])
 	for k in shown.size():
-		food_model(w, shown[k], o + Vector3(-1.55 + k * 0.5, 1.05 + fy, -HD + 1.9), 0.3 * (k % 2) - 0.15, 1.35 if sub == "borek" else 1.1)
+		food_model(w, shown[k], o + Vector3(-1.55 + k * 0.5, 1.05 + fy, -HD + 1.9), 0.3 * (k % 2) - 0.15, 1.35 if sub == "borek" else (0.95 if sub == "pide" else 1.1))
 	for k in (0 if shown.size() > 0 else 5):
 		w.box(Vector3(0.32, 0.08, 0.36), o + Vector3(-1.6 + k * 0.4, 1.08 + fy, -HD + 1.9), _m([Color(0.3, 0.6, 0.2), Color(0.85, 0.15, 0.1), Color(0.95, 0.85, 0.3), Color(0.9, 0.9, 0.85), Color(0.5, 0.3, 0.6)][k], 0.7), false)
 	w.box(Vector3(0.5, 0.2, 0.3), o + Vector3(0.6, 1.14 + fy, -HD + 1.9), _m(Color(0.7, 0.5, 0.25), 0.9), false)
@@ -509,7 +510,7 @@ static func food_model(w, id: String, pos: Vector3, yaw: float = 0.0, sc: float 
 	var mi: = MeshInstance3D.new()
 	mi.mesh = am
 	mi.position = w.fp(pos)
-	mi.rotation.y = yaw
+	mi.rotation.y = w.fyaw(yaw)
 	mi.scale = Vector3.ONE * sc
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.visibility_range_end = 22.0
@@ -578,6 +579,9 @@ static func _theme(w, o: Vector3, kind: String, wood: Material, dark: Material, 
 				"kirtasiye": ShopDecorPlus.kirtasiye(w, o, fy, rng, wood)
 				"yikama", "emlak": ShopDecorPlus.emlak(w, o, fy, rng, wood, dark, kind == "yikama")
 				"spor": ShopDecorPlus.spor(w, o, fy, rng, dark)
+				"dovus":
+					ShopDecorPlus.dovus(w, o, fy)
+					return
 				"terzi": ShopDecorPlus.terzi(w, o, fy, rng, wood, dark)
 				"kuyumcu": ShopDecorPlus.kuyumcu(w, o, fy, rng, glass)
 				_: ShopDecorPlus.genel(w, o, fy, rng, wood)

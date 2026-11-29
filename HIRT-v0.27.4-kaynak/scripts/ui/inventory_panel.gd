@@ -373,6 +373,14 @@ func _show_detail(id: String) -> void :
 				_lbl(detail, "Hırtiye'yle konuşurken hediye edebilirsin.", 14, Color(1, 0.7, 0.8))
 		"aile":
 			_lbl(detail, "Evde babanla konuşunca verebilirsin." if id == "et" else "Evde annenle konuşunca verebilirsin.", 14, Color(1, 0.8, 0.55))
+	if id in ["boks_eldiveni", "el_sargisi"]:
+		# v0.78.1: tak / çıkar (ellerde görünür)
+		var fk: = "eldiven_takili" if id == "boks_eldiveni" else "sargi_takili"
+		var on: bool = Game.flags.get(fk, false)
+		_btn(acts, "Çıkar" if on else "Tak", func():
+			Game.flags[fk] = not on
+			Game.notify.emit("%s %s." % [str(Game.ITEMS[id]["ad"]), "çıkarıldı" if on else "takıldı"])
+			_show_detail(id))
 	if tur not in ["gorev", "pasif"]:
 		_btn(acts, "At (X)", func(): _drop(id), Color(1, 0.6, 0.55))
 	# v0.31.0: ana ekrandaki 5 kutucuktan birine ata

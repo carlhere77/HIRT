@@ -15,6 +15,10 @@ func setup(m: Node) -> void :
 	for s in list:
 		var title: String = s["title"]
 		s["kind"] = kind_of(title)
+		if s.get("walkin", false) and str(s["kind"]) == "dovus":
+			# v0.78.1: dövüş salonunda satıcı yok — ringde antrenör, torbalar, koşu bandı, ekipman rafı (DovusSalonu)
+			DovusSalonu.setup(main, s, self)
+			continue
 		if s.get("walkin", false):
 			# v0.27.6: bağımsız dükkân — kapı açık, dışarıda etkileşim yok; içeri yürüyüp tezgâhta esnafla konuşulur
 			var lbl: = "Esnaf: %s" % _keeper_name(s) if str(s["kind"]) != "yikama" else "Oto yıkama: %s" % _keeper_name(s)
@@ -93,8 +97,8 @@ func tick(delta: float) -> void:
 static func _keeper_name(s: Dictionary) -> String:
 	if str(s["title"]).to_upper().contains("PİDE"):
 		return "Bafra Pidesi Rana"   # v0.78.0
-	if str(s.get("kind", "")) == "spor":
-		return "Hoca Kaan"
+	if str(s.get("kind", "")) in ["spor", "dovus"]:
+		return "Hoca Kaan" if s.get("kind") == "spor" else "Antrenör Cüneyt"
 	var t: = pretty(str(s["title"]))
 	var parts: = t.split(" ")
 	if parts.size() >= 2 and not parts[1].is_valid_int() and str(s.get("kind", "")) in ["pastane", "eczane", "cicek", "kirtasiye"]:
@@ -146,7 +150,7 @@ static func pretty(t: String) -> String:
 
 static func kind_of(t: String) -> String:
 	var u: = t.to_upper()
-	for pair in [["DÖNER", "yemek"], ["KÖFTE", "yemek"], ["PİDE", "yemek"], ["BÖREK", "yemek"], ["BÜFE", "bufe"], ["TEKEL", "bufe"],
+	for pair in [["DÖVÜŞ", "dovus"], ["DÖNER", "yemek"], ["KÖFTE", "yemek"], ["PİDE", "yemek"], ["BÖREK", "yemek"], ["BÜFE", "bufe"], ["TEKEL", "bufe"],
 			["BAKKAL", "bufe"], ["ECZANE", "eczane"], ["KAFE", "kafe"], ["KIRAATHANE", "kafe"], ["BERBER", "berber"], ["KUAFÖR", "berber"],
 			["PASTANE", "pastane"], ["MANAV", "manav"], ["ÇİÇEK", "cicek"], ["KIRTASİYE", "kirtasiye"], ["YIKAMA", "yikama"],
 			["SPOR", "spor"], ["EMLAK", "emlak"], ["NOTER", "emlak"], ["TERZİ", "terzi"], ["KUYUMCU", "kuyumcu"]]:
@@ -203,6 +207,11 @@ func enter(s: Dictionary) -> void :
 			ch.append(_meal("Kaşarlı köfte", 140, 60.0, 40.0, s, "Kaşar köftenin üstünde eridi; tabağı ekmekle sildin.", "m_kasarli_kofte", "Üstünde eriyen kaşarla dört köfte. +60 can, +40 dayanıklılık"))
 			ch.append(_meal("İnegöl köfte", 130, 55.0, 45.0, s, "Parmak parmak İnegöl köftesi, sumaklı soğanla.", "m_inegol_kofte", "On parmak köfte, sumaklı soğan, domates. +55 can, +45 dayanıklılık"))
 			for id in ["ayran", "kola", "su"]:
+				ch.append(_item(id, s))
+		"yemek" when food_sub(str(s["title"])) == "pide":
+			# v0.78.1: pide salonu — pide çeşitleri, ayran, kola (modeller Blender'da)
+			text = "Hoş geldin! Fırın taş fırın, pideler sıcak sıcak. Bafra pidemiz meşhurdur."
+			for id in ["bafra_pidesi", "kiymali_pide", "kasarli_pide", "kusbasili_pide", "karisik_pide", "ayran", "kola"]:
 				ch.append(_item(id, s))
 		"yemek" when food_sub(str(s["title"])) == "borek":
 			# v0.78.0: börekçi yalnız börek çeşitleri ve içecek

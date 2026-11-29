@@ -234,6 +234,7 @@ func _advance(delta: float) -> void:
 				if cur.effect == "throw":
 					throw_held()
 				hitbox.begin(cur.limb if cur.limb != "" else "hand_r", 0.26 if cur.kind != "knife" else 0.2)
+				_bag_done = false
 				last_hits = 0
 		S.ACTIVE:
 			_sweep()
@@ -278,8 +279,11 @@ func _candidates() -> Array:
 		out.append(n)
 	return out
 
+var _bag_done: = false   # v0.78.1: bu savuruş bir boks torbasına değdi mi
 func _sweep() -> void:
 	var fwd: = Vector3(sin(model.rotation.y), 0, cos(model.rotation.y))
+	if not _bag_done and HeavyBag.strike(p.global_position, fwd, cur.reach, 1.6 if (cur.heavy or cur.poise >= 2.0) else 1.0):
+		_bag_done = true
 	var cands: Array = []
 	for n in _candidates():
 		var to: Vector3 = n.global_position - p.global_position

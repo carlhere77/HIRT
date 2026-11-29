@@ -423,6 +423,94 @@ static func spor(w, o: Vector3, fy: float, rng: RandomNumberGenerator, dark: Mat
 	w.points["gymm_bench@" + site] = bp + Vector3(0, 0, -0.1)
 	w.points["gymmy_bench@" + site] = PI
 
+# ------------------------------------------------------------------ v0.78.1: DÖVÜŞ SALONU
+## Satıcısız dövüş salonu: ring (1'e 1 idman), tavan rayında üç ağır torba (sarkaç fiziği: HeavyBag),
+## iki koşu bandı, hız topu, ayna, eldiven/sargı rafı. Bütün donanım Blender'da (anim_blender/dovus_kur.py).
+## Noktalar dünya uzayında (ters çevrilmiş dükkânlarda w.fp/w.fyaw ile) yazılır; DovusSalonu çalışma anında kurar.
+static func _dmodel(w, nm: String, pos: Vector3, yaw: float) -> void:
+	var am: ArrayMesh = ShopInteriors.glb_mesh("res://assets/models/dovus/%s.glb" % nm)
+	if am == null:
+		return
+	var mi: = MeshInstance3D.new()
+	mi.mesh = am
+	mi.position = w.fp(pos)
+	mi.rotation.y = w.fyaw(yaw)
+	mi.visibility_range_end = 45.0
+	w.geo_root.add_child(mi)
+
+static func _ramp(w, center: Vector3, size: Vector3, tilt: float, yaw: float) -> void:
+	var sb: = StaticBody3D.new()
+	var cs: = CollisionShape3D.new()
+	var bs: = BoxShape3D.new()
+	bs.size = size
+	cs.shape = bs
+	sb.add_child(cs)
+	sb.transform = Transform3D(Basis(Vector3.UP, w.fyaw(yaw)) * Basis(Vector3.RIGHT, tilt), w.fp(center))
+	w.geo_root.add_child(sb)
+
+static func dovus(w, o: Vector3, fy: float) -> void:
+	var rubber: = _m(Color(0.1, 0.1, 0.11), 0.95)
+	var red: = _m(Color(0.5, 0.05, 0.05), 0.9)
+	w.box(Vector3(HW * 2 - 0.2, 0.02, HD * 2 - 0.2), o + Vector3(0, 0.01 + fy, 0), rubber, false)
+	w.box(Vector3(3.0, 0.022, 5.6), o + Vector3(3.4, 0.012 + fy, -1.0), red, false)        # torba alanı minderi
+	# ring (sol arka): platform çarpışması + merdivene görünmez rampa
+	var rc: = o + Vector3(-2.45, fy, -1.7)
+	_dmodel(w, "ring", rc, 0.0)
+	ShopInteriors._collider_box(w, Vector3(4.4, 0.5, 4.4), rc + Vector3(0, 0.25, 0))
+	_ramp(w, rc + Vector3(1.73, 0.24, 2.48), Vector3(0.66, 0.06, 0.78), 0.72, 0.0)
+	# köşe direkleri
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			ShopInteriors._collider_box(w, Vector3(0.12, 1.3, 0.12), rc + Vector3(sx * 2.08, 1.15, sz * 2.08))
+	InteriorBuilder.omni(w, rc + Vector3(0, 2.9, 0), 6.0, 1.3, Color(1.0, 0.96, 0.88))
+	# tavan rayı ve torbalar (sağ)
+	_dmodel(w, "torba_rayi", o + Vector3(3.55, H, -1.3), PI * 0.5)
+	var site: = "d%d_%d" % [int(round(w.fp(o).x)), int(round(w.fp(o).z))]
+	var info: = {"o": w.fp(o), "bags": [], "kosu": [], "site": site}
+	if not w.points.has("gym_sites"):
+		w.points["gym_sites"] = []
+	var bz: = [-3.0, -1.4, 0.2]
+	for k in 3:
+		(info["bags"] as Array).append(w.fp(o + Vector3(3.55, H - 0.12, bz[k])))
+		var full: = "torba@%s_%d" % [site, k]
+		w.points["gym_" + full] = w.fp(o + Vector3(2.75, fy, bz[k]))
+		w.points["gymy_" + full] = w.fyaw(PI * 0.5)
+		(w.points["gym_sites"] as Array).append(full)
+	# koşu bantları (sol ön, koşucu arkaya bakar)
+	for k in 2:
+		var tp: = o + Vector3(-4.15 + k * 1.15, fy, 2.6)
+		_dmodel(w, "kosu_bandi", tp, 0.0)
+		ShopInteriors._collider_box(w, Vector3(0.78, 0.2, 1.85), tp + Vector3(0, 0.1, 0))
+		var full2: = "kosu@%s_%d" % [site, k]
+		w.points["gym_" + full2] = w.fp(tp + Vector3(0, 0.19, 0.15))
+		w.points["gymy_" + full2] = w.fyaw(PI)
+		(w.points["gym_sites"] as Array).append(full2)
+	# hız topu (arka duvar), ayna, yazılar
+	_dmodel(w, "hiz_topu", o + Vector3(1.4, fy, - HD + 0.02), 0.0)
+	var fullh: = "hiztopu@%s" % site
+	w.points["gym_" + fullh] = w.fp(o + Vector3(1.4, fy, - HD + 0.95))
+	w.points["gymy_" + fullh] = w.fyaw(PI)
+	(w.points["gym_sites"] as Array).append(fullh)
+	w.box(Vector3(1.6, 1.7, 0.02), o + Vector3(3.3, 1.45, - HD + 0.03), _m(Color(0.8, 0.88, 0.92), 0.02, 1.0), false)
+	w.label("DİSİPLİN · SABIR · SAYGI", o + Vector3(1.0, 2.75, - HD + 0.05), 20, Color(0.85, 0.15, 0.1), 0.0, 2)
+	# ring: idman noktaları (oyuncu ve antrenör karşılıklı)
+	var fullr: = "ring@%s" % site
+	w.points["gym_" + fullr] = w.fp(rc + Vector3(0, 0.5, 0.75))
+	w.points["gymy_" + fullr] = w.fyaw(PI)
+	(w.points["gym_sites"] as Array).append(fullr)
+	info["ring_coach"] = w.fp(rc + Vector3(0, 0.5, -0.55))
+	info["ring_coach_yaw"] = w.fyaw(0.0)
+	info["coach_idle"] = w.fp(rc + Vector3(0.9, 0.5, 0.2))
+	info["coach_idle_yaw"] = w.fyaw(0.0)
+	# eldiven ve sargı rafı (sağ ön duvar): ücret güven kutusuna
+	_dmodel(w, "eldiven_rafi", o + Vector3(HW - 0.12, fy, 2.6), - PI * 0.5)
+	info["raf"] = w.fp(o + Vector3(HW - 0.75, fy, 2.6))
+	# bekleme bankı (ön sağ)
+	w.box(Vector3(1.4, 0.06, 0.4), o + Vector3(2.0, 0.45 + fy, HD - 0.4), _m(Color(0.42, 0.27, 0.15), 0.6))
+	if not w.points.has("dovus_sites"):
+		w.points["dovus_sites"] = []
+	(w.points["dovus_sites"] as Array).append(info)
+
 # ------------------------------------------------------------------ TERZİ
 static func terzi(w, o: Vector3, fy: float, rng: RandomNumberGenerator, wood: Material, dark: Material) -> void:
 	var bright: = [Color(0.2, 0.25, 0.45), Color(0.55, 0.15, 0.15), Color(0.3, 0.3, 0.32), Color(0.75, 0.65, 0.5), Color(0.15, 0.35, 0.25)]

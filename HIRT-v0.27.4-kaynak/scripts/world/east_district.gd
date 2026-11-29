@@ -273,7 +273,7 @@ static func build_track(w, asphalt: Material, paint: Material, dark: Material) -
 const SHOPS_N := [["DÖNERCİ HALİL", Color(0.75, 0.2, 0.08)], ["BÜFE 24", Color(0.12, 0.4, 0.75)], ["KİRALIK", Color(0.5, 0.5, 0.5)],
 	["KAFE DOĞU", Color(0.35, 0.22, 0.12)], ["DEVREN KİRALIK", Color(0.5, 0.5, 0.5)], ["SATILIK", Color(0.5, 0.5, 0.5)], ["KUAFÖR NUR", Color(0.7, 0.2, 0.5)]]
 const SHOPS_S := [["PİDE SALONU", Color(0.7, 0.35, 0.05)], ["KIRTASİYE", Color(0.2, 0.45, 0.7)], ["KİRALIK", Color(0.5, 0.5, 0.5)],
-	["MANAV", Color(0.25, 0.55, 0.15)], ["SPOR SALONU", Color(0.12, 0.12, 0.14)], ["DEVREN KİRALIK", Color(0.5, 0.5, 0.5)], ["KİRALIK", Color(0.5, 0.5, 0.5)], ["PASTANE", Color(0.75, 0.55, 0.3)]]
+	["MANAV", Color(0.25, 0.55, 0.15)], ["DÖVÜŞ SALONU", Color(0.55, 0.06, 0.06)], ["DEVREN KİRALIK", Color(0.5, 0.5, 0.5)], ["KİRALIK", Color(0.5, 0.5, 0.5)], ["PASTANE", Color(0.75, 0.55, 0.3)]]
 
 static func _storefront(w, x0: float, x1: float, z_front: float, facing: float, title: String, col: Color) -> void:
 	# v0.27.4: temiz dükkân cephesi (WorldBuilder.shopfront); apartmanın zemin kat penceresi yok

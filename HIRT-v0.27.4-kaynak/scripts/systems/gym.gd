@@ -11,6 +11,7 @@ const STATIONS: = {
 	"bisiklet": ["Kondisyon bisikleti", "kondisyon", 30, "Direnci yükselttin, yokuş çıkar gibi pedal çevirdin. Bacaklar yanıyor."],
 	"kurek": ["Kürek makinesi", "kondisyon", 20, "Çek, it, çek, it... 2000 metreyi bitirdin. Sırtın ve kolların titriyor."],
 	"ip": ["Atlama ipi ve step", "kondisyon", 15, "Üç tur ip, üç tur step. Hoca Tarık saydı: \"Ayakların hafiflemiş evlat.\""],
+	"ring": ["Ringde 1'e 1 idman", "guc", 30, "Antrenör Cüneyt'le üç raunt: o pençeyi tuttu sen vurdun, o saldırdı sen kaçtın. Ter içinde kaldın."],
 	"hiztopu": ["Hız topu", "kondisyon", 15, "Tak-tak-tak-tak... Ritmi tutturdun; gözlerin ve ellerin hızlandı."],
 	"torba": ["Kum torbası", "guc", 20, "Sol-sol-sağ, kroşe, aparkat. Torba zincirinde sallanıyor, eldivenler ıslak."],
 	"bench": ["Bench press", "guc", 25, "Beş set, sekiz tekrar. Son tekrarda Hoca Tarık barı tuttu: \"Kalk! Kalk!\""],
@@ -111,6 +112,8 @@ func use(full_id: String) -> void:
 	_new_zone()
 	var m: HumanModel = main.player.model
 	m.set_pose("sit" if id in ["bisiklet", "kurek", "lat", "leg"] else "")
+	if id == "ring":
+		DovusSalonu.ring_begin(main, full_id)
 	_show_ui(true)
 	hud.show_notify("%s: imleç YEŞİL bölgedeyken [%s] — %d tekrar" % [s[0], Settings.key_name("interact"), REPS_NEED])
 
@@ -118,6 +121,8 @@ func _new_zone() -> void:
 	# seviye arttıkça bölge daralır, imleç hızlanır
 	var lvl: = level(STATIONS[sess][1]) if sess != "" else 0
 	var w: = clampf(0.2 - lvl * 0.025, 0.08, 0.2)
+	if sess in ["torba", "ring", "hiztopu"] and Game.flags.get("eldiven_takili", false) and Game.has_item("boks_eldiveni"):
+		w *= 1.25   # v0.78.1: eldivenle torbaya/pençeye güvenle vurulur
 	var c: = randf_range(0.18, 0.82)
 	_zone = Vector2(c - w * 0.5, c + w * 0.5)
 
@@ -135,7 +140,13 @@ func press() -> void:
 	if ok:
 		_hits += 1
 		_rep_kick = 1.0
-		Sfx.play("punch" if sess in ["torba", "hiztopu"] else "click", -8.0, randf_range(0.9, 1.1))
+		Sfx.play("punch" if sess in ["torba", "hiztopu", "ring"] else "click", -8.0, randf_range(0.9, 1.1))
+		var pm: HumanModel = main.player.model
+		var fw: = Vector3(sin(pm.rotation.y), 0, cos(pm.rotation.y))
+		if sess == "torba":
+			HeavyBag.strike(main.player.global_position, fw, 1.4, 1.3)   # isabetli tekrar: torba sert sallanır
+		elif sess == "ring":
+			DovusSalonu.ring_hit(true)
 	else:
 		Sfx.play("dry", -10.0, 0.8)
 	if _hits >= REPS_NEED or _tries >= TRIES or (TRIES - _tries) < (REPS_NEED - _hits):
@@ -186,10 +197,15 @@ func physics(delta: float) -> void:
 			m._el_r.rotation = Vector3(-0.9, 0, 0)
 			m._kn_l.rotation = Vector3(0.25 * hop, 0, 0)
 			m._kn_r.rotation = Vector3(0.25 * hop, 0, 0)
-		"torba":
+		"torba", "ring":
 			m.animate(0.0, delta)
 			if m.action() == "":
 				m.play_action(["jab", "hook", "jab", "uppercut", "body"][int(_t * 2.0) % 5], 0.5, 0.0, int(_t * 2.0) % 2 == 1)
+				var fw2: = Vector3(sin(m.rotation.y), 0, cos(m.rotation.y))
+				if id == "torba":
+					HeavyBag.strike(main.player.global_position, fw2, 1.4, 0.45)
+				else:
+					DovusSalonu.ring_hit(false)
 		"hiztopu":
 			m.animate(0.0, delta)
 			var a: = sin(_t * TAU * 3.0)
@@ -296,6 +312,8 @@ func _finish() -> void:
 	var hud: HUD = main.hud
 	sess = ""
 	_show_ui(false)
+	if id == "ring":
+		DovusSalonu.ring_end(main)
 	var m: HumanModel = main.player.model
 	m.position = Vector3.ZERO
 	m.rotation.x = 0.0

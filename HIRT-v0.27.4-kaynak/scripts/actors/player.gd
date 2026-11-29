@@ -1118,7 +1118,18 @@ func _eat_cancel() -> void:
 			main.hud.show_notify("Yarım kaldı.")
 
 var tool_override: = ""
+var _glove_t: = 0.0   # v0.78.1: eldiven/sargı görünümü
 func _process(delta: float) -> void :
+	_glove_t -= delta
+	if _glove_t <= 0.0 and model != null:
+		_glove_t = 0.3
+		var want: = ""
+		if Game.equipped == "" and model.food_id == "":
+			if Game.flags.get("eldiven_takili", false) and Game.has_item("boks_eldiveni"):
+				want = "boks"
+			elif Game.flags.get("sargi_takili", false) and Game.has_item("el_sargisi"):
+				want = "sargi"
+		model.set_gloves(want)
 	if model == null:
 		return
 	if _eat_t >= 0.0:

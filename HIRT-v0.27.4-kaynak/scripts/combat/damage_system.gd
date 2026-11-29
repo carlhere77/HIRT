@@ -9,7 +9,7 @@ const WALL_RAY: = 1.5
 ## Oyuncunun yakın dövüş vuruşu. Dönüş: {"dmg", "zone", "ko"}
 static func melee_hit(p: Node3D, t: Node3D, a: AttackData, bonus: float, tip: Vector3, vit: StaminaSystem, combo_spam: float = 0.0) -> Dictionary:
 	var w: Dictionary = Game.weapon_stats()
-	var base: float = 14.0 * (1.6 if Game.has_item("musta") else 1.0)
+	var base: float = 14.0 * (1.6 if Game.has_item("musta") else 1.0) * Game.glove_mult()
 	if a.kind == "knife":
 		base = float(Game.ITEMS["bicak"]["hasar"]) * 0.45
 	var sd: = CombatProgression.style_data()
