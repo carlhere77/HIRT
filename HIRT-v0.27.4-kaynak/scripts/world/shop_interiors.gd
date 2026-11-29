@@ -361,8 +361,8 @@ static func _restaurant(w, o: Vector3, wood: Material, dark: Material, white: Ma
 	var menu: Array = {
 		"doner": ["TAVUK DÖNER 90 ₺ · ET DÖNER 160 ₺", "İSKENDER 220 ₺ · AYRAN 20 ₺"],
 		"pide": ["KIYMALI PİDE 140 ₺ · KAŞARLI 130 ₺", "LAHMACUN 60 ₺ · KARIŞIK 170 ₺"],
-		"kofte": ["IZGARA KÖFTE 180 ₺ · PİYAZ 60 ₺", "ŞİŞ 200 ₺ · KÖZ BİBER · AYRAN 20 ₺"],
-		"borek": ["SU BÖREĞİ 80 ₺ · KOL BÖREĞİ 70 ₺", "ÇAY 10 ₺ · AYRAN 20 ₺"],
+		"kofte": ["KÖFTE EKMEK 60 ₺ · IZGARA KÖFTE 120 ₺", "KAŞARLI 140 ₺ · İNEGÖL 130 ₺ · AYRAN · KOLA · SU"],
+		"borek": ["SU BÖREĞİ 40 ₺ · KIYMALI 45 ₺ · PEYNİRLİ 35 ₺", "ISPANAKLI 40 ₺ · AYRAN · KOLA · SU"],
 		"lokanta": ["KURU FASULYE 90 ₺ · PİLAV 50 ₺", "ÇORBA 60 ₺ · SULU YEMEK 110 ₺"]}[sub]
 	w.box(Vector3(4.2, 0.9, 0.06), o + Vector3(0, 2.45, -HD + 0.05), dark, false)
 	w.box(Vector3(4.0, 0.8, 0.01), o + Vector3(0, 2.45, -HD + 0.085), Tex.emissive_mat(Color(1.0, 0.95, 0.85), 0.35), false)
@@ -415,7 +415,11 @@ static func _restaurant(w, o: Vector3, wood: Material, dark: Material, white: Ma
 			w.box(Vector3(1.8, 0.03, 0.6), cs + Vector3(0.3, 1.35 + fy, 0.25), glass, false)
 	# tezgâh üstü cam teşhir (salata, turşu) ve ekmek sepeti
 	w.box(Vector3(2.0, 0.35, 0.5), o + Vector3(-0.8, 1.22 + fy, -HD + 1.9), glass, false)
-	for k in 5:
+	# v0.78.0: köfteci ve börekçide camın içinde Blender'da modellenen ürünler
+	var shown: Array = {"kofte": ["kofte_ekmek", "m_izgara_kofte", "m_inegol_kofte", "m_kasarli_kofte"], "borek": ["su_boregi", "kiymali_borek", "peynirli_borek", "ispanakli_borek"]}.get(sub, [])
+	for k in shown.size():
+		food_model(w, shown[k], o + Vector3(-1.55 + k * 0.5, 1.05 + fy, -HD + 1.9), 0.3 * (k % 2) - 0.15, 1.35 if sub == "borek" else 1.1)
+	for k in (0 if shown.size() > 0 else 5):
 		w.box(Vector3(0.32, 0.08, 0.36), o + Vector3(-1.6 + k * 0.4, 1.08 + fy, -HD + 1.9), _m([Color(0.3, 0.6, 0.2), Color(0.85, 0.15, 0.1), Color(0.95, 0.85, 0.3), Color(0.9, 0.9, 0.85), Color(0.5, 0.3, 0.6)][k], 0.7), false)
 	w.box(Vector3(0.5, 0.2, 0.3), o + Vector3(0.6, 1.14 + fy, -HD + 1.9), _m(Color(0.7, 0.5, 0.25), 0.9), false)
 	# içecek dolabı (sağ arka) ve lavabo (sağ duvar)
@@ -452,6 +456,65 @@ static func _restaurant(w, o: Vector3, wood: Material, dark: Material, white: Ma
 	w.cylinder(0.05, 0.25, o + Vector3(-1.4, H - 0.13, 1.6), dark, false)
 	for k in 4:
 		w.box(Vector3(0.9, 0.02, 0.14), o + Vector3(-1.4, H - 0.27, 1.6), wood, false, k * PI * 0.25)
+
+## v0.78.0: Blender'da modellenen yiyecek (assets/models/yemek/<id>.glb) — kökeni tabanın ortası.
+## Model yüklenince parçaları malzemeye göre tek örgüde birleştirilir (vitrinde onlarca kopya ucuz kalsın).
+static var _food_cache: Dictionary = {}
+static func food_mesh(id: String) -> ArrayMesh:
+	return glb_mesh("res://assets/models/yemek/%s.glb" % id)
+
+## herhangi bir .glb modelini malzemeye göre birleştirilmiş tek örgü olarak verir (önbellekli)
+static func glb_mesh(path: String) -> ArrayMesh:
+	var id: = path
+	if _food_cache.has(id):
+		return _food_cache[id]
+	var am: ArrayMesh = null
+	if ResourceLoader.exists(path):
+		var ps: PackedScene = load(path)
+		var root: Node3D = ps.instantiate()
+		var by_mat: = {}
+		var mats: = {}
+		for mi in root.find_children("*", "MeshInstance3D", true, false):
+			var m3: MeshInstance3D = mi
+			if m3.mesh == null:
+				continue
+			var xf: Transform3D = Transform3D.IDENTITY
+			var nd: Node = m3
+			while nd != null and nd != root:
+				if nd is Node3D:
+					xf = (nd as Node3D).transform * xf
+				nd = nd.get_parent()
+			for si in m3.mesh.get_surface_count():
+				var mat: Material = m3.get_active_material(si)
+				var key: = mat.resource_name if mat != null else "_"
+				if not by_mat.has(key):
+					var st: = SurfaceTool.new()
+					st.begin(Mesh.PRIMITIVE_TRIANGLES)
+					by_mat[key] = st
+					mats[key] = mat
+				(by_mat[key] as SurfaceTool).append_from(m3.mesh, si, xf)
+		am = ArrayMesh.new()
+		for key in by_mat:
+			var st2: SurfaceTool = by_mat[key]
+			st2.commit(am)
+			am.surface_set_material(am.get_surface_count() - 1, mats[key])
+		root.free()
+	_food_cache[id] = am
+	return am
+
+static func food_model(w, id: String, pos: Vector3, yaw: float = 0.0, sc: float = 1.0) -> Node3D:
+	var am: = food_mesh(id)
+	if am == null:
+		return null
+	var mi: = MeshInstance3D.new()
+	mi.mesh = am
+	mi.position = w.fp(pos)
+	mi.rotation.y = yaw
+	mi.scale = Vector3.ONE * sc
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visibility_range_end = 22.0
+	w.geo_root.add_child(mi)
+	return mi
 
 static func _collider_box(w, size: Vector3, center: Vector3) -> void:
 	var sb: = StaticBody3D.new()

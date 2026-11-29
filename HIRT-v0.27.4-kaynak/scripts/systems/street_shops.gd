@@ -20,7 +20,7 @@ func setup(m: Node) -> void :
 			var lbl: = "Esnaf: %s" % _keeper_name(s) if str(s["kind"]) != "yikama" else "Oto yıkama: %s" % _keeper_name(s)
 			Interactable.create(main, (s["counter"] as Vector3) + Vector3(0, 1.0, 0), 1.4, lbl, "street_shop", s)
 			var pw: = IndoorPerson.new()
-			pw.setup("esnaf_%d" % list.find(s), _keeper_name(s), _keeper_look(str(s["kind"]), list.find(s)), {"main": {"pos": s["keeper"], "yaw": float(s.get("keeper_yaw", 0.0)), "pose": ""}}, _keeper_sched(str(s["kind"])))
+			pw.setup("esnaf_%d" % list.find(s), _keeper_name(s), _keeper_look(str(s["kind"]), list.find(s), str(s["title"])), {"main": {"pos": s["keeper"], "yaw": float(s.get("keeper_yaw", 0.0)), "pose": ""}}, _keeper_sched(str(s["kind"])))
 			pw.player = main.player
 			pw.mumbles = ["Hoş geldiniz, buyurun.", "Bakmak serbest abi.", "Bugün mallar taze.", "Kasaya buyurun."] if str(s["kind"]) != "yikama" else ["Arabayı içeri çek abi.", "Köpüklü yıkama, cila dahil.", "Jantlar da parlıyor."]
 			main.add_child(pw)
@@ -33,7 +33,7 @@ func setup(m: Node) -> void :
 			Interactable.create(main, (s["exit"] as Vector3) + Vector3(0, 1.0, 0), 1.0, "Dışarı çık", "street_shop_exit", s)
 			Interactable.create(main, (s["counter"] as Vector3) + Vector3(0, 1.0, 0), 1.2, "Tezgâh: %s" % _keeper_name(s), "street_shop", s)
 			var p: = IndoorPerson.new()
-			p.setup("esnaf_%d" % list.find(s), _keeper_name(s), _keeper_look(str(s["kind"]), list.find(s)), {"main": {"pos": s["keeper"], "yaw": 0.0, "pose": ""}}, _keeper_sched(str(s["kind"])))
+			p.setup("esnaf_%d" % list.find(s), _keeper_name(s), _keeper_look(str(s["kind"]), list.find(s), str(s["title"])), {"main": {"pos": s["keeper"], "yaw": 0.0, "pose": ""}}, _keeper_sched(str(s["kind"])))
 			p.player = main.player
 			p.mumbles = ["Hoş geldiniz, buyurun.", "Bakmak serbest abi.", "Bugün mallar taze.", "Kasaya buyurun."]
 			main.add_child(p)
@@ -91,15 +91,29 @@ func tick(delta: float) -> void:
 		ShopInteriors.set_shutter(body, f)
 
 static func _keeper_name(s: Dictionary) -> String:
+	if str(s["title"]).to_upper().contains("PİDE"):
+		return "Bafra Pidesi Rana"   # v0.78.0
+	if str(s.get("kind", "")) == "spor":
+		return "Hoca Kaan"
 	var t: = pretty(str(s["title"]))
 	var parts: = t.split(" ")
+	if parts.size() >= 2 and not parts[1].is_valid_int() and str(s.get("kind", "")) in ["pastane", "eczane", "cicek", "kirtasiye"]:
+		return parts[1] + " Hanım"
 	if parts.size() >= 2 and not parts[1].is_valid_int():
 		return parts[1] + " Usta" if str(s.get("kind", "")) in ["yemek", "berber", "terzi", "yikama"] else parts[1] + (" Hanım" if parts[1].ends_with("a") or parts[1] in ["Nur", "Gül", "Melek"] else " Bey")
 	return {"bufe": "Büfeci Cengiz", "eczane": "Eczacı Selin Hanım", "kafe": "Kafeci Emre", "pastane": "Pastacı Nesrin", "manav": "Manav Kemal", "cicek": "Çiçekçi Aylin",
 		"kirtasiye": "Kırtasiyeci Ayten", "yikama": "Yıkamacı Hüseyin", "spor": "Hoca Kaan", "emlak": "Emlakçı Murat", "kuyumcu": "Kuyumcu Levent", "yemek": "Usta"}.get(str(s.get("kind", "")), "Esnaf")
 
-static func _keeper_look(kind: String, i: int) -> Dictionary:
-	var female: = kind in ["eczane", "pastane", "cicek", "kirtasiye"] or i % 5 == 3
+## v0.78.0: yemek dükkânının alt türü (tabeladan): köfte, börek, pide, döner
+static func food_sub(title: String) -> String:
+	var u: = title.to_upper()
+	for pair in [["KÖFTE", "kofte"], ["BÖREK", "borek"], ["PİDE", "pide"], ["DÖNER", "doner"]]:
+		if u.contains(pair[0]):
+			return pair[1]
+	return ""
+
+static func _keeper_look(kind: String, i: int, title: String = "") -> Dictionary:
+	var female: = kind in ["eczane", "pastane", "cicek", "kirtasiye"] or i % 5 == 3 or title.to_upper().contains("PİDE")
 	var tops: = {"yemek": Color(0.95, 0.95, 0.95), "eczane": Color(0.97, 0.97, 0.97), "kuyumcu": Color(0.12, 0.12, 0.15), "spor": Color(0.15, 0.15, 0.18)}
 	return {"gender": "f" if female else "m", "age": ["genc", "orta", "yasli"][i % 3], "style": "suit" if kind in ["kuyumcu", "emlak"] else ("coat" if kind == "eczane" else "shirt"),
 		"top": tops.get(kind, Color.from_hsv(fmod(i * 0.17, 1.0), 0.4, 0.55)), "bottom": Color(0.15, 0.15, 0.18), "apron": kind in ["yemek", "manav", "pastane", "cicek"],
@@ -181,6 +195,20 @@ func enter(s: Dictionary) -> void :
 	var back: = func(): enter(s)
 	# v0.59.0: bütün ürünler resimli — listeden seçince fotoğraflı ürün sayfası açılır
 	match kind:
+		"yemek" when food_sub(str(s["title"])) == "kofte":
+			# v0.78.0: köfteci yalnız köfte çeşitleri ve içecek
+			text = "Hoş geldin! Köfteler mangalda, közde. Ekmek arası mı, porsiyon mu?"
+			ch.append(_item("kofte_ekmek", s))
+			ch.append(_meal("Izgara köfte porsiyon", 120, 55.0, 40.0, s, "Közlenmiş biber, domates ve pilavla. Köfteler ağızda dağıldı.", "m_izgara_kofte", "Altı köfte, pilav, köz biber ve domates. +55 can, +40 dayanıklılık"))
+			ch.append(_meal("Kaşarlı köfte", 140, 60.0, 40.0, s, "Kaşar köftenin üstünde eridi; tabağı ekmekle sildin.", "m_kasarli_kofte", "Üstünde eriyen kaşarla dört köfte. +60 can, +40 dayanıklılık"))
+			ch.append(_meal("İnegöl köfte", 130, 55.0, 45.0, s, "Parmak parmak İnegöl köftesi, sumaklı soğanla.", "m_inegol_kofte", "On parmak köfte, sumaklı soğan, domates. +55 can, +45 dayanıklılık"))
+			for id in ["ayran", "kola", "su"]:
+				ch.append(_item(id, s))
+		"yemek" when food_sub(str(s["title"])) == "borek":
+			# v0.78.0: börekçi yalnız börek çeşitleri ve içecek
+			text = "Börekler sabah fırından çıktı, daha sıcak. Hangisinden olsun?"
+			for id in ["su_boregi", "kiymali_borek", "peynirli_borek", "ispanakli_borek", "ayran", "kola", "su"]:
+				ch.append(_item(id, s))
 		"yemek":
 			text = "Buyur abi, ocak sıcak. Ne yersin?"
 			ch.append(_meal("Porsiyon ye", 60, 50.0, 30.0, s, "", "m_porsiyon", "Pilav üstü, közlenmiş biber ve domatesle. +50 can, +30 dayanıklılık"))
@@ -212,9 +240,9 @@ func enter(s: Dictionary) -> void :
 			ch.append(["Tavla oyna — 20 ₺ bahis", func(): _tavla(s, 20), ProductArt.icon("m_tavla")])
 			ch.append(["Tavla oyna — 100 ₺ bahis", func(): _tavla(s, 100), ProductArt.icon("m_tavla")])
 		"pastane":
-			text = "Baklava yeni çıktı, dondurma da var."
-			ch.append(_meal("Baklava ye", 50, 30.0, 20.0, s, "Fıstıklı baklava; şerbeti tam kıvamında.", "m_baklava", "Fıstıklı, üç dilim. +30 can, +20 dayanıklılık"))
-			for id in ["pogaca", "kurabiye", "dondurma", "cikolata", "baklava_kutu", "pasta"]:
+			# v0.78.0: pastanede yalnız pastalar ve poğaçalar
+			text = "Pastalar soğuk dolapta, poğaçalar fırından yeni çıktı."
+			for id in ["pasta", "cikolatali_dilim", "cilekli_dilim", "pogaca", "zeytinli_pogaca", "kasarli_pogaca"]:
 				ch.append(_item(id, s))
 		"manav":
 			text = "Meyveler taze, sabah halden geldi."
@@ -244,12 +272,11 @@ func enter(s: Dictionary) -> void :
 					Game.change_rep(1, 0)
 					main.hud.show_notify("Arabanın içi mis gibi kokuyor."), back), ProductArt.icon("m_ic_temizlik")])
 		"spor":
-			text = "Burası küçük salon; ağır aletler Çarşıbaşı'ndaki Demir Spor Salonu'nda ve orası ücretsiz. Burada hızlı kardiyo yapabilirsin."
-			ch.append(_meal("Hızlı kardiyo", 15, 0.0, 100.0, s, "Yirmi dakika koşu bandı; nefesin açıldı.", "m_kardiyo", "Yirmi dakika koşu bandı. Dayanıklılık dolar."))
-			ch.append(["Boks dersi — 60 ₺ (Güç antrenmanı +1)", func(): _lesson(s, "guc", 60, "Hoca pençeyi tuttu, sen vurdun. Bir saat sonra kolların kurşun gibi."), ProductArt.icon("m_boks")])
-			ch.append(["Kondisyon dersi — 50 ₺ (Kondisyon antrenmanı +1)", func(): _lesson(s, "kondisyon", 50, "İp, şınav, mekik... Ders bitti, sen de bittin."), ProductArt.icon("m_kondisyon")])
-			for id in ["su", "enerji"]:
-				ch.append(_item(id, s))
+			# v0.78.0: Demir Spor Salonu düzeni — üyelik yok, aletler ücretsiz, hocadan dövüş dersi
+			if main.get("gym") != null:
+				main.gym.keeper_talk(_keeper_name(s), true)
+				return
+			text = "Aletler serbest, ücretsiz çalış."
 		"kuyumcu":
 			text = "Bilezik, kolye, yüzük... Hediyelik bir şey mi bakıyorsun?"
 			for id in ["kolye", "bilezik", "yuzuk", "kol_saati", "ceyrek", "parfum"]:

@@ -127,5 +127,16 @@ static func build(id: String) -> Node3D:
 			_add(n, _box(Vector3(0.06, 0.018, 0.052)), Vector3(0, -0.06, 0.0), _m(Color(0.97, 0.97, 0.97), 0.5))
 			_add(n, _box(Vector3(0.018, 0.06, 0.052)), Vector3(0, -0.06, 0.0), _m(Color(0.97, 0.97, 0.97), 0.5))
 		_:
-			_add(n, _box(Vector3(0.06, 0.06, 0.04)), Vector3(0, -0.01, 0.01), _m(Color(0.8, 0.7, 0.5)))
+			# v0.78.0: Blender'da modellenen yiyecekler (köfte ekmek, börekler, dilim pasta, poğaçalar)
+			var fm: ArrayMesh = ShopInteriors.food_mesh(id)
+			if fm != null:
+				var mi: = MeshInstance3D.new()
+				mi.mesh = fm
+				mi.scale = Vector3.ONE * (0.55 if id == "kofte_ekmek" else 0.8)
+				mi.rotation = Vector3(PI * 0.5, 0, 0)
+				mi.position = Vector3(0, -0.03, 0.03)
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				n.add_child(mi)
+			else:
+				_add(n, _box(Vector3(0.06, 0.06, 0.04)), Vector3(0, -0.01, 0.01), _m(Color(0.8, 0.7, 0.5)))
 	return n

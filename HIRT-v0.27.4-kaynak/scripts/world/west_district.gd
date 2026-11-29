@@ -139,6 +139,27 @@ static func _lamp(w, p: Vector3, arm_dir: Vector3) -> void:
 	w.box(Vector3(0.42, 0.16, 0.6), p + Vector3(0, 5.0, 0) + arm_dir * 1.1, M("iron"), false, atan2(arm_dir.x, arm_dir.z))
 	w.box(Vector3(0.34, 0.04, 0.5), p + Vector3(0, 4.9, 0) + arm_dir * 1.1, w.bulb_mat, false, atan2(arm_dir.x, arm_dir.z))
 
+## v0.78.0: kulüp tesisi modeli (assets/models/kulup/<ad>.glb); "y_koltuk" malzemesi kulüp rengine boyanır
+static func _club_model(w, nm: String, pos: Vector3, yaw: float, col: Color) -> void:
+	var src: ArrayMesh = ShopInteriors.glb_mesh("res://assets/models/kulup/%s.glb" % nm)
+	if src == null:
+		return
+	var am: ArrayMesh = src
+	for si in src.get_surface_count():
+		var mt: Material = src.surface_get_material(si)
+		if mt != null and mt.resource_name == "y_koltuk":
+			am = src.duplicate()
+			var m2: = (mt as BaseMaterial3D).duplicate() as BaseMaterial3D
+			m2.albedo_color = col
+			am.surface_set_material(si, m2)
+			break
+	var mi: = MeshInstance3D.new()
+	mi.mesh = am
+	mi.position = w.fp(pos)
+	mi.rotation.y = yaw
+	mi.visibility_range_end = 90.0
+	w.geo_root.add_child(mi)
+
 static func _bench(w, p: Vector3, yaw: float) -> void:
 	var f: = Vector3(sin(yaw), 0, cos(yaw))
 	w.box(Vector3(1.8, 0.06, 0.45), p + Vector3(0, 0.45, 0), M("wood"), true, yaw)
@@ -947,13 +968,29 @@ static func _pitch(w, r: Rect2, seed_v: int) -> void:
 	w.box(Vector3(L + 3.0, 0.9, 0.05), c + Vector3(0, 0.55, -hz), fence, false)
 	w.box(Vector3(L * 0.5 - 1.0, 0.9, 0.05), c + Vector3(-L * 0.25 - 1.0, 0.55, hz), fence, false)
 	w.box(Vector3(L * 0.5 - 1.0, 0.9, 0.05), c + Vector3(L * 0.25 + 1.0, 0.55, hz), fence, false)
-	# yedek kulübesi bankı, top torbası, tabela, lambalar
+	# v0.78.0: saha bir futbol kulübünün tesisi — kulüp tabelası ve armalar, yedek kulübeleri, skor tabelası, antrenman donanımı
+	# (modeller Blender'da: anim_blender/kulup_kur.py)
+	# üç yerde üç kulüp: Batı Tepesi → Batıtepe GB; Bulvar'ın kuzeyi → Bulvar Gücü (ana saha + antrenman sahası); Güney Yamacı → Güney Yamacı SK
+	var cr: Array = {4402: [0, "ana"], 4403: [1, "ana"], 4404: [1, "antrenman"], 5305: [2, "ana"]}.get(seed_v, [0, "ana"])
+	var ci: int = cr[0]
+	var club: Dictionary = FootballClubs.CLUBS[ci]
+	var kc: Color = club["ev"][0]
 	for s in [-1.0, 1.0]:
-		_bench(w, c + Vector3(s * 6.0, 0, hz + 1.6), PI)
-	w.label("MAHALLE SAHASI", c + Vector3(0, 2.1, hz + 0.05), 40, Color(1, 1, 1), 0.0, 6)
-	w.box(Vector3(4.2, 0.6, 0.06), c + Vector3(0, 2.1, hz + 0.02), Tex.color_mat(Color(0.1, 0.35, 0.65), 0.5), false)
+		_club_model(w, "yedek_kulubesi", c + Vector3(s * 6.0, 0.1, hz + 1.45), 0.0, kc)
+	_club_model(w, "top_filesi", c + Vector3(-9.6, 0.1, hz + 1.2), 0.0, kc)
+	_club_model(w, "mini_kale", c + Vector3(9.8, 0.1, hz + 1.5), PI, kc)
+	_club_model(w, "skor_tabelasi", c + Vector3(hx + 1.9, 0.0, -2.0), PI * 0.5, kc)
+	w.label(str(club["tesis"]) if cr[1] == "ana" else "%s ANTRENMAN SAHASI" % club["kisa"], c + Vector3(0, 2.15, hz + 0.06), 30, Color(1, 1, 1), 0.0, 6)
+	w.box(Vector3(6.6, 0.62, 0.06), c + Vector3(0, 2.15, hz + 0.02), Tex.color_mat(kc, 0.5), false)
+	w.box(Vector3(6.7, 0.06, 0.08), c + Vector3(0, 2.49, hz + 0.02), Tex.color_mat(club["ev"][1], 0.4), false)
 	for s in [-1.0, 1.0]:
-		w.box(Vector3(0.08, 2.4, 0.08), c + Vector3(s * 1.9, 1.2, hz + 0.02), M("iron"), false)
+		w.box(Vector3(0.08, 2.4, 0.08), c + Vector3(s * 3.2, 1.2, hz + 0.02), M("iron"), false)
+		var crest: = Sprite3D.new()
+		crest.texture = load("res://assets/models/kulup/arma_%s.png" % club["id"])
+		crest.pixel_size = 0.0034
+		crest.position = w.fp(c + Vector3(s * 3.75, 2.2, hz + 0.07))
+		crest.visibility_range_end = 60.0
+		w.geo_root.add_child(crest)
 	for k in 4:
 		_lamp(w, c + Vector3((k % 2 * 2 - 1) * (hx + 0.8), 0, (k / 2 * 2 - 1) * (hz - 1.0)), Vector3(-(k % 2 * 2 - 1), 0, 0))
 	# kenarlara ağaç ve çalı
@@ -982,5 +1019,6 @@ static func _pitch(w, r: Rect2, seed_v: int) -> void:
 		w.box(Vector3(0.05, 1.0, 0.05), Vector3(c.x - SL * 0.5 + k * SL / 4.0, 1.8, c.z - hz - 2.65), M("iron"), false)
 	var kp: Array = w.get_meta("kid_pitches") if w.has_meta("kid_pitches") else []
 	# v0.63.0: kapı (güney çitindeki açıklık) — çocuklar ve antrenörler eve gidip gelirken buradan geçer
-	kp.append({"center": c, "L": L, "W": Wd, "goals": goals, "stand": {"x": c.x, "len": SL, "rows": rows}, "gate": c + Vector3(0, 0, hz + 1.2)})
+	kp.append({"center": c, "L": L, "W": Wd, "goals": goals, "stand": {"x": c.x, "len": SL, "rows": rows}, "gate": c + Vector3(0, 0, hz + 1.2), "club": ci, "saha": cr[1],
+		"board": c + Vector3(hx + 1.75, 2.9, -2.0)})
 	w.set_meta("kid_pitches", kp)

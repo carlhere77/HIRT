@@ -312,7 +312,7 @@ func _anne(p: IndoorPerson) -> void :
 			"Komşunun kızı nişanlanmış, duydun mu? Senin de vaktin geldi..."]
 	var ch: Array = []
 	# v0.60.0: et artık babaya; anneye züccaciyeden hediyeler
-	for gid in [["meyve_sepeti", 4, "Bu meyveler ne güzel! Manav Kemal'den mi? Akşama hoşaf yaparım."], ["baklava_kutu", 5, "Baklava mı aldın?! Oğlum benim... Komşulara da ikram ederim, herkes duysun."], 
+	for gid in [["meyve_sepeti", 4, "Bu meyveler ne güzel! Manav Kemal'den mi? Akşama hoşaf yaparım."], ["baklava_kutu", 5, "Baklava mı aldın?! Oğlum benim... Komşulara da ikram ederim, herkes duysun."], ["pasta", 5, "Yaş pasta mı?! Pastane Çınar'dan mı aldın? Akşam çayın yanında keseriz, herkes bir dilim."], 
 			["cay_takimi", 6, "Çay takımı mı?! İnce belli bardaklar... Eskisinin iki bardağı kırıktı, utanıyordum misafire. Hemen demliyorum, ilk çayı sen içeceksin."], 
 			["fincan", 5, "Porselen fincanlar... Ay ne zarif! Bunları vitrine koyacağım, yalnız bayramda çıkarırım. Allah razı olsun yavrum."], 
 			["vazo", 4, "Vazo mu? Balkondaki sardunyalardan koparıp koyarım. Evimizin havası değişti, eline sağlık."], 

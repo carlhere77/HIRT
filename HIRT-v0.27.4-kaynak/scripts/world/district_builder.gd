@@ -88,7 +88,7 @@ static func build(w: WorldBuilder) -> void :
 			if horizontal:
 				var lx: float = r.position.x + t0 + 1.0
 				if absf(lx) > 6.0:
-					w.box(Vector3(2.0, 0.01, 0.14), Vector3(lx, 0.046, r.get_center().y), m_line, false)
+					w.box(Vector3(2.0, 0.012, 0.14), Vector3(lx, 0.05, r.get_center().y), m_line, false)   # v0.78.0: asfalttan 1 mm yukarıdaydı, titriyordu
 			else:
 				var lz: float = r.position.y + t0 + 1.0
 				if absf(lz - 160.0) > 6.0 and absf(lz - 205.0) > 6.0:
@@ -274,13 +274,14 @@ static func build(w: WorldBuilder) -> void :
 		# bloğun içi bakımlı çimen (kaldırımdan alçak bordürle ayrılır)
 		w.box(Vector3(inner.size.x, 0.06, inner.size.y), Vector3(inner.get_center().x, 0.03, inner.get_center().y), m_yard, false)
 		# parke kaldırım + bordür (bloğun dört kenarı)
-		for e in [[Vector3(r.get_center().x, 0, r.position.y + 1.25), Vector3(r.size.x, 0, 2.5)], [Vector3(r.get_center().x, 0, r.end.y - 1.25), Vector3(r.size.x, 0, 2.5)],
-				[Vector3(r.position.x + 1.25, 0, r.get_center().y), Vector3(2.5, 0, r.size.y - 5.0)], [Vector3(r.end.x - 1.25, 0, r.get_center().y), Vector3(2.5, 0, r.size.y - 5.0)]]:
+		# v0.78.0: kaldırım parkesi bordürün içinden başlar — dış yüzleri bordürle aynı düzlemdeydi, kenarda beyaz çizgi titriyordu
+		for e in [[Vector3(r.get_center().x, 0, r.position.y + 1.33), Vector3(r.size.x - 0.32, 0, 2.34)], [Vector3(r.get_center().x, 0, r.end.y - 1.33), Vector3(r.size.x - 0.32, 0, 2.34)],
+				[Vector3(r.position.x + 1.33, 0, r.get_center().y), Vector3(2.34, 0, r.size.y - 5.0)], [Vector3(r.end.x - 1.33, 0, r.get_center().y), Vector3(2.34, 0, r.size.y - 5.0)]]:
 			var c: Vector3 = e[0]
 			var sz: Vector3 = e[1]
 			w.box(Vector3(sz.x, 0.1, sz.z), c + Vector3(0, 0.05, 0), m_walk, false)
 		for e in [[Vector3(r.get_center().x, 0, r.position.y + 0.08), Vector3(r.size.x, 0, 0.16)], [Vector3(r.get_center().x, 0, r.end.y - 0.08), Vector3(r.size.x, 0, 0.16)],
-				[Vector3(r.position.x + 0.08, 0, r.get_center().y), Vector3(0.16, 0, r.size.y)], [Vector3(r.end.x - 0.08, 0, r.get_center().y), Vector3(0.16, 0, r.size.y)]]:
+				[Vector3(r.position.x + 0.08, 0, r.get_center().y), Vector3(0.16, 0, r.size.y - 0.34)], [Vector3(r.end.x - 0.08, 0, r.get_center().y), Vector3(0.16, 0, r.size.y - 0.34)]]:
 			w.box(Vector3((e[1] as Vector3).x, 0.16, (e[1] as Vector3).z), (e[0] as Vector3) + Vector3(0, 0.08, 0), m_curb, false)
 		# kaldırım ağaçları: ana yola bakan kenarda
 		var road_edge_x: float = r.end.x - 1.2 if r.end.x < 0.0 else r.position.x + 1.2

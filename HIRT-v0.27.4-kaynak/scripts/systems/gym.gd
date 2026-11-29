@@ -29,6 +29,12 @@ func setup(m: Node) -> void:
 	for id in STATIONS:
 		if P.has("gym_" + id):
 			Interactable.create(main, P["gym_" + id] + Vector3(0, 1.0, 0), 0.85, "%s · çalış" % STATIONS[id][0], "gym", id)
+	# v0.78.0: diğer spor salonları da Demir Spor Salonu gibi çalışır — aletler "<alet>@<salon>" anahtarıyla
+	for k in P.get("gym_sites", []):
+		var full: String = str(k)
+		var base: String = full.split("@")[0]
+		if STATIONS.has(base) and P.has("gym_" + full):
+			Interactable.create(main, P["gym_" + full] + Vector3(0, 1.0, 0), 0.85, "%s · çalış" % STATIONS[base][0], "gym", full)
 
 func level(key: String) -> int:
 	return int(Game.flags.get(key, 0))
@@ -74,7 +80,10 @@ var _bar_ui: Control
 func session_active() -> bool:
 	return sess != ""
 
-func use(id: String) -> void:
+var _full: = ""
+
+func use(full_id: String) -> void:
+	var id: String = full_id.split("@")[0]
 	if not STATIONS.has(id) or sess != "":
 		return
 	var s: Array = STATIONS[id]
@@ -86,8 +95,9 @@ func use(id: String) -> void:
 		hud.show_dialog("Hoca Tarık", "Nefesin kesilmiş evlat. Biraz otur, su iç, bir şey ye; sonra devam.", [["Tamam", Callable()]])
 		return
 	var P: Dictionary = main.world.points
-	var pos: Vector3 = P.get("gymm_" + id, P.get("gym_" + id, main.player.global_position))
-	var yaw: float = float(P.get("gymmy_" + id, P.get("gymy_" + id, 0.0)))
+	var pos: Vector3 = P.get("gymm_" + full_id, P.get("gym_" + full_id, main.player.global_position))
+	var yaw: float = float(P.get("gymmy_" + full_id, P.get("gymy_" + full_id, 0.0)))
+	_full = full_id
 	main.player.teleport(pos + Vector3(0, 0.02, 0), yaw)
 	main.player.velocity = Vector3.ZERO
 	main.player.model.rotation.y = yaw
@@ -291,8 +301,9 @@ func _finish() -> void:
 	m.rotation.x = 0.0
 	m.set_pose("")
 	var P: Dictionary = main.world.points
-	if P.has("gym_" + id):
-		main.player.teleport(P["gym_" + id] + Vector3(0, 0.1, 0), float(P.get("gymy_" + id, 0.0)))
+	var fk: String = _full if _full != "" else id
+	if P.has("gym_" + fk):
+		main.player.teleport(P["gym_" + fk] + Vector3(0, 0.1, 0), float(P.get("gymy_" + fk, 0.0)))
 	if _hits < REPS_NEED:
 		Game.stamina = maxf(0.0, Game.stamina - STAMINA_COST * 0.4)
 		Game.stamina_changed.emit(Game.stamina)
@@ -355,8 +366,12 @@ class RhythmBar extends Control:
 			var c: = Color(0.15, 0.78, 0.3) if k < gym._hits else Color(0.35, 0.35, 0.38)
 			draw_circle(Vector2(x0 + w * 0.5 + (k - (gym.REPS_NEED - 1) * 0.5) * 26.0, y0 + h + 24), 8.0, c)
 
-func keeper_talk() -> void:
-	main.hud.show_dialog("Hoca Tarık", "Burada üyelik yok, para yok evlat. Mahallenin çocuğu ücretsiz çalışır. Koşu bandı, bisiklet, kürek, ip, hız topu kondisyonu; kum torbası, bench, squat, dambıl, lat, leg press, barfiks gücü geliştirir. Aletin başına geç, etkileşime bas. Her aleti günde bir kez kullan, fazlası sakatlar.\n\n" + progress_text(), [["Dövüş dersleri almak istiyorum.", _fight_lessons], ["Eyvallah hocam.", Callable()]])
+var _coach: = "Hoca Tarık"
+## v0.78.0: mahalledeki küçük salonların hocaları da aynı düzenle konuşur (who: hocanın adı, small: dört aletli salon)
+func keeper_talk(who: String = "Hoca Tarık", small: bool = false) -> void:
+	_coach = who
+	var aletler: = "Koşu bandı kondisyonu; kum torbası, bench ve dambıl gücü geliştirir." if small else "Koşu bandı, bisiklet, kürek, ip, hız topu kondisyonu; kum torbası, bench, squat, dambıl, lat, leg press, barfiks gücü geliştirir."
+	main.hud.show_dialog(who, "Burada üyelik yok, para yok evlat. Mahallenin çocuğu ücretsiz çalışır. " + aletler + " Aletin başına geç, etkileşime bas. Her aleti günde bir kez kullan, fazlası sakatlar." + ("\nAğır aletlerin hepsi Çarşıbaşı'ndaki Demir Spor Salonu'nda." if small else "") + "\n\n" + progress_text(), [["Dövüş dersleri almak istiyorum.", _fight_lessons], ["Eyvallah hocam.", Callable()]])
 
 ## v0.64.0: Hoca Tarık'ın dövüş dersleri — stil ve hareket öğrenme (ücretli)
 func _fight_lessons() -> void:
@@ -370,7 +385,7 @@ func _fight_lessons() -> void:
 		ch.append([label, _style_pick.bind(sid)])
 	ch.append(["Hareket öğren", _moves_menu])
 	ch.append(["Sonra hocam.", Callable()])
-	main.hud.show_dialog("Hoca Tarık", "Dövüş seviyen %d (%d puan). Stil seç: her stilin gücü ve zayıflığı var. Seçili stil: %s." % [CombatProgression.level(), int(d.get("xp", 0)), CombatProgression.style_data().get("ad", "")], ch)
+	main.hud.show_dialog(_coach, "Dövüş seviyen %d (%d puan). Stil seç: her stilin gücü ve zayıflığı var. Seçili stil: %s." % [CombatProgression.level(), int(d.get("xp", 0)), CombatProgression.style_data().get("ad", "")], ch)
 
 func _style_pick(sid: String) -> void:
 	var st: Dictionary = CombatDB.style(sid)

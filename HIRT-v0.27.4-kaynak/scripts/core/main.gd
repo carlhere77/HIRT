@@ -1927,6 +1927,16 @@ func _spawn_extra_people() -> void :
 		var lk: Dictionary = (bd[3] as Dictionary).duplicate()
 		lk["gender"] = "m"
 		defs["baba_%d" % bi] = [bd[0], st[0], st[1], lk]
+	# v0.78.0: Bulvar Kahvehanesi'nin kaba dayıları — okey masalarında ve çay masasında oturur
+	var DAYI_NAMES: = ["Kabadayı Rıza", "Dayı Sabri", "Topal Necati", "Sarı Cevdet", "Kel Mahmut", "Bıyık Ramazan", "Dayı Hüsnü", "Çolak Fikri", "Gaddar Kemal", "Pala Şükrü"]
+	var dl: Array = P.get("kahve_dayilar", [])
+	for di in mini(dl.size(), DAYI_NAMES.size()):
+		var dd: Array = dl[di]
+		var tops: = [Color(0.22, 0.2, 0.18), Color(0.3, 0.24, 0.16), Color(0.16, 0.18, 0.2), Color(0.35, 0.3, 0.26), Color(0.18, 0.14, 0.12)]
+		defs["dayi_%d" % di] = [DAYI_NAMES[di], dd[0], dd[1], {"gender": "m", "age": "yasli" if di % 3 == 0 else "orta", "style": "coat" if di % 2 == 0 else "shirt",
+			"top": tops[di % tops.size()], "bottom": Color(0.14, 0.13, 0.12), "hair": ["kasket", "bald", "short", "kasket", "bald"][di % 5],
+			"hair_col": Color(0.55, 0.53, 0.5) if di % 3 == 0 else Color(0.1, 0.08, 0.06), "beard": di % 2 == 1, "stubble": true,
+			"build": 1.25 + float(di % 3) * 0.1, "nose": 1.3 + float(di % 2) * 0.15, "scar": di % 4 == 2}]
 	if P.has("cayci_ramiz"):
 		defs["cayci_ramiz"] = ["Çaycı Ramiz", P["cayci_ramiz"], PI, {"gender": "m", "age": "orta", "style": "shirt", "top": Color(0.95, 0.93, 0.88), "apron": true, "hair": "short", "stubble": true}]
 	for id in defs:
@@ -1936,7 +1946,7 @@ func _spawn_extra_people() -> void :
 		var ip: = IndoorPerson.new()
 		var look: Dictionary = d[3]
 		look["skin"] = People.SKINS[absi(hash(id)) % People.SKINS.size()]
-		ip.setup(id, d[0], look, {"main": {"pos": d[1], "yaw": d[2], "pose": "sit" if (id == "act_husamettin" or id.begins_with("baba_")) else ""}}, [[0.0, "main"]])
+		ip.setup(id, d[0], look, {"main": {"pos": d[1], "yaw": d[2], "pose": "sit" if (id == "act_husamettin" or id.begins_with("baba_") or id.begins_with("dayi_")) else ""}}, [[0.0, "main"]])
 		ip.player = player
 		ip.set_meta("owner", self)
 		add_child(ip)
@@ -1955,6 +1965,12 @@ func _spawn_extra_people() -> void :
 	if extra_people.has("tuncay_usta"):
 		extra_people["tuncay_usta"].mumbles = ["Getir arabayı, liftin önüne çek.", "Jant mı, kaplama mı? Her şey var.", "Turbo takalım, uçsun!"]
 	extra_people["bedri"].mumbles = ["Hıh...", "Hurda alırım, hurda...", "Gözüm görmez ama kulağım iyi duyar.", "Telsiz yalan söylemez...", "Ankara o kış çok soğuktu...", "Ayak sesi... tanıdık."]
+	var dl2: Array = P.get("kahve_dayilar", [])
+	for di in DAYI_NAMES.size():
+		var did: = "dayi_%d" % di
+		if extra_people.has(did):
+			var okey: bool = di < dl2.size() and bool((dl2[di] as Array)[2])
+			extra_people[did].mumbles = ["Taşı çek, oyalanma dayı!", "Okey bende, kimse sevinmesin.", "Çifte gidiyorum, haberiniz olsun.", "Bitti! Yaz göstergeden.", "Yine mi sen? Hile var bu işte.", "Çaycı! Çaylar nerde kaldı?"] if okey else ["Bu memleket eskisi gibi değil be...", "Çaycı! İki çay, demli olsun.", "Maç akşam kaçta?", "Bizim zamanımızda kabadayılık vardı, şimdi hepsi velet.", "Ne bakıyon? İşine bak."]
 	for id in ["kumarcı_1", "kumarcı_2"]:
 		extra_people[id].mumbles = ["Kartları karıştır...", "Dışarıya tek kelime yok.", "Bir el daha?", "Fişleri say."]
 	for id in ["konser_guvenlik_1", "konser_guvenlik_2", "konser_guvenlik_3", "konser_guvenlik_4", "konser_guvenlik_5", "konser_guvenlik_6", "konser_guvenlik_7", "konser_guvenlik_8", "konser_guvenlik_9", "konser_guvenlik_10"]:
@@ -1992,12 +2008,50 @@ func talk(pid: String) -> void :
 		missions.ax().talk(pid)
 	elif pid.begins_with("baba_"):
 		rivals.talk_baba(pid)
+	elif pid.begins_with("dayi_"):
+		_dayi_talk(pid)
 	elif pid == "cayci_ramiz":
 		hud.show_dialog("Çaycı Ramiz", ["Çayınız tavşan kanı abi, babaların masasına önce.", "Burada kim kazanırsa çay ondan. Kural bu.", "Koca Reis'in yanına sakın kartsız oturma."].pick_random(), [["Eyvallah", Callable()]])
 	else:
 		district_shop(pid)
 
 
+
+## v0.78.0: Bulvar Kahvehanesi dayıları — kaba konuşur; okey masasındakiler bir el okeye oturtur
+func _dayi_talk(pid: String) -> void:
+	var ip: IndoorPerson = extra_people.get(pid)
+	var nm: String = ip.display_name if ip else "Dayı"
+	var di: = int(pid.substr(5))
+	var dl: Array = world.points.get("kahve_dayilar", [])
+	var okey: bool = di < dl.size() and bool((dl[di] as Array)[2])
+	var lines: = ["Ne var delikanlı? Masaya gölge etme.", "Senin baban kimdi? Hıh, tanırım... İyi adamdı, sen ona benzemedin.", "Burada sesini alçak tut. Bulvar'ın kahvesi burası.", "Bizim zamanımızda kabadayının sözü senetti. Şimdikiler telefona gömülmüş."]
+	var ch: Array = []
+	if okey:
+		ch.append(["Bir el okey — 50 ₺ bahis", func(): _dayi_okey(nm, 50)])
+		ch.append(["Bir el okey — 200 ₺ bahis", func(): _dayi_okey(nm, 200)])
+	ch.append(["Çay ısmarla (masaya) — 20 ₺", func():
+		if Game.spend(20, "Kahvehane çay"):
+			Game.change_rep(1, 0)
+			hud.show_dialog(nm, "Eyvallah delikanlı. Adamlık para ile olmaz ama çayla başlar.", [["Afiyet olsun", Callable()]])])
+	ch.append(["Yoluma bakayım", Callable()])
+	hud.show_dialog(nm, lines[(di + Game.day) % lines.size()], ch)
+
+func _dayi_okey(nm: String, bet: int) -> void:
+	if Game.money < bet:
+		hud.show_notify("Bahse yetecek paran yok.")
+		return
+	var you: = randi_range(0, 100) + int(Game.flags.get("okey_tecrube", 0)) * 2
+	var them: = randi_range(35, 110)   # dört kişilik masa: kazanma şansı ~%25
+	Game.flags["okey_tecrube"] = mini(int(Game.flags.get("okey_tecrube", 0)) + 1, 10)
+	Game.day_time = minf(Game.day_time + 0.5, 23.95)
+	var t: = ""
+	if you > them:
+		Game.add_money(bet * 3, "Okey")
+		t = "Taşları dizdin, okeyi yere vurdun: \"Bitti!\" Masadaki üç dayı da sana ödedi. +%d ₺" % (bet * 3)
+	else:
+		Game.spend(bet, "Okey")
+		t = "%s ıstakayı çevirdi: \"Çifte bitti, yaz!\" -%d ₺" % [nm, bet]
+	hud.show_dialog("Okey", t, [["Bir el daha (%d ₺)" % bet, func(): _dayi_okey(nm, bet)], ["Kalk", Callable()]])
 
 func district_shop(kind: String) -> void :
 	if DemoGate.enabled() and kind == "yberber":
@@ -2576,6 +2630,8 @@ func _on_interact() -> void :
 			sanayi.talk(ia.data)
 		"sanayi_is":
 			sanayi.jobs.press()
+		"kulup":
+			kids.club_talk(int(ia.data))
 		"indoor":
 			var ip: IndoorPerson = ia.data
 			if ip.has_meta("owner"):

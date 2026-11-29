@@ -2619,7 +2619,7 @@ func _news2() -> void:
 	heads.append(["HARİTA", "Semtin %d bölgesinden %d tanesi el değiştirdi" % [Game.zones.size(), ours], "Muhabirimizin derlediği bilgiye göre bölgelerin bir kısmı artık 'yeni gençlerin' kontrolünde. Çakallar ve Kartallar geri adım atıyor.", "park"])
 	if Game.wanted > 0:
 		heads.append(["POLİS", "Emniyet bir genci arıyor", "Mahallede olaylara karışan genç için çalışma sürüyor. Tanıklar %s giydiğini söylüyor." % Game.OUTFITS.get(Game.outfit, {}).get("ad", "mont"), "karakol"])
-	heads.append(["SPOR", "Halı sahada her sabah maç", "Mahallenin çocukları her gün 10:00'da sahada. Kırmızılar ile Maviler arasındaki rekabet tribünü doldurdu; maç 12:00'de bitiyor.", "saha"])
+	heads.append(["SPOR", "Mahallenin üç kulübü sahada", "Batıtepe Gençlerbirliği, Bulvar Gücü ve Çınaraltı SK'nın altyapıları (U14–U18) ve A takımları her gün ayrı saatlerde antrenmanda. Hafta sonu lig maçları, Çarşamba akşamı derbi var.", "saha"])
 	heads.append(["EKONOMİ", "Sanayi Sitesi'nde iş yoğun", "Usta Kemal: 'Kış lastiği, fren, kaporta... Sıra bekleyen araç var.' Esnaf, mahallede güvenliğin işleri açtığını söylüyor.", "sanayi"])
 	heads.append(["KÜLTÜR", "Konser alanında hazırlık", "Doğu'daki konser alanında sahne ve ışıklar kuruluyor. Bilet satışları kapıda.", "konser_sahne"])
 	heads.append(["SAĞLIK", "Mahalle Hastanesi'nde nöbet", "Acil servis gece boyunca açık. Başhekim: 'Kavga edip gelenler de dahil, herkese bakıyoruz.'", "hastane"])
@@ -2641,7 +2641,7 @@ func _forum2() -> void:
 		["firinci_bayram", "Fırının önünde artık kavga yok. Ekmeğimi de bedava alan yok, onu da söyleyeyim.", "carsi_firin"],
 		["muhtar_resmi", "Sayın komşular, sokak lambaları yenilenecektir. Gece dışarıda gereksiz dolaşmayın.", ""],
 		["kemal_oto", "Fren balatası, yağ değişimi, kaporta. Mahalleliye indirim. Sanayi Sitesi, Kemal Usta.", "sanayi"],
-		["sahaci_veli", "Halı sahada çocuklar 10'da başlıyor, 12'de bitiyor. Velilere duyurulur: tribünde çekirdek kabuğu bırakmayın!", "saha"],
+		["sahaci_veli", "Salı sabahı U14 seçmeleri var, çocuğunu getiren hocaya yazdırsın. Velilere duyurulur: tribünde çekirdek kabuğu bırakmayın!", "saha"],
 	]
 	if Game.rep_sokak >= 40:
 		posts.append(["anonim_genc", "Hırt abi var ya, Çakal Murat'ı tek yumrukta yatırmış diyorlar. Ben görmedim ama inanıyorum.", ""])
@@ -2852,7 +2852,7 @@ func _draw_tv2(ch: Array) -> void:
 	_tv.draw_rect(Rect2(0, sz.y - 36, sz.x, 36), Color(0.95, 0.78, 0.12))
 	_tv.draw_rect(Rect2(0, sz.y - 36, 120, 36), Color(0.75, 0.1, 0.1))
 	_tv.draw_string(f, Vector2(12, sz.y - 12), "SON DAKİKA", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color.WHITE)
-	var news: = "Halı sahada maç 10:00'da · Sanayi Sitesi'nde yoğunluk · Çay ocağında fiyatlar sabit · Konser alanında hazırlık · Kayıp kedi Pamuk aranıyor ·   "
+	var news: = "Hafta sonu kulüplerin lig maçları · Çarşamba 20:00 derbi · Sanayi Sitesi'nde yoğunluk · Çay ocağında fiyatlar sabit · Konser alanında hazırlık · Kayıp kedi Pamuk aranıyor ·   "
 	var off: = fmod(_tv_t * 80.0, 1400.0)
 	_tv.draw_string(f, Vector2(sz.x - off, sz.y - 11), news + news, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.08, 0.08, 0.1))
 

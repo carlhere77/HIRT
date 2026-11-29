@@ -184,36 +184,40 @@ static func pastane(w, o: Vector3, fy: float, rng: RandomNumberGenerator, white:
 	w.box(Vector3(2.9, 0.62, 0.62), dc + Vector3(0, 0.35, 0), _m(Color(0.85, 0.92, 0.95, 0.22), 0.05, 0.3), false)
 	w.box(Vector3(2.86, 0.012, 0.56), dc + Vector3(0, 0.36, 0), _m(Color(0.85, 0.92, 0.95, 0.4), 0.05), false)
 	w.box(Vector3(2.86, 0.01, 0.56), dc + Vector3(0, 0.655, 0), _em(Color(1.0, 0.95, 0.88), 0.9), false)
+	# v0.78.0: vitrinde ve rafta yalnız pastalar ve poğaçalar (Blender modelleri: assets/models/yemek)
+	var slices: = ["cikolatali_dilim", "cilekli_dilim"]
 	for lv in 2:
 		for k in 6:
 			var cp: = dc + Vector3(-1.2 + k * 0.48, 0.045 + lv * 0.32, 0)
 			if (k + lv) % 3 == 0:
-				w.cylinder(0.13, 0.11, cp + Vector3(0, 0.055, 0), _m(cakes[(k + lv) % cakes.size()], 0.6), false)
-				w.cylinder(0.13, 0.015, cp + Vector3(0, 0.115, 0), _m(cakes[(k + lv + 2) % cakes.size()], 0.5), false)
-				for c in 4:
-					w.sphere(0.018, cp + Vector3(cos(c * 1.57) * 0.08, 0.13, sin(c * 1.57) * 0.08), _m(Color(0.85, 0.1, 0.15), 0.4))
+				ShopInteriors.food_model(w, "yas_pasta", cp, 0.4 * k, 0.95)
+			elif lv == 0:
+				for q in 2:
+					ShopInteriors.food_model(w, slices[(k + q) % 2], cp + Vector3(-0.09 + q * 0.18, 0, 0), PI * 0.5 + q * 0.3, 0.9)
 			else:
 				for q in 6:
-					w.box(Vector3(0.07, 0.04, 0.07), cp + Vector3(-0.1 + (q % 3) * 0.09, 0.02, -0.06 + (q / 3) * 0.12), _m(cakes[(k * 3 + q) % cakes.size()], 0.6), false)
+					ShopInteriors.food_model(w, ["pogaca_tepsi", "zeytinli_pogaca", "kasarli_pogaca"][k % 3], cp + Vector3(-0.1 + (q % 3) * 0.1, 0, -0.06 + (q / 3) * 0.12), q * 0.9, 0.9)
 			w.box(Vector3(0.07, 0.035, 0.004), cp + Vector3(0, 0.02, 0.29), _m(Color(0.98, 0.98, 0.98), 0.6), false)
-	# arka duvar: baklava tepsileri ve kurabiye kavanozları
+	# arka duvar: poğaça tepsileri (alt raf), bütün pastalar (üst raf)
 	w.box(Vector3(4.6, 0.03, 0.4), o + Vector3(0, 1.5, -HD + 0.22), wood, false)
 	w.box(Vector3(4.6, 0.03, 0.4), o + Vector3(0, 1.95, -HD + 0.22), wood, false)
 	for k in 4:
 		var tp: = o + Vector3(-1.7 + k * 1.15, 1.52, -HD + 0.22)
 		w.cylinder(0.24, 0.03, tp, _m(Color(0.75, 0.6, 0.3), 0.3, 0.8), false)
-		for b in 10:
-			w.box(Vector3(0.06, 0.025, 0.06), tp + Vector3(-0.15 + (b % 5) * 0.075, 0.03, -0.04 + (b / 5) * 0.08), _m(Color(0.85, 0.62, 0.25), 0.5), false, PI * 0.25)
-	for k in 8:
-		BusinessDecor._jar(w, o + Vector3(-2.0 + k * 0.55, 1.965, -HD + 0.22), [Color(0.85, 0.6, 0.3, 0.9), Color(0.45, 0.25, 0.12, 0.9), Color(0.95, 0.9, 0.75, 0.9)][k % 3])
+		for b in 7:
+			var a: = b * TAU / 7.0
+			var off: = Vector3.ZERO if b == 6 else Vector3(cos(a) * 0.14, 0, sin(a) * 0.14)
+			ShopInteriors.food_model(w, ["pogaca_tepsi", "zeytinli_pogaca", "kasarli_pogaca", "pogaca_tepsi"][k], tp + Vector3(0, 0.015, 0) + off, a, 0.85)
+	for k in 5:
+		ShopInteriors.food_model(w, "yas_pasta", o + Vector3(-2.0 + k * 1.0, 1.965, -HD + 0.22), k * 0.7, 0.9)
 	# masa ve sandalyeler, pasta kutuları yığını
 	for tp in [Vector3(-3.4, 0, 1.4), Vector3(3.4, 0, 1.4), Vector3(-3.4, 0, 3.0)]:
 		ShopInteriors._table(w, o + tp + Vector3(0, fy, 0), white, _m(Color(0.85, 0.75, 0.6), 0.6))
 		w.cylinder(0.08, 0.01, o + tp + Vector3(0.1, 0.78 + fy, 0), _m(Color(0.98, 0.98, 0.98), 0.3), false)
-		w.box(Vector3(0.07, 0.05, 0.07), o + tp + Vector3(0.1, 0.81 + fy, 0), _m(cakes[int(tp.x + 5) % cakes.size()], 0.6), false)
+		ShopInteriors.food_model(w, slices[int(tp.x + 5) % 2], o + tp + Vector3(0.1, 0.785 + fy, 0), 1.2, 0.7)
 	for k in 5:
 		w.box(Vector3(0.3, 0.12, 0.3), o + Vector3(3.8, 0.06 + k * 0.12 + fy, 3.2), _m(Color(0.98, 0.95, 0.9) if k % 2 == 0 else Color(0.95, 0.75, 0.8), 0.6), false, k * 0.08)
-	w.label("TAZE PASTA · BAKLAVA · KURABİYE", o + Vector3(0, 2.45, -HD + 0.04), 20, Color(0.6, 0.25, 0.3), 0.0, 1)
+	w.label("TAZE PASTA · POĞAÇA", o + Vector3(0, 2.45, -HD + 0.04), 20, Color(0.6, 0.25, 0.3), 0.0, 1)
 
 # ------------------------------------------------------------------ MANAV
 static func manav(w, o: Vector3, fy: float, rng: RandomNumberGenerator, wood: Material) -> void:
@@ -401,6 +405,23 @@ static func spor(w, o: Vector3, fy: float, rng: RandomNumberGenerator, dark: Mat
 		w.sphere(0.1 + k * 0.015, o + Vector3(2.2 + k * 0.35, 0.12 + k * 0.015 + fy, 3.1), _m(Color(0.15, 0.15, 0.16), 0.4, 0.4))
 	w.box(Vector3(1.8, 0.04, 0.6), o + Vector3(2.2, 0.03 + fy, 2.5), _m(Color(0.15, 0.3, 0.6), 0.9), false)
 	w.label("NO PAIN NO GAIN", o + Vector3(-1.6, 2.42, -HD + 0.06), 22, Color(0.85, 0.15, 0.1), 0.0, 2)
+	# v0.78.0: bu salonun aletleri de Demir Spor Salonu gibi çalışır (GymSystem: "<alet>@<salon>")
+	var site: = "s%d_%d" % [int(round(o.x)), int(round(o.z))]
+	var st: = {
+		"kosu": [o + Vector3(-3.8, fy + 0.19, -0.6 + 0.15), PI],
+		"bench": [bp + Vector3(0, 0, 0.75), PI],
+		"dambil": [o + Vector3(HW - 1.05, fy, 0.4), PI * 0.5],
+		"torba": [o + Vector3(-1.8, fy, 1.95), 0.0],
+	}
+	if not w.points.has("gym_sites"):
+		w.points["gym_sites"] = []
+	for id in st:
+		var full: String = id + "@" + site
+		w.points["gym_" + full] = st[id][0]
+		w.points["gymy_" + full] = st[id][1]
+		(w.points["gym_sites"] as Array).append(full)
+	w.points["gymm_bench@" + site] = bp + Vector3(0, 0, -0.1)
+	w.points["gymmy_bench@" + site] = PI
 
 # ------------------------------------------------------------------ TERZİ
 static func terzi(w, o: Vector3, fy: float, rng: RandomNumberGenerator, wood: Material, dark: Material) -> void:

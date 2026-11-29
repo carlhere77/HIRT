@@ -42,7 +42,7 @@ const KEEPERS: = {
 
 const ROWS: = [
 	[1, 2, ["kasap", "emlak", "firin", "terzi", "eczane"]], 
-	[2, 2, ["kuyumcu", "kahve", "kirtasiye", "telefoncu", "@SPOR GİYİM"]], 
+	[2, 2, ["kuyumcu", "kahve", "kirtasiye", "telefoncu", "@KİRALIK"]],   # v0.78.0: spor giyim mağazası kaldırıldı, 
 	[1, 1, ["market", "cicekci", "kebap", "ayakkabi", "sigorta"]], 
 	[2, 1, ["spor", "zuccaciye", "bufe", "nalbur", "doviz"]], 
 ]
@@ -447,6 +447,43 @@ static func interior(w: WorldBuilder, kind: String, x0: float, x1: float, zf: fl
 					for s in [-0.75, 0.75]:
 						w.box(Vector3(0.4, 0.45, 0.4), tp + Vector3(s, 0.22, 0), wood, false)
 						w.seats.append([tp + Vector3(s, 0, 0), PI * 0.5 if s < 0 else - PI * 0.5, "kahve"])
+			# v0.78.0: kaba dayıların masaları — iki okey masası (dört kişi, ıstakalar, taşlar), bir çay masası
+			var dayi: Array = []
+			var tile_m: = Tex.color_mat(Color(0.96, 0.94, 0.86), 0.4)
+			var rack_m: = Tex.color_mat(Color(0.42, 0.24, 0.1), 0.6)
+			var tile_cols: = [Color(0.8, 0.1, 0.1), Color(0.1, 0.2, 0.7), Color(0.05, 0.05, 0.05), Color(0.85, 0.6, 0.05)]
+			for td in [[0, 1, true], [2, 2, true], [1, 3, false]]:
+				var tp3: = Vector3(x0 + 1.9 + int(td[0]) * 2.6, 0, Z.call(2.6 + int(td[1]) * 2.8))
+				var offs: Array = [Vector3(-0.75, 0, 0), Vector3(0.75, 0, 0)]
+				if td[2]:
+					offs += [Vector3(0, 0, 0.75), Vector3(0, 0, -0.75)]
+					for oz in [0.75, -0.75]:
+						w.box(Vector3(0.38, 0.45, 0.38), tp3 + Vector3(0, 0.22, oz), wood, false)
+					# okey: yeşil çuha, her oyuncunun önünde ıstaka ve dizili taşlar, ortada deste ve gösterge
+					w.box(Vector3(0.84, 0.006, 0.84), tp3 + Vector3(0, 0.768, 0), Tex.color_mat(Color(0.08, 0.32, 0.16), 0.9), false)
+					for o in offs:
+						var ov: Vector3 = o
+						var along: = Vector3(0, 0, 1) if absf(ov.x) > 0.1 else Vector3(1, 0, 0)
+						var rp: = tp3 + ov.normalized() * 0.33 + Vector3(0, 0.8, 0)
+						w.box(Vector3(0.05, 0.05, 0.5) if absf(ov.x) > 0.1 else Vector3(0.5, 0.05, 0.05), rp, rack_m, false)
+						for q in 9:
+							var tpos: = rp + along * (-0.2 + q * 0.05) + Vector3(0, 0.035, 0) - ov.normalized() * 0.012
+							w.box(Vector3(0.012, 0.045, 0.032) if absf(ov.x) > 0.1 else Vector3(0.032, 0.045, 0.012), tpos, tile_m, false)
+							w.box(Vector3(0.013, 0.012, 0.012) if absf(ov.x) > 0.1 else Vector3(0.012, 0.012, 0.013), tpos + Vector3(0, 0.005, 0) - ov.normalized() * 0.001, Tex.color_mat(tile_cols[(q + int(td[0])) % 4], 0.5), false)
+					for q in 6:
+						w.box(Vector3(0.032, 0.012, 0.045), tp3 + Vector3(-0.06 + (q % 3) * 0.04, 0.777 + (q / 3) * 0.012, -0.05), tile_m, false)
+					w.box(Vector3(0.032, 0.045, 0.012), tp3 + Vector3(0.06, 0.8, 0.05), tile_m, false)
+				for o in offs:
+					var ov2: Vector3 = o
+					dayi.append([tp3 + ov2, atan2(- ov2.x, - ov2.z), bool(td[2])])
+				# çay bardakları
+				for o in offs:
+					w.cylinder(0.025, 0.07, tp3 + (o as Vector3) * 0.45 + Vector3(0.12, 0.81, 0.0), Tex.color_mat(Color(0.6, 0.15, 0.05, 0.85), 0.1), false)
+			w.points["kahve_dayilar"] = dayi
+			for dd in dayi:
+				for si in range(w.seats.size() - 1, -1, -1):
+					if (w.seats[si][0] as Vector3).distance_to(dd[0]) < 0.2:
+						w.seats.remove_at(si)
 			w.box(Vector3(3.0, 1.0, 0.7), Vector3(cx, 0.5, Z.call(counter_d + 0.6)), wood)
 			w.cylinder(0.25, 0.7, Vector3(cx - 0.8, 1.35, Z.call(counter_d + 0.6)), Tex.color_mat(Color(0.75, 0.6, 0.3), 0.3, 0.8))
 			w.box(Vector3(1.4, 0.8, 0.06), Vector3(x1 - 0.34, 2.3, Z.call(depth * 0.5)), Tex.emissive_mat(Color(0.3, 0.55, 0.35), 0.6), false)
@@ -454,8 +491,9 @@ static func interior(w: WorldBuilder, kind: String, x0: float, x1: float, zf: fl
 			var back_d: = 17.0
 			for seg in [[x0, cx - 1.25], [cx + 1.25, x1]]:
 				var seg_w: float = seg[1] - seg[0]
-				w.box(Vector3(seg_w, 3.0, 0.18), Vector3((seg[0] + seg[1]) * 0.5, 1.5, Z.call(back_d)), w.m_wood)
-			w.box(Vector3(2.5, 0.45, 0.18), Vector3(cx, 2.78, Z.call(back_d)), w.m_wood)
+				# v0.78.0: bölme duvarı tavana kadar — eskiden 3 m'de bitiyordu, üstteki 1 m boşluktan arka oda görünüyordu
+				w.box(Vector3(seg_w, 4.0, 0.18), Vector3((seg[0] + seg[1]) * 0.5, 2.0, Z.call(back_d)), w.m_wood)
+			w.box(Vector3(2.5, 1.3, 0.18), Vector3(cx, 3.35, Z.call(back_d)), w.m_wood)
 			var secret: = StaticBody3D.new()
 			secret.name = "KahveGizliKapi"
 			secret.position = Vector3(cx, 1.35, Z.call(back_d))
