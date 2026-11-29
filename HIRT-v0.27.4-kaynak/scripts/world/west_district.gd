@@ -147,7 +147,7 @@ static func _club_model(w, nm: String, pos: Vector3, yaw: float, col: Color) -> 
 	var am: ArrayMesh = src
 	for si in src.get_surface_count():
 		var mt: Material = src.surface_get_material(si)
-		if mt != null and mt.resource_name == "y_koltuk":
+		if mt != null and mt.resource_name.get_slice(".", 0) == "y_koltuk":
 			am = src.duplicate()
 			var m2: = (mt as BaseMaterial3D).duplicate() as BaseMaterial3D
 			m2.albedo_color = col

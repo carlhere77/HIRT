@@ -388,6 +388,57 @@ static func body_mesh(id: String) -> ArrayMesh:
 	return build_body_mesh(id)
 
 
+## v0.79.0: yarış kovası koltuk takılınca fabrika ön koltukları gövde örgüsünden çıkarılır (kova koltuk onların yerine oturur,
+## iç içe geçip kabinin içini bozmasın). İç kabin yüzeyinden ön koltuk hacmindeki üçgenler atılır; sonuç önbelleğe alınır.
+static func body_mesh_noseats(id: String) -> ArrayMesh:
+	var key: = id + "#koltuksuz"
+	if _mesh_cache.has(key):
+		return _mesh_cache[key]
+	var src: = body_mesh(id)
+	var d: = def(id)
+	var hip: = seat_hip(d)
+	var sp: Dictionary = seat_points(id)
+	var boxes: Array = []
+	for i in mini(2, (sp["seats"] as Array).size()):
+		var s: Vector3 = sp["seats"][i]
+		var zs: = s.z + 0.22
+		boxes.append(AABB(Vector3(s.x - 0.25, hip - 0.13, zs - 0.56), Vector3(0.5, 0.95, 0.86)))
+	var am: = ArrayMesh.new()
+	var inter: = SURF.find("interior")
+	for si in src.get_surface_count():
+		var arr: Array = src.surface_get_arrays(si)
+		if si == inter:
+			arr = _filter_tris(arr, boxes)
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		am.surface_set_material(si, src.surface_get_material(si))
+	_mesh_cache[key] = am
+	return am
+
+static func _filter_tris(arr: Array, boxes: Array) -> Array:
+	var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+	if idx.is_empty():
+		idx.resize(vs.size())
+		for i in vs.size():
+			idx[i] = i
+	var keep: = PackedInt32Array()
+	for t in idx.size() / 3:
+		var a: = vs[idx[t * 3]]
+		var b: = vs[idx[t * 3 + 1]]
+		var c: = vs[idx[t * 3 + 2]]
+		var inside: = false
+		for bx in boxes:
+			if (bx as AABB).has_point(a) and (bx as AABB).has_point(b) and (bx as AABB).has_point(c):
+				inside = true
+				break
+		if not inside:
+			keep.append(idx[t * 3])
+			keep.append(idx[t * 3 + 1])
+			keep.append(idx[t * 3 + 2])
+	var out: = arr.duplicate()
+	out[Mesh.ARRAY_INDEX] = keep
+	return out
+
 static func build_body_mesh(id: String) -> ArrayMesh:
 	var d: = def(id)
 	var police: = id in ["polis", "zirhli"]
@@ -1492,6 +1543,7 @@ static func add_plate_labels(body: Node3D, id: String, text: String) -> void :
 		lb.visibility_range_end = 40.0
 		lb.position = Vector3(0.035, gc + (0.24 if front else 0.36), _end_z(d, 0.28, gc + (0.24 if front else 0.36), front) + (-0.024 if front else 0.024))
 		lb.rotation.y = PI if front else 0.0
+		lb.set_meta("plaka", text)   # v0.79.0: özel plaka bu etiketleri bulur (eski piksel boyu eşleştirmesi bozulmuştu)
 		body.add_child(lb)
 		var tr: = Label3D.new()
 		tr.text = "TR"

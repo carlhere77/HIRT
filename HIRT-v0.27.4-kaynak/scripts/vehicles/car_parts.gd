@@ -146,47 +146,61 @@ static func _tube(parent: Node3D, a: Vector3, b: Vector3, r: float, mat: Materia
 	mi.basis = Basis(side, up, side.cross(up))
 
 # ---------------------------------------------------------------- dış parçalar
+## v0.79.0: Blender'da modellenen parça (assets/models/modifiye/<ad>.glb). "y_govde" yüzeyi verilen gövde/karbon malzemesine,
+## diğer adlandırılmış yüzeyler "over" sözlüğündeki malzemelere boyanır. Örgü önbellekten paylaşılır, malzeme örneğe özeldir.
+static func _part(parent: Node3D, nm: String, pos: Vector3, scl: Vector3, rot: Vector3, over: Dictionary) -> MeshInstance3D:
+	var am: ArrayMesh = ShopInteriors.glb_mesh("res://assets/models/modifiye/%s.glb" % nm)
+	if am == null:
+		return null
+	var mi: = MeshInstance3D.new()
+	mi.mesh = am
+	for si in am.get_surface_count():
+		var mt: Material = am.surface_get_material(si)
+		var rn: = mt.resource_name.get_slice(".", 0) if mt != null else ""   # Blender ".001" soneki atılır
+		if over.has(rn):
+			mi.set_surface_override_material(si, over[rn])
+	mi.position = pos
+	mi.scale = scl
+	mi.rotation = rot
+	parent.add_child(mi)
+	return mi
+
 static func build_exterior(root: Node3D, id: String, m: Dictionary, paint: Material) -> void:
 	var d: = CarModels.def(id)
 	var L: float = d["L"]
+	var W: float = d["W"]
 	var cab: Array = d["cabin"]
 	var ws: float = cab[0]
-	var dark: = _m(Color(0.04, 0.04, 0.045), 0.45)
-	var chrome: = _m(Color(0.86, 0.87, 0.9), 0.08, 1.0)
 	var kit_mat: Material = _carbon() if str(m.get("kit_mat", "carbon")) == "carbon" else paint
 	var zof: = func(t: float) -> float: return -L * 0.5 + t * L
 	if bool(m.get("x_lip", false)):
 		var st0: Array = CarModels._station(d, 0.03)
-		_box(root, Vector3(float(st0[0]) * 1.9, 0.025, 0.2), Vector3(0, float(st0[2]) + 0.015, zof.call(0.0) + 0.06), kit_mat, Vector3(0.05, 0, 0))
-		for sx in [-1.0, 1.0]:
-			_box(root, Vector3(0.025, 0.06, 0.16), Vector3(sx * float(st0[0]) * 0.95, float(st0[2]) + 0.04, zof.call(0.0) + 0.07), kit_mat)
+		_part(root, "on_dudak", Vector3(0, float(st0[2]) + 0.012, zof.call(0.0) + 0.09), Vector3(float(st0[0]) * 1.96, 1, 1), Vector3.ZERO, {"y_govde": kit_mat})
 	if bool(m.get("x_skirt", false)):
 		var t0: = (float(d["foh"]) + float(d["wr"]) + 0.08) / L
 		var t1: = (float(d["foh"]) + float(d["wb"]) - float(d["wr"]) - 0.08) / L
 		var stm: Array = CarModels._station(d, (t0 + t1) * 0.5)
 		for sx in [-1.0, 1.0]:
-			_box(root, Vector3(0.07, 0.1, (t1 - t0) * L), Vector3(sx * (float(stm[0]) + 0.01), float(stm[2]) + 0.05, zof.call((t0 + t1) * 0.5)), kit_mat)
+			_part(root, "marspiyel", Vector3(sx * (float(stm[0]) - 0.012), float(stm[2]) + 0.01, zof.call((t0 + t1) * 0.5)), Vector3(sx, 1, (t1 - t0) * L), Vector3.ZERO, {"y_govde": kit_mat})
 	if bool(m.get("x_diffuser", false)):
 		var st1: Array = CarModels._station(d, 0.985)
-		var zr: float = zof.call(1.0) - 0.12
-		_box(root, Vector3(float(st1[0]) * 1.5, 0.025, 0.36), Vector3(0, float(st1[2]) + 0.04, zr), kit_mat, Vector3(-0.22, 0, 0))
-		for k in 5:
-			_box(root, Vector3(0.018, 0.11, 0.34), Vector3((k - 2) * float(st1[0]) * 0.3, float(st1[2]) + 0.07, zr), kit_mat, Vector3(-0.22, 0, 0))
+		_part(root, "difuzor", Vector3(0, float(st1[2]) + 0.015, zof.call(1.0) - 0.34), Vector3(float(st1[0]) * 2.0 / 0.78 * 0.78, 1, 1), Vector3.ZERO, {"y_govde": kit_mat})
 	# kaput: hava girişi ve/veya havalandırma
 	var ht: = ws * 0.55
 	var hy: float = CarModels._belt_y(d, ht)
 	var hy2: float = CarModels._belt_y(d, ht + 0.05)
 	var hang: = atan2(hy2 - hy, 0.05 * L)
 	if bool(m.get("x_scoop", false)) or int(m.get("p_turbo", 0)) > 0:
-		var sc: = _box(root, Vector3(0.56, 0.085, 0.44), Vector3(0, hy + 0.03, zof.call(ht)), paint, Vector3(-hang, 0, 0))
-		_box(sc, Vector3(0.46, 0.055, 0.02), Vector3(0, 0.0, -0.225), dark)
+		_part(root, "kaput_girisi", Vector3(0, hy - 0.005, zof.call(ht)), Vector3.ONE, Vector3(-hang, 0, 0), {"y_govde": paint})
 	if bool(m.get("x_vent", false)):
+		var vt: = ws * 0.66
+		var vy: float = CarModels._belt_y(d, vt)
 		for sx in [-1.0, 1.0]:
-			for k in 4:
-				_box(root, Vector3(0.26, 0.012, 0.025), Vector3(sx * 0.32, CarModels._belt_y(d, ws * 0.72) + 0.012, zof.call(ws * 0.62) + k * 0.06), dark, Vector3(-hang - 0.3, 0, 0))
+			_part(root, "kaput_izgara", Vector3(sx * 0.32, vy + 0.002, zof.call(vt)), Vector3.ONE, Vector3(-hang, 0, 0), {"y_govde": paint})
 	# turbo: ön tamponun arkasında intercooler
 	if int(m.get("p_turbo", 0)) > 0:
 		var st2: Array = CarModels._station(d, 0.015)
+		var dark: = _m(Color(0.04, 0.04, 0.045), 0.45)
 		var ic: = _box(root, Vector3(float(st2[0]) * 1.05, 0.15, 0.05), Vector3(0, float(st2[2]) + 0.24, zof.call(0.0) + 0.06), _m(Color(0.62, 0.64, 0.68), 0.3, 0.8))
 		for k in 6:
 			_box(ic, Vector3(float(st2[0]) * 1.0, 0.008, 0.055), Vector3(0, -0.06 + k * 0.024, 0), dark)
@@ -195,34 +209,20 @@ static func build_exterior(root: Node3D, id: String, m: Dictionary, paint: Mater
 	if ex > 0:
 		var st3: Array = CarModels._station(d, 0.99)
 		var ey: float = float(st3[2]) + 0.09
-		var ez: float = zof.call(1.0) + 0.02
+		var ez: float = zof.call(1.0) - 0.07
 		var xs: Array = [float(st3[0]) * 0.55] if ex == 1 else [float(st3[0]) * 0.5, float(st3[0]) * 0.5 + 0.12]
 		for sx in [-1.0, 1.0]:
 			for x in xs:
-				_cyl(root, 0.048, 0.14, Vector3(sx * float(x), ey, ez), chrome, Vector3(PI * 0.5, 0, 0))
-				_cyl(root, 0.036, 0.141, Vector3(sx * float(x), ey, ez), dark, Vector3(PI * 0.5, 0, 0))
+				_part(root, "egzoz_ucu", Vector3(sx * float(x), ey, ez), Vector3.ONE * (0.9 if ex == 1 else 0.8), Vector3.ZERO, {})
 	# spoyler tipleri
 	if bool(m.get("spoiler", false)):
-		var spc: Material = _m(Color.html(str(m.get("spoiler_col", "111111"))), 0.4) if str(m.get("spoiler_col", "")) != "carbon" else _carbon()
+		var spc: Material = _m(Color.html(str(m.get("spoiler_col", "111111"))), 0.3) if str(m.get("spoiler_col", "")) != "carbon" else _carbon()
 		var typ: = str(m.get("spoiler_type", "gt"))
-		var W: float = d["W"]
-		var ty: float = CarModels._belt_y(d, 0.97)
-		var tz: float = zof.call(0.97)
-		match typ:
-			"kuyruk":
-				_box(root, Vector3(W * 0.78, 0.035, 0.16), Vector3(0, ty + 0.03, tz - 0.02), spc, Vector3(0.35, 0, 0))
-			"yuksek":
-				var sy: = ty + 0.42
-				_box(root, Vector3(W * 0.92, 0.035, 0.3), Vector3(0, sy, tz - 0.05), spc, Vector3(0.12, 0, 0))
-				for sx in [-1.0, 1.0]:
-					_box(root, Vector3(0.04, 0.44, 0.1), Vector3(sx * W * 0.28, ty + 0.2, tz - 0.05), spc, Vector3(-0.15, 0, 0))
-					_box(root, Vector3(0.025, 0.16, 0.36), Vector3(sx * W * 0.46, sy + 0.04, tz - 0.05), spc)
-			_:
-				var sy2: = ty + 0.22
-				_box(root, Vector3(W * 0.82, 0.04, 0.32), Vector3(0, sy2, tz - 0.05), spc, Vector3(0.08, 0, 0))
-				for sx in [-1.0, 1.0]:
-					_box(root, Vector3(0.05, 0.22, 0.08), Vector3(sx * W * 0.3, sy2 - 0.11, tz - 0.05), spc)
-					_box(root, Vector3(0.03, 0.14, 0.34), Vector3(sx * W * 0.41, sy2 + 0.02, tz - 0.05), spc)
+		var tt: = 0.95 if typ == "kuyruk" else 0.9
+		var ty: float = CarModels._belt_y(d, tt)
+		var tz: float = zof.call(tt)
+		var nm: String = {"kuyruk": "spoyler_kuyruk", "yuksek": "spoyler_yuksek"}.get(typ, "spoyler_gt")
+		_part(root, nm, Vector3(0, ty - 0.004, tz), Vector3(W, 1.0, 1.0), Vector3.ZERO, {"y_govde": spc})
 
 # ---------------------------------------------------------------- iç parçalar
 static func build_interior(root: Node3D, id: String, m: Dictionary) -> void:
@@ -237,45 +237,16 @@ static func build_interior(root: Node3D, id: String, m: Dictionary) -> void:
 	var ihw: = W * 0.5 * float(cab[5]) * 0.86
 	var ibelt: float = CarModels._interp(d["belt"], (float(cab[1]) + float(cab[2])) * 0.5)
 	var zof: = func(t: float) -> float: return -L * 0.5 + t * L
-	# yarış kovası koltuklar (ön iki koltuk)
+	# v0.79.0: yarış kovası koltuklar (Blender modeli, kemerli). Fabrika ön koltukları CarMods.apply'da gövdeden çıkarılır.
 	var seat_k: = str(m.get("i_seat", ""))
 	if seat_k != "":
-		var col: Color = {"kova_siyah": Color(0.08, 0.08, 0.09), "kova_kirmizi": Color(0.62, 0.06, 0.06), "kova_mavi": Color(0.08, 0.2, 0.6)}.get(seat_k, Color(0.1, 0.1, 0.1))
-		var sm: = _m(col, 0.6)
-		var belt_m: = _m(Color(0.8, 0.1, 0.08) if seat_k != "kova_kirmizi" else Color(0.08, 0.08, 0.08), 0.7)
+		var col: Color = {"kova_siyah": Color(0.07, 0.07, 0.08), "kova_kirmizi": Color(0.6, 0.05, 0.05), "kova_mavi": Color(0.07, 0.18, 0.55)}.get(seat_k, Color(0.1, 0.1, 0.1))
+		var over: = {"y_koltuk": _m(col, 0.8), "y_koltuk_yan": _m(col.darkened(0.45) if seat_k != "kova_siyah" else Color(0.03, 0.03, 0.035), 0.45),
+			"y_kemer": _m(Color(0.8, 0.1, 0.08) if seat_k != "kova_kirmizi" else Color(0.08, 0.08, 0.08), 0.7)}
 		for i in mini(2, seats.size()):
 			var s: Vector3 = seats[i]
-			var zs: = s.z + 0.22
-			var bk: = Node3D.new()
-			bk.position = Vector3(s.x, hip, zs)
-			bk.rotation.x = -0.18
-			root.add_child(bk)
-			_box(root, Vector3(0.5, 0.12, 0.54), Vector3(s.x, hip - 0.02, zs - 0.28), sm)
-			_box(bk, Vector3(0.5, 0.8, 0.13), Vector3(0, 0.38, 0.01), sm)
-			for sx in [-1.0, 1.0]:
-				_box(bk, Vector3(0.07, 0.5, 0.2), Vector3(sx * 0.25, 0.3, -0.04), sm, Vector3(0, sx * 0.25, 0))
-				_box(root, Vector3(0.07, 0.1, 0.46), Vector3(s.x + sx * 0.25, hip + 0.04, zs - 0.28), sm)
-				_box(bk, Vector3(0.05, 0.62, 0.015), Vector3(sx * 0.09, 0.42, -0.06), belt_m)   # kemer
-			_box(bk, Vector3(0.12, 0.05, 0.02), Vector3(0, 0.72, -0.06), _m(Color(0.02, 0.02, 0.02), 0.5))   # kemer deliği
-	# spor direksiyon
-	if bool(m.get("i_wheel", false)):
-		var zd: float = zof.call(float(cab[0]) + 0.035)
-		var sw: = Vector3(-W * 0.2, minf(ibelt + 0.03, hip + 0.55), zd + 0.3)
-		var wn: = Node3D.new()
-		wn.position = sw
-		wn.rotation = Vector3(PI * 0.5 - 0.45, 0, 0)
-		root.add_child(wn)
-		var tor: = MeshInstance3D.new()
-		var tm: = TorusMesh.new()
-		tm.inner_radius = 0.15
-		tm.outer_radius = 0.2
-		tm.rings = 24
-		tm.ring_segments = 8
-		tor.mesh = tm
-		tor.material_override = _m(Color(0.06, 0.06, 0.06), 0.65)
-		wn.add_child(tor)
-		_box(wn, Vector3(0.03, 0.02, 0.05), Vector3(0, 0, -0.176), _m(Color(0.85, 0.08, 0.06), 0.5))   # üst işaret
-		_box(wn, Vector3(0.24, 0.03, 0.05), Vector3(0, -0.005, 0.03), _carbon())
+			_part(root, "kova_koltuk", Vector3(s.x, hip, s.z + 0.22), Vector3.ONE * minf(1.0, ihw / 0.62), Vector3.ZERO, over)
+	# spor direksiyon: CarMods.apply fabrika simidinin örgüsünü Blender modeliyle değiştirir (direksiyonla birlikte döner)
 	# ambiyans LED
 	if str(m.get("i_led", "")) != "":
 		var lc: = Color.html(str(m["i_led"]))
@@ -320,7 +291,7 @@ static func build_interior(root: Node3D, id: String, m: Dictionary) -> void:
 	# rollbar (koruma kafesi)
 	if bool(m.get("i_cage", false)) and seats.size() > 0:
 		var cm: = _m(Color(0.75, 0.76, 0.78), 0.3, 0.9)
-		var zb: float = float((seats[0] as Vector3).z) + 0.42
+		var zb: float = float((seats[0] as Vector3).z) + 0.22 + 0.46   # v0.79.0: kova koltuğun sırtının arkasında (koltuğu kesmiyor)
 		var xh: = ihw - 0.05
 		var ytop: = roof - 0.09
 		for sx in [-1.0, 1.0]:

@@ -72,35 +72,30 @@ static func apply(car: Car) -> void :
 			var lb: = Label3D.new()
 			lb.text = side_text
 			lb.font_size = 64
-			lb.pixel_size = clampf(0.012 * 10.0 / maxf(6.0, side_text.length()), 0.004, 0.012)
+			# v0.79.0: orta boy (harf ~12 cm), kapının ortasına; uzun yazı kapı boyuna sığacak kadar küçülür
+			var door_len: = (float(cab[2]) - float(cab[1])) * L * 0.85
+			var px2: = 0.12 / 64.0
+			var est2: = float(side_text.length()) * 64.0 * 0.62 * px2
+			if est2 > door_len:
+				px2 *= door_len / est2
+			lb.pixel_size = px2
 			lb.modulate = Color.html(str(m.get("text_col", "ffffff")))
 			lb.outline_size = 6
 			lb.outline_modulate = Color(0, 0, 0, 0.6)
-			lb.position = Vector3(sx * (W * 0.5 + 0.02), float(belt[2][1]) - 0.28, 0.15)
+			var zc: = - L * 0.5 + (float(cab[1]) + float(cab[2])) * 0.5 * L
+			var tcab: = (float(cab[1]) + float(cab[2])) * 0.5
+			var stc: Array = CarModels._station(d, tcab)
+			lb.position = Vector3(sx * (float(stc[0]) + 0.015), CarModels._interp(d["belt"], tcab) - 0.24, zc)
 			lb.rotation.y = sx * PI * 0.5
 			lb.double_sided = false
 			root.add_child(lb)
-	# ön cam bandı
+	# v0.79.0: ön cam yazısı — camın eğimine oturan, camın üst kısmında ortalanmış koyu bant ve üstünde orta boy yazı
 	var band: = str(m.get("band", ""))
 	if band != "":
-		var bz: float = - L * 0.5 + float(cab[1]) * L + 0.12
-		var bb: = MeshInstance3D.new()
-		var bm: = BoxMesh.new()
-		bm.size = Vector3(W * 0.62, 0.16, 0.02)
-		bb.mesh = bm
-		bb.material_override = Tex.color_mat(Color(0.03, 0.03, 0.04), 0.4)
-		bb.position = Vector3(0, roof - 0.13, bz)
-		bb.rotation.x = -0.55
-		root.add_child(bb)
-		var bl: = Label3D.new()
-		bl.text = band
-		bl.font_size = 48
-		bl.pixel_size = clampf(0.0055 * 12.0 / maxf(8.0, band.length()), 0.0025, 0.0055)
-		bl.modulate = Color.html(str(m.get("band_col", "ffffff")))
-		bl.outline_size = 0
-		bl.position = Vector3(0, roof - 0.13, bz - 0.015)
-		bl.rotation = Vector3(0.55, PI, 0)
-		root.add_child(bl)
+		_glass_text(root, d, band, Color.html(str(m.get("band_col", "ffffff"))), false)
+	var rear_t: = str(m.get("rear", ""))
+	if rear_t != "":
+		_glass_text(root, d, rear_t, Color.html(str(m.get("rear_col", "ffffff"))), true)
 	# yarış şeritleri (kaput + tavan + bagaj)
 	if m.has("stripe"):
 		var sc: = Tex.color_mat(Color.html(str(m["stripe"])), 0.35)
@@ -133,10 +128,19 @@ static func apply(car: Car) -> void :
 		else:
 			body.set_surface_override_material(4, null)
 		body.set_surface_override_material(5, CarModels.interior_mat(str(m["i_trim"])) if m.has("i_trim") else null)
-		if str(m.get("plate", "")) != "":
-			for c in body.get_children():
-				if c is Label3D and absf((c as Label3D).pixel_size - 0.0032) < 0.0001:
-					(c as Label3D).text = str(m["plate"])
+		# v0.79.0: özel plaka — plaka etiketleri işaretinden bulunur; plaka sökülünce fabrika plakası geri gelir
+		for c in body.get_children():
+			if c is Label3D and c.has_meta("plaka"):
+				(c as Label3D).text = str(m["plate"]) if str(m.get("plate", "")) != "" else str(c.get_meta("plaka"))
+		# v0.79.0: kova koltuk takılıysa fabrika ön koltukları gövdeden çıkar (iç içe geçmesin)
+		var want_mesh: ArrayMesh = CarModels.body_mesh_noseats(car.model_id) if str(m.get("i_seat", "")) != "" else CarModels.body_mesh(car.model_id)
+		if body.mesh != want_mesh and not car.has_meta("cine_doors") and not CarModels.def(car.model_id).has("glb"):
+			body.mesh = want_mesh
+	# v0.79.0: spor direksiyon — fabrika simidinin örgüsü değişir, direksiyonla birlikte döner
+	var swm: MeshInstance3D = car.get("_steer_wheel")
+	if swm != null and is_instance_valid(swm):
+		var sport: ArrayMesh = ShopInteriors.glb_mesh("res://assets/models/modifiye/spor_direksiyon.glb") if bool(m.get("i_wheel", false)) else null
+		swm.mesh = sport if sport != null else CarCockpit.wheel_mesh()
 	# neon
 	if m.has("neon"):
 		var nc: = Color.html(str(m["neon"]))
@@ -154,6 +158,58 @@ static func apply(car: Car) -> void :
 		ol.position = Vector3(0, 0.15, 0)
 		ol.shadow_enabled = false
 		root.add_child(ol)
+
+## v0.79.0: cam yazısı — ön camın (ya da arka camın) eğimine paralel, camın üst kısmında ortalanmış koyu bant ve üstünde
+## orta boy yazı. Cam düzlemi: alt kenar kaput/bagaj bitişinde bel yüksekliğinde, üst kenar tavanın başladığı/bittiği yerde.
+static func _glass_text(root: Node3D, d: Dictionary, text: String, col: Color, rear: bool) -> void:
+	var L: float = d["L"]
+	var W: float = d["W"]
+	var cab: Array = d["cabin"]
+	var tb: float = cab[3] if rear else cab[0]     # bel tarafı
+	var tt: float = cab[2] if rear else cab[1]     # tavan tarafı
+	var B: = Vector3(0, CarModels._belt_y(d, tb), - L * 0.5 + tb * L)
+	var T: = Vector3(0, float(cab[4]), - L * 0.5 + tt * L)
+	var up: = (T - B).normalized()
+	var n: = Vector3(0, up.z, - up.y)
+	if rear:
+		n = - n
+	var x: = up.cross(n).normalized()
+	var basis: = Basis(x, up, n)
+	var glen: = (T - B).length()
+	var s_mid: = 0.78
+	var bh: = clampf(glen * 0.26, 0.13, 0.22)
+	var c: = B + up * glen * s_mid + n * 0.01
+	var half_bottom: = W * 0.5 * 0.9
+	var half_top: = W * 0.5 * float(cab[5]) * 0.92
+	var bw: = 2.0 * lerpf(half_bottom, half_top, s_mid) - 0.26
+	var bb: = MeshInstance3D.new()
+	var bm: = BoxMesh.new()
+	bm.size = Vector3(bw, bh, 0.003)
+	bb.mesh = bm
+	var bmat: = StandardMaterial3D.new()
+	bmat.albedo_color = Color(0.015, 0.015, 0.02, 0.88)
+	bmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	bb.material_override = bmat
+	bb.transform = Transform3D(basis, c)
+	root.add_child(bb)
+	var lb: = Label3D.new()
+	lb.text = text
+	lb.font_size = 96
+	lb.outline_size = 0
+	lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lb.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	# orta boy: harf yüksekliği bandın %60'ı; uzun yazı bandın %90'ına sığacak kadar küçülür
+	var px: = bh * 0.6 / 96.0
+	var est_w: = float(text.length()) * 96.0 * 0.62 * px
+	if est_w > bw * 0.9:
+		px *= bw * 0.9 / est_w
+	lb.pixel_size = px
+	lb.modulate = col
+	lb.double_sided = false
+	lb.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	lb.transform = Transform3D(basis, c + n * 0.004)
+	root.add_child(lb)
 
 static func _strip(parent: Node3D, size: Vector3, pos: Vector3, m: Material, rx: float) -> void :
 	var mi: = MeshInstance3D.new()
@@ -193,14 +249,16 @@ func _style_menu() -> void:
 	var m: = mods()
 	var summary: PackedStringArray = []
 	if m.has("text"): summary.append(tr("Yazı") + ": " + str(m["text"]))
-	if m.has("band"): summary.append(tr("Cam bandı") + ": " + str(m["band"]))
+	if m.has("band"): summary.append(tr("Ön cam") + ": " + str(m["band"]))
+	if m.has("rear"): summary.append(tr("Arka cam") + ": " + str(m["rear"]))
 	if m.has("stripe"): summary.append(tr("Şerit"))
 	if float(m.get("tint", 0.0)) > 0.0: summary.append(tr("Cam filmi") + " %%%d" % int(float(m["tint"]) * 100))
 	if m.has("neon"): summary.append(tr("Neon"))
 	if m.has("plate"): summary.append(tr("Plaka") + ": " + str(m["plate"]))
 	main.hud.show_dialog("Modifiyeci Tuncay", tr("Yazılar ve ince işler.") + (("\n" + tr("Şu an") + ": " + ", ".join(summary)) if not summary.is_empty() else ""), [
 		["Yan kapı yazısı (sticker) — 120 ₺", func(): _text_menu("text", "Yan kapı yazısı", 120), ShopIcons.glyph("yazi")],
-		["Ön cam bandı yazısı — 80 ₺", func(): _text_menu("band", "Ön cam bandı", 80), ShopIcons.glyph("film")],
+		["Ön cam yazısı (camın üstünde, ortalı) — 80 ₺", func(): _text_menu("band", "Ön cam yazısı", 80), ShopIcons.glyph("film")],
+		["Arka cam yazısı (camın üstünde, ortalı) — 80 ₺", func(): _text_menu("rear", "Arka cam yazısı", 80), ShopIcons.glyph("film")],
 		["Yarış şeridi — 150 ₺", func(): _color_pick("stripe", "Şerit rengi", 150), ShopIcons.glyph("kaplama")],
 		["Cam filmi", func(): _tint_menu(), ShopIcons.glyph("film")],
 		["Neon (alt ışık) — 220 ₺", func(): _color_pick("neon", "Neon rengi", 220), ShopIcons.glyph("neon")],
@@ -228,20 +286,26 @@ func _buy_set(changes: Dictionary, price: int, back: Callable = Callable()) -> v
 		talk()
 
 # ---- kaplama
-func _wrap_menu() -> void:
+func _wrap_menu(page: int = 0) -> void:
 	var ch: Array = []
-	for k in CarWraps.KINDS:
+	var per: = 9
+	var kinds: Array = CarWraps.KINDS.slice(page * per, (page + 1) * per)
+	for k in kinds:
 		var kid: String = k[0]
 		ch.append([tr(k[1]) + " — 450 ₺", func(): _wrap_color(kid), ShopIcons.wrap(kid, Game.car_color, "e8c010")])
+	if (page + 1) * per < CarWraps.KINDS.size():
+		ch.append(["Diğer desenler →", func(): _wrap_menu(page + 1), ShopIcons.glyph("kaplama")])
+	elif page > 0:
+		ch.append(["← İlk desenler", func(): _wrap_menu(0), ShopIcons.glyph("kaplama")])
 	ch.append(["Krom kaplama — 1200 ₺", func(): _wrap_chrome(), ShopIcons.glyph("krom")])
 	if mods().has("wrap"):
 		ch.append(["Kaplamayı sök (ücretsiz)", func(): _buy_set({"wrap": null, "wrap_col": null}, 0, func(): _wrap_menu())])
 	ch.append(["Geri", func(): talk()])
-	main.hud.show_dialog("Kaplama ve desen", tr("Desen, boyanın rengi ile seçtiğin ikinci rengin karışımı olur. Folyo kaplama — istersen sökeriz, boya altında sağlam kalır."), ch)
+	main.hud.show_dialog("Kaplama ve desen (%d/%d)" % [page + 1, int(ceil(CarWraps.KINDS.size() / 9.0))], tr("Desen, boyanın rengi ile seçtiğin ikinci rengin karışımı olur. Folyo kaplama — istersen sökeriz, boya altında sağlam kalır."), ch)
 
 func _wrap_color(kid: String) -> void:
 	var ch: Array = []
-	for fc in [["Siyah", "111111"], ["Beyaz", "eeeeee"], ["Kırmızı", "c01010"], ["Turuncu", "f07208"], ["Sarı", "e8c010"], ["Neon yeşil", "60e020"], ["Haki", "4a5a2a"], ["Kum", "c8b080"], ["Mavi", "1840b0"], ["Mor", "6a20a0"], ["Gri", "70737a"]]:
+	for fc in [["Siyah", "111111"], ["Beyaz", "eeeeee"], ["Kırmızı", "c01010"], ["Turuncu", "f07208"], ["Sarı", "e8c010"], ["Neon yeşil", "60e020"], ["Haki", "4a5a2a"], ["Kum", "c8b080"], ["Mavi", "1840b0"], ["Mor", "6a20a0"], ["Gri", "70737a"], ["Altın", "c8a030"], ["Neon pembe", "ff3cb4"], ["Buz mavisi", "40c8ff"]]:
 		var hex: String = fc[1]
 		ch.append([fc[0], func(): _buy_set({"wrap": kid, "wrap_col": hex}, 450, func(): _wrap_menu()), ShopIcons.wrap(kid, Game.car_color, hex)])
 	ch.append(["Geri", func(): _wrap_menu()])
