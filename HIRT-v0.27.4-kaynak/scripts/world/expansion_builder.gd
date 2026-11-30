@@ -19,8 +19,10 @@ static func build(w) -> void :
 	w.box(Vector3(184.0, 0.05, 14.0), Vector3(192.0, 0.025, 0.0), asphalt, false)
 	w.roads.append(Rect2(100, -7, 184, 14))
 	w.box(Vector3(1.0, 4.2, 335.0), Vector3(400.0, 2.1, -52.5), concrete)
-	for z in [-220.0, 115.0]:
-		w.box(Vector3(300.0, 4.2, 1.0), Vector3(250.0, 2.1, z), concrete)
+	w.box(Vector3(300.0, 4.2, 1.0), Vector3(250.0, 2.1, 115.0), concrete)
+	# v0.83.0: güney duvarında x 175–185 yolunun ucunda Yeni Doğu Bölgesi'ne kapı (x 173…187)
+	w.box(Vector3(73.0, 4.2, 1.0), Vector3(136.5, 2.1, -220.0), concrete)
+	w.box(Vector3(213.0, 4.2, 1.0), Vector3(293.5, 2.1, -220.0), concrete)
 	w.label("OTOPARK · KONSER · YARIŞ / DRİFT · AÇIK ARTIRMA", Vector3(107, 4.5, -8.0), 26, Color(1, 0.82, 0.25), PI, 10)
 	_build_parking(w, asphalt, paint, metal)
 	_build_track(w, asphalt, paint, dark)

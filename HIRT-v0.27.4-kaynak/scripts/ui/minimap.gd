@@ -22,7 +22,7 @@ var big: = false
 var _small_rect: = Rect2()
 var _scale: = 0.95
 const SCALE: = 0.95
-const WORLD_BOUNDS: = Rect2(-310, -372, 720, 627)
+const WORLD_BOUNDS: = Rect2(-310, -372, 1520, 627)   # v0.83.0: Yeni Doğu Bölgesi (x 1200'e kadar)
 
 func _ready() -> void :
 	clip_contents = true
@@ -40,7 +40,7 @@ func toggle_big() -> void :
 		anchor_left = 0.0;anchor_right = 1.0;anchor_top = 0.0;anchor_bottom = 1.0
 		offset_left = 60;offset_right = -60;offset_top = 40;offset_bottom = -40
 		var pp: = _player_pos()
-		_big_center = Vector3(pp.x, 0, pp.z) if pp.x < 400.0 else Vector3(WORLD_BOUNDS.get_center().x, 0, 0)
+		_big_center = Vector3(pp.x, 0, pp.z) if (pp.x < 400.0 or pp.x > 560.0 or pp.z < -200.0) else Vector3(WORLD_BOUNDS.get_center().x, 0, 0)
 		_big_zoom = 2.2
 		move_to_front()
 	else:

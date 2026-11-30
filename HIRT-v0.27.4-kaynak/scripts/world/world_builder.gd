@@ -698,7 +698,7 @@ func build_async(step: Callable) -> void:
 		["_st_street", "Sokak eşyaları"], ["_st_east", "Doğu yakası"], ["_st_west", "Bulvar ve batı mahallesi"],
 		["_st_houses", "Evler ve villalar"], ["_st_station", "Emniyet müdürlüğü"], ["_st_places", "Hastane ve Hırtiye'nin evi"],
 		["_st_sanayi", "Sanayi sitesi"], ["_st_details", "Detaylar ve trafik ışıkları"], ["_st_district", "Yokuşbaşı"],
-		["_st_interiors", "Dükkân içleri"], ["finalize", "Modeller birleştiriliyor"]]
+		["_st_yeni", "Yeni Doğu Bölgesi"], ["_st_interiors", "Dükkân içleri"], ["finalize", "Modeller birleştiriliyor"]]
 	for i in stages.size():
 		call(str(stages[i][0]))
 		if step.is_valid():
@@ -745,6 +745,8 @@ func _st_details() -> void:
 func _st_district() -> void:
 	DistrictBuilder.build(self)
 	PlacesBuilder.build_district_shops(self)
+func _st_yeni() -> void:
+	YeniBolge.build(self)   # v0.83.0: haritanın alanını ikiye katlayan imar alanı (x 570–1190)
 func _st_interiors() -> void:
 	load("res://scripts/world/shop_interiors.gd").build(self)
 
@@ -780,6 +782,7 @@ func build() -> void :
 	_build_traffic_lights()
 	DistrictBuilder.build(self)
 	PlacesBuilder.build_district_shops(self)
+	YeniBolge.build(self)
 	load("res://scripts/world/shop_interiors.gd").build(self)   # v0.27.1
 	finalize()
 
@@ -1301,7 +1304,8 @@ func update_shops(hour: float, instant: bool = false) -> Array:
 ## (hastane, Hırtiye içi).
 static func is_far_interior(p: Vector3) -> bool:
 	if p.x > 400.0:
-		return true
+		# v0.83.0: x ≥ 560 ve bağlantı yolu (z < −200) açık hava: Yeni Doğu Bölgesi
+		return p.x < 560.0 and p.z > -200.0
 	if p.x > 200.0:
 		return p.z > 110.0 or Rect2(273.0, 68.0, 53.0, 24.0).has_point(Vector2(p.x, p.z))   # karakol (EastDistrict.PD_ZONE)
 	return false
