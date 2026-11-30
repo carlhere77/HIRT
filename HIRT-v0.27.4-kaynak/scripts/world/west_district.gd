@@ -993,11 +993,17 @@ static func _pitch(w, r: Rect2, seed_v: int) -> void:
 		w.geo_root.add_child(crest)
 	for k in 4:
 		_lamp(w, c + Vector3((k % 2 * 2 - 1) * (hx + 0.8), 0, (k / 2 * 2 - 1) * (hz - 1.0)), Vector3(-(k % 2 * 2 - 1), 0, 0))
+	# v0.80.0: kulübün ana sahasının yanında kulüp evi (kantin, soyunma, taktik, başkan ve teknik direktör odaları)
+	var house: Array = {4402: [Vector3(-178.5, 0, 35.0), PI * 0.5], 4403: [Vector3(-249.0, 0, -132.0), PI], 5305: [Vector3(36.0, 0, -340.0), PI * 0.5]}.get(seed_v, [])
+	if not house.is_empty():
+		ClubHouse.build(w, ci, house[0], house[1])
 	# kenarlara ağaç ve çalı
 	var n: = int(r.size.x * r.size.y / 120.0)
 	for k in n:
 		var p: = Vector3(rng.randf_range(r.position.x + 1.5, r.end.x - 1.5), 0, rng.randf_range(r.position.y + 1.5, r.end.y - 1.5))
 		if absf(p.x - c.x) < hx + 2.5 and absf(p.z - c.z) < hz + 3.0:
+			continue
+		if not house.is_empty() and absf(p.x - (house[0] as Vector3).x) < 11.5 and absf(p.z - (house[0] as Vector3).z) < 11.5:
 			continue
 		if k % 3 == 0:
 			w.bush(p, rng.randf_range(0.7, 1.1))

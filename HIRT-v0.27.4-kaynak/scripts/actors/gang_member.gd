@@ -348,6 +348,7 @@ func become_alert(target: Node3D) -> void :
 func start_fight(target: Node3D) -> void :
 	_fight_target = target
 	alerted = true
+	_retarget_t = 0.0   # v0.80.0: kavgaya girerken hemen boştaki hedefe yönel
 	set_state(S.FIGHT)
 	model.set_pose("guard")
 	_attack_cd = randf_range(0.4, 1.0)
@@ -529,7 +530,8 @@ func _pick_target(cur: Node3D) -> Node3D:
 		for g in territory.members:
 			if is_instance_valid(g) and g != self and g.state == S.FIGHT and g._fight_target == c:
 				cnt += 1
-		var sc: float = float(cnt) + global_position.distance_to(c.global_position) * 0.06
+		# v0.80.0: her hedefe önce bir kişi — biri boştayken aynı kişiye ikinci saldırgan binmez
+		var sc: float = float(cnt) * 3.0 + global_position.distance_to(c.global_position) * 0.06
 		if c == cur:
 			sc -= 0.6
 		if sc < best_sc:
@@ -554,7 +556,7 @@ func _gang_fight(delta: float) -> Vector3:
 
 	_retarget_t -= delta
 	if _retarget_t <= 0.0:
-		_retarget_t = randf_range(1.6, 2.6)
+		_retarget_t = randf_range(0.9, 1.5)
 		var nt: = _pick_target(t)
 		if nt != null and nt != t:
 			if territory:

@@ -993,6 +993,10 @@ func take_hit(attacker: Node3D, dmg: float, heavy: bool, lethal: bool = false) -
 
 	if attacker is GangMember:
 		dmg *= GANG_DMG_MULT
+	# v0.80.0: ring maçında antrenörün vuruşları hafif; can 25'in altına inmez, suç/nakavt yok
+	var spar = attacker.get_meta("sparring") if attacker != null and attacker.has_meta("sparring") else null
+	if spar != null:
+		dmg *= 0.45
 
 
 	if blocking and attacker != null:
@@ -1035,8 +1039,10 @@ func take_hit(attacker: Node3D, dmg: float, heavy: bool, lethal: bool = false) -
 	if blocking:
 		dmg *= 0.25
 		Game.use_stamina(6.0)
-	Game.health = maxf(0.0, Game.health - dmg)
+	Game.health = maxf(RingMatch.PLAYER_FLOOR if spar != null else 0.0, Game.health - dmg)
 	last_lethal = lethal and dmg > 6.0
+	if spar != null and is_instance_valid(spar):
+		spar.on_player_hit(dmg)
 	Game.stamina_changed.emit(Game.stamina)
 	_no_dmg_t = 0.0
 	_stagger = 0.3 if not heavy else 0.6
@@ -1058,7 +1064,8 @@ func take_hit(attacker: Node3D, dmg: float, heavy: bool, lethal: bool = false) -
 	velocity += (global_position - attacker.global_position).normalized() * (3.0 if heavy else 1.5)
 	Sfx.play("stab" if lethal and dmg > 13.0 else "punch", -1.0, randf_range(0.8, 1.0))
 	if main:
-		main.on_player_hit(attacker)
+		if spar == null:
+			main.on_player_hit(attacker)
 		if main.hud.has_method("flash_damage"):
 			main.hud.flash_damage()
 	if Game.health <= 0.0 and main:

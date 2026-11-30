@@ -843,6 +843,8 @@ func find_enemy_for(crew: NPC) -> Node3D:
 			continue
 		if n is GangMember and not n.mission_target():
 			continue
+		if n.has_meta("sparring"):
+			continue   # v0.80.0: ring maçındaki antrenöre ekip saldırmaz
 		# v0.35.0: ekip, görev dışında çetelerin kendi aralarındaki kavgaya karışmaz; yalnızca bize/ekibe saldırana
 		# ya da görev alanındaki düşmana gider
 		var on_us: bool = n.state == NPC.S.FIGHT and (n._fight_target == main.player or (n._fight_target is NPC and n._fight_target.is_crew))
@@ -861,7 +863,7 @@ func find_enemy_for(crew: NPC) -> Node3D:
 		sc -= (100.0 - n.health) * 0.04
 		for c in main.crew_members():
 			if c != crew and is_instance_valid(c) and c.state == NPC.S.FIGHT and c._fight_target == n:
-				sc += 3.5
+				sc += 12.0   # v0.80.0: ekip aynı kişiye yığılmaz, her biri ayrı rakibe kilitlenir
 		if sc < bd:
 			bd = sc
 			best = n

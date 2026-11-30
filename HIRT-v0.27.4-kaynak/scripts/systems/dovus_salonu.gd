@@ -1,9 +1,8 @@
 class_name DovusSalonu
 extends RefCounted
 ## v0.78.1: Dövüş salonu (eski küçük spor salonu). Satıcı yok:
-##  * ringde Antrenör Cüneyt — 1'e 1 ring idmanı (ritim antrenmanı, pençe tutar / saldırır) ve dövüş dersleri,
-##  * tavan rayında üç ağır torba (HeavyBag: kendi sarkaç fiziği; yumrukla, tekmeyle, idmanla sallanır),
-##  * iki koşu bandı ve hız topu (Demir Spor Salonu'ndaki gibi ücretsiz, günde bir kez),
+##  * ringde Antrenör Cüneyt — v0.80.0: gerçek 1'e 1 ring maçı (RingMatch: 3 raunt × 30 sn, imleç yok) ve dövüş dersleri,
+##  * tavan rayında üç ağır torba (HeavyBag: kendi sarkaç fiziği; yumrukla, tekmeyle, idmanla sallanır) — salondaki tek idman aleti,
 ##  * eldiven ve sargı rafı: ücret güven kutusuna; alınan eldiven/sargı ellere birebir oturur, tak/çıkar.
 ## Donanım ShopDecorPlus.dovus'ta kurulur (Blender modelleri: anim_blender/dovus_kur.py).
 
@@ -41,7 +40,7 @@ static func setup(main: Node, s: Dictionary, shops) -> void:
 	shops._keepers.append(ip)
 	ip.set_meta("dovus_site", inf)
 	Interactable.create(main, (inf["raf"] as Vector3) + Vector3(0, 1.0, 0), 1.4, "Ekipman rafı: boks eldiveni, el sargısı", "dovus_raf", s)
-	_sites.append({"info": inf, "coach": ip, "shop": s})
+	_sites.append({"info": inf, "coach": ip, "shop": s, "look": look})
 
 static func _coach_of(s: Dictionary) -> IndoorPerson:
 	for e in _sites:
@@ -61,11 +60,13 @@ static func coach_talk(main: Node, s: Dictionary) -> void:
 	if ip:
 		ip.face_player(4.0)
 	var site: String = ""
+	var se: Dictionary = {}
 	for e in _sites:
 		if e["shop"] == s:
 			site = e["info"]["site"]
+			se = e
 	var gym = main.get("gym")
-	var txt: = "Burada para yok, ter var evlat. Torbalar, koşu bandı, hız topu serbest; her aleti günde bir kez. Ringe çıkarsan seninle bire bir çalışırım: ben pençeyi tutarım, sen vurursun; ben saldırırım, sen kaçarsın."
+	var txt: = "Burada para yok, ter var evlat. Torbalar serbest, günde bir kez çalış. Ringe çıkarsan seninle gerçek maç yaparız: üç raunt, her raunt otuz saniye. Ben de vururum, haberin olsun — gardını al, blokla, kaç, karşılık ver."
 	if Game.has_item("boks_eldiveni") and not Game.flags.get("eldiven_takili", false):
 		txt += "\nEldivenin var, tak onu! Çıplak elle torba bileği bozar."
 	elif not Game.has_item("boks_eldiveni"):
@@ -73,8 +74,9 @@ static func coach_talk(main: Node, s: Dictionary) -> void:
 	if gym != null:
 		txt += "\n\n" + gym.progress_text()
 	var ch: Array = []
+	if not se.is_empty():
+		ch.append(["Ringe çık: gerçek maç (3 raunt × 30 sn)", func(): RingMatch.begin(main, se)])
 	if gym != null and site != "":
-		ch.append(["Ringe çık: 1'e 1 idman", func(): gym.use("ring@" + site)])
 		ch.append(["Dövüş dersleri", func():
 			gym._coach = COACH
 			gym._fight_lessons()])

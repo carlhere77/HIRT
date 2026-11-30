@@ -372,6 +372,11 @@ func set_state(s: int) -> void :
 			model.set_pose("")
 	state = s
 	state_t = 0.0
+	if s == S.FIGHT:
+		if not _fighters.has(self):
+			_fighters.append(self)
+	else:
+		_fighters.erase(self)
 	if s != S.FIGHT:
 		_windup = -1.0
 	if s in [S.FLEE, S.FIGHT, S.CONFRONT, S.WATCH, S.CALL, S.INTERVENE, S.TAUNT, S.HELP]:
@@ -640,6 +645,8 @@ func _physics_process(delta: float) -> void :
 		_sense_t = interval * randf_range(0.8, 1.2)
 		_sense()
 	var hv: = _brain(delta)
+	if state == S.FIGHT and lod < 2:
+		hv = _fight_spacing(hv)
 	if not inj.inj.is_empty():
 		hv *= inj.speed_mult()
 
@@ -1100,6 +1107,68 @@ func _follow(delta: float, spd: float) -> Vector3:
 		_side_t -= delta
 		v = (v.rotated(Vector3.UP, PI * 0.5 * _side_sign) + v * 0.3).normalized() * spd
 	return v
+
+# ------------------------------------------------------------------ v0.80.0: kavgada aralık ve hedef dağılımı
+## Dövüşenler birbirinin içine girmesin: iki gövde yarıçapı + 3 cm aralık. Aynı kişiye saldıranlar hedefin
+## çevresine yayılır (biri önden, öbürü yandan), başkasıyla dövüşen birinin üstüne yürünmez.
+static var _fighters: Array = []
+const BODY_R: = 0.3
+const GAP: = 0.03
+
+func _exit_tree() -> void:
+	_fighters.erase(self)
+
+func _fight_spacing(hv: Vector3) -> Vector3:
+	var me: = global_position
+	var push: = Vector3.ZERO
+	var tg: Node3D = _fight_target
+	var i: = 0
+	while i < _fighters.size():
+		var f = _fighters[i]
+		if not is_instance_valid(f) or f.state != S.FIGHT:
+			_fighters.remove_at(i)
+			continue
+		i += 1
+		if f == self or f == tg:
+			continue
+		var o: Vector3 = me - f.global_position
+		o.y = 0.0
+		var d: = o.length()
+		if d > 1.6 or absf(f.global_position.y - me.y) > 1.5:
+			continue
+		if d < 0.001:
+			o = Vector3(randf() - 0.5, 0, randf() - 0.5)
+			d = 0.001
+		var dir: = o / d
+		var want: = BODY_R * 2.0 + GAP
+		var shared: bool = tg != null and f._fight_target == tg
+		if shared:
+			want = 1.15   # aynı hedefe saldıranlar omuz omuza değil, hedefin çevresine dağılır
+		if d < want:
+			push += dir * (want - d) / want * 5.0
+			if shared and is_instance_valid(tg):
+				# hedefin çevresinde yana kay (yay boyunca)
+				var tt: = tg.global_position - me
+				tt.y = 0.0
+				if tt.length() > 0.05:
+					var side: = tt.normalized().cross(Vector3.UP)
+					push += side * (1.6 if side.dot(dir) >= 0.0 else -1.6)
+	# hedefim olmayan oyuncunun da üstüne yürüme
+	if player != null and tg != player:
+		var op: Vector3 = me - player.global_position
+		op.y = 0.0
+		var dp: = op.length()
+		var wantp: = BODY_R + 0.32 + GAP
+		if dp < wantp and dp > 0.001:
+			push += op / dp * (wantp - dp) / wantp * 5.0
+	if push == Vector3.ZERO:
+		return hv
+	# itme, yaklaşma isteğinin o yöndeki bileşenini iptal eder (iç içe girmeye çalışmasın)
+	var pn: = push.normalized()
+	var into: = hv.dot(-pn)
+	if into > 0.0:
+		hv += pn * into
+	return (hv + push).limit_length(5.5)
 
 func _avoid(v: Vector3) -> Vector3:
 	if global_position.distance_to(_last_pos) < 0.01:
@@ -1658,6 +1727,18 @@ func take_hit(attacker: Node3D, dmg: float, heavy: bool, lethal: bool = false) -
 	var was_block: = is_blocking()
 	if was_block:
 		dmg *= 0.3
+	if has_meta("sparring"):
+		# v0.80.0: ring maçı — gerçek vuruş ama suç/hafıza/kaçış yok, can 12'nin altına inmez
+		health = maxf(RingMatch.COACH_FLOOR, health - dmg)
+		_poise_hit(attacker, dmg, heavy, was_block)
+		Sfx.play_at("punch", global_position + Vector3(0, 1.4, 0), get_parent(), -2.0, randf_range(0.85, 1.15))
+		_hit_fx(attacker, dmg, heavy, false)
+		_knock = ((global_position - attacker.global_position) * Vector3(1, 0, 1)).normalized() * (3.0 if heavy else 1.5)
+		_windup = -1.0
+		var rm = get_meta("sparring")
+		if is_instance_valid(rm):
+			rm.on_coach_hit(dmg)
+		return
 	if is_crew:
 		dmg *= CREW_DMG_MULT   # v0.75.0: ekip üyelerinin canı 2 kat
 	health -= dmg

@@ -56,6 +56,7 @@ var car_mods: CarMods
 var estate_guards: EstateGuards
 var arsa_builds: ArsaBuilds
 var kids: KidsPlay
+var club_houses: ClubHouses
 var school: SchoolLife
 var auction: AuctionHouse
 var concert: Node3D
@@ -260,6 +261,10 @@ func _ready() -> void :
 	kids.name = "Cocuklar"
 	add_child(kids)
 	kids.setup(self)
+	club_houses = ClubHouses.new()   # v0.80.0: kulüp evleri (kantin, soyunma, taktik, başkan/TD odaları)
+	club_houses.name = "KulupEvleri"
+	add_child(club_houses)
+	club_houses.setup(self)
 	school = SchoolLife.new()   # v0.60.0: Çınaraltı İlkokulu
 	school.name = "Okul"
 	add_child(school)
@@ -2632,6 +2637,8 @@ func _on_interact() -> void :
 			sanayi.jobs.press()
 		"kulup":
 			kids.club_talk(int(ia.data))
+		"kulup_evi":
+			club_houses.use(ia.data)
 		"dovus_hoca":
 			DovusSalonu.coach_talk(self, ia.data)
 		"dovus_raf":

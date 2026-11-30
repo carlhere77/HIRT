@@ -98,7 +98,7 @@ static func attackers_on(target: Node) -> int:
 # ------------------------------------------------------------------ karar: kaç / teslim ol / yardım çağır
 ## true dönerse NPC bu karede dövüşten çıktı
 static func decide(n: NPC, t: Node3D) -> bool:
-	if n.is_crew:
+	if n.is_crew or n.has_meta("sparring"):
 		return false
 	var p: = persona(n)
 	var hp_ratio: float = n.health / 100.0

@@ -1769,10 +1769,11 @@ func set_weapon(id: String) -> void :
 		if wm["frame"] == "gun":
 
 			# v0.67.0: kabza avuç içine, kıvrılan parmakların arasına oturur
-			var xf: = Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(-0.026, -0.03, -0.004))
+			var xf: = GUN_XF
 			mi.transform = xf
 			if wm["muzzle"] != Vector3.INF:
 				muz = xf * (wm["muzzle"] as Vector3)
+				mi.set_meta("muz", wm["muzzle"])
 		elif id in ["sopa", "cop"] and HandRig.available():
 			# v0.73.0: sap avuç boyunca (parmakların sarabileceği eksende), gövde başparmak tarafından öne çıkar
 			mi.transform = Transform3D(Basis(Vector3.RIGHT, - PI * 0.5), BAT_GRIP)
@@ -2881,10 +2882,11 @@ func animate(speed: float, delta: float, airborne: bool = false) -> void :
 	# v0.31.0: silah taşıma ve yiyecek tutma duruşları (özel poz yokken)
 	if pose == "" and not airborne and not (crouch and cover_crouch):
 		if weapon_id in ["pompali", "tarama", "piyade"]:
-			# v0.43.0: alçak hazır duruş — namlu önde, hafif yere dönük (eskiden dik tutuluyordu)
-			sr = Vector3(-0.62 + s * 0.06, 0, 0.3);er = Vector3(-0.72, 0, 0)
-			sl = Vector3(-1.02 + s * 0.06, 0, 0.5);el = Vector3(-0.55, 0, 0)
-			torso.y += 0.14
+			# v0.80.0: alçak hazır duruş — üst kol hafif önde, önkol öne ve hafif aşağı (namlu yere ~15° bakar),
+			# sol el IK ile şarjörde/el kundağında (_left_support_ik)
+			sr = Vector3(-0.38 + s * 0.05, 0, 0.16);er = Vector3(-1.02, 0, 0)
+			sl = Vector3(-0.9 + s * 0.05, 0, 0.45);el = Vector3(-0.9, 0, 0)
+			torso.y += 0.12
 		elif weapon_id in ["tabanca", "altipatlar"]:
 			sr = Vector3(s * 0.3 - 0.1, 0, 0.1);er = Vector3(-0.3 - amp * 0.3, 0, 0)
 		elif weapon_id == "sopa":
@@ -3001,6 +3003,92 @@ func animate(speed: float, delta: float, airborne: bool = false) -> void :
 		_hip_l.position.x = - _hip_x0
 		_hip_r.position.x = _hip_x0
 		_torso.position.x = 0.0
+	_left_support_ik(delta)
+
+## v0.80.0: iki elle tutulan silahlar (Akrep, piyade, pompalı) — analitik iki kemikli IK.
+## Sağ el kabzayı göğsün önündeki tutuş noktasına getirir (alçak hazır duruşta bel hizası, nişanda göğüs/omuz hizası,
+## nişan açısıyla birlikte döner); bilek düzeltmesiyle namlu bakış yönüne hizalanır, silahın üstü yukarı bakar.
+## Sol el silahın destek noktasını (Akrep'te şarjör, diğerlerinde el kundağı) kavrar. Dirsekler aşağı-dışa bakar.
+## Dolum, yakın dövüş eylemleri ve klipler sırasında yumuşakça devre dışı kalır.
+const SUPPORT_PT: = {"tarama": Vector3(0.0, -0.035, 0.058), "piyade": Vector3(0.0, 0.035, 0.13), "pompali": Vector3(0.0, 0.03, 0.2)}
+const GUN_XF: = Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(-0.026, -0.03, -0.004))
+var _ik_w: = 0.0
+
+func _arm_ik(sh: Node3D, el: Node3D, hand: Node3D, target: Vector3, pole: Vector3, extra: float, w: float) -> void:
+	var par: Node3D = sh.get_parent()
+	var t: = par.global_transform.affine_inverse() * target - sh.position
+	var a: = absf(el.position.y)
+	var b: = absf(hand.position.y) + extra
+	var dist: = clampf(t.length(), absf(a - b) + 0.01, a + b - 0.002)
+	var cos_e: = clampf((a * a + b * b - dist * dist) / (2.0 * a * b), -1.0, 1.0)
+	var th: = PI - acos(cos_e)
+	var h: = Vector3(0, - a - b * cos(th), b * sin(th))
+	var q: = Quaternion(h.normalized(), t.normalized())
+	var e: = q * Vector3(0, - a, 0)
+	var ax: = t.normalized()
+	var pl: = (par.global_transform.basis.inverse() * pole).normalized()
+	var e_p: = e - ax * e.dot(ax)
+	var p_p: = pl - ax * pl.dot(ax)
+	if e_p.length() > 0.001 and p_p.length() > 0.001:
+		q = Quaternion(ax, e_p.signed_angle_to(p_p, ax)) * q
+	var sr: = Basis(q).get_euler()
+	var er: = Vector3(- th, 0, 0)
+	sh.rotation = sh.rotation.lerp(sr, w) if w < 1.0 else sr
+	el.rotation = el.rotation.lerp(er, w) if w < 1.0 else er
+
+func _left_support_ik(delta: float) -> void:
+	var gun: MeshInstance3D = null
+	if hand_r != null:
+		for c in hand_r.get_children():
+			if c is MeshInstance3D and c != _phone_prop and c != _food_prop:
+				gun = c
+				break
+	var aimp: = pose in ["aim", "aim2", "crouch_aim"]
+	var want: = SUPPORT_PT.has(weapon_id) and gun != null and _sh_l != null and _act == "" and (pose == "" or aimp) and _clip.is_empty() and visible
+	_ik_w = move_toward(_ik_w, 1.0 if want else 0.0, delta * 6.0)
+	if gun == null:
+		return
+	if _ik_w <= 0.001:
+		if gun.transform != GUN_XF and SUPPORT_PT.has(weapon_id):
+			gun.transform = GUN_XF
+			if muzzle != null and gun.has_meta("muz"):
+				muzzle.position = GUN_XF * (gun.get_meta("muz") as Vector3)
+		return
+	var gb: = global_transform.basis.orthonormalized()
+	var fwd: = gb.z
+	var up: = gb.y
+	var rgt: = gb.x   # model uzayında sağ omuz +X tarafında
+	var sc: = (_sh_l.global_position + _sh_r.global_position) * 0.5
+	var pitch: = aim_pitch if aimp else -0.26
+	var dir: = (fwd * cos(pitch) + up * sin(pitch)).normalized()
+	# kabza (sağ avuç) hedefi
+	var g: Vector3
+	if aimp:
+		g = sc + dir * 0.4 + rgt * 0.07 - up * 0.14
+		if pose == "crouch_aim":
+			g -= up * 0.02
+	else:
+		g = sc + fwd * 0.3 + rgt * 0.11 - up * 0.4
+	_arm_ik(_sh_r, _el_r, hand_r, g, rgt * 0.7 - up + fwd * -0.1, 0.04, _ik_w)
+	# bilek düzeltmesi: namlu "dir" yönüne, silahın üstü yukarı
+	var hb: = hand_r.global_basis.orthonormalized()
+	var dl: = (hb.inverse() * dir).normalized()
+	var bl: = (GUN_XF.basis * Vector3(0, 0, 1)).normalized()
+	var q: = Quaternion(bl, dl)
+	var ul: = q * (GUN_XF.basis * Vector3(0, 1, 0))
+	var wup: = (hb.inverse() * up).normalized()
+	var u_p: = ul - dl * ul.dot(dl)
+	var w_p: = wup - dl * wup.dot(dl)
+	if u_p.length() > 0.001 and w_p.length() > 0.001:
+		q = Quaternion(dl, u_p.signed_angle_to(w_p, dl)) * q
+	var full: = Transform3D(Basis(q) * GUN_XF.basis, GUN_XF.origin)
+	gun.transform = GUN_XF.interpolate_with(full, _ik_w)
+	if muzzle != null and gun.has_meta("muz"):
+		muzzle.position = gun.transform * (gun.get_meta("muz") as Vector3)
+	# sol el destek noktasına
+	var pt: Vector3 = SUPPORT_PT.get(weapon_id, Vector3.ZERO)
+	var target: = gun.global_transform * (pt + Vector3(-0.03, -0.01, 0.0))
+	_arm_ik(_sh_l, _el_l, hand_l, target, - rgt * 0.7 - up + fwd * -0.1, 0.04, _ik_w)
 
 
 

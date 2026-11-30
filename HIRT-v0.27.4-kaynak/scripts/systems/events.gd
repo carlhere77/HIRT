@@ -30,6 +30,9 @@ func report(type: String, actor: Node3D, victim: Node3D, pos: Vector3, sev: floa
 			_violence.pop_front()
 	var e: = {"type": type, "actor": actor, "victim": victim, "pos": pos, "sev": sev, "crime": crime, "quiet": quiet, 
 		"day": Game.day, "time": Game.day_time, "outfit": Game.outfit, "witnesses": 0}
+	# v0.80.0: ring maçı suç ya da olay değildir
+	if (actor != null and is_instance_valid(actor) and actor.has_meta("sparring")) or (victim != null and is_instance_valid(victim) and victim.has_meta("sparring")):
+		return e
 	var count: = 0
 	for n in main.npcs:
 		if is_instance_valid(n) and n.visible:

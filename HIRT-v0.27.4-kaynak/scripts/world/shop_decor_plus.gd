@@ -476,29 +476,15 @@ static func dovus(w, o: Vector3, fy: float) -> void:
 		w.points["gym_" + full] = w.fp(o + Vector3(2.75, fy, bz[k]))
 		w.points["gymy_" + full] = w.fyaw(PI * 0.5)
 		(w.points["gym_sites"] as Array).append(full)
-	# koşu bantları (sol ön, koşucu arkaya bakar)
-	for k in 2:
-		var tp: = o + Vector3(-4.15 + k * 1.15, fy, 2.6)
-		_dmodel(w, "kosu_bandi", tp, 0.0)
-		ShopInteriors._collider_box(w, Vector3(0.78, 0.2, 1.85), tp + Vector3(0, 0.1, 0))
-		var full2: = "kosu@%s_%d" % [site, k]
-		w.points["gym_" + full2] = w.fp(tp + Vector3(0, 0.19, 0.15))
-		w.points["gymy_" + full2] = w.fyaw(PI)
-		(w.points["gym_sites"] as Array).append(full2)
-	# hız topu (arka duvar), ayna, yazılar
-	_dmodel(w, "hiz_topu", o + Vector3(1.4, fy, - HD + 0.02), 0.0)
-	var fullh: = "hiztopu@%s" % site
-	w.points["gym_" + fullh] = w.fp(o + Vector3(1.4, fy, - HD + 0.95))
-	w.points["gymy_" + fullh] = w.fyaw(PI)
-	(w.points["gym_sites"] as Array).append(fullh)
+	# v0.80.0: koşu bandı ve hız topu kaldırıldı — salonda yalnızca torba idmanı ve gerçek ring maçı var
 	w.box(Vector3(1.6, 1.7, 0.02), o + Vector3(3.3, 1.45, - HD + 0.03), _m(Color(0.8, 0.88, 0.92), 0.02, 1.0), false)
 	w.label("DİSİPLİN · SABIR · SAYGI", o + Vector3(1.0, 2.75, - HD + 0.05), 20, Color(0.85, 0.15, 0.1), 0.0, 2)
-	# ring: idman noktaları (oyuncu ve antrenör karşılıklı)
-	var fullr: = "ring@%s" % site
-	w.points["gym_" + fullr] = w.fp(rc + Vector3(0, 0.5, 0.75))
-	w.points["gymy_" + fullr] = w.fyaw(PI)
-	(w.points["gym_sites"] as Array).append(fullr)
-	info["ring_coach"] = w.fp(rc + Vector3(0, 0.5, -0.55))
+	# v0.80.0: ring maçı (gerçek dövüş, 3 raunt × 30 sn) — ring merkezi, köşeler
+	info["ring_c"] = w.fp(rc + Vector3(0, 0.5, 0))
+	info["ring_yaw"] = w.fyaw(0.0)
+	info["ring_p"] = w.fp(rc + Vector3(0, 0.5, 1.3))
+	info["ring_p_yaw"] = w.fyaw(PI)
+	info["ring_coach"] = w.fp(rc + Vector3(0, 0.5, -1.3))
 	info["ring_coach_yaw"] = w.fyaw(0.0)
 	info["coach_idle"] = w.fp(rc + Vector3(0.9, 0.5, 0.2))
 	info["coach_idle_yaw"] = w.fyaw(0.0)
