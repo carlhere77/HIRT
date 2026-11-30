@@ -220,4 +220,7 @@ static func build(id: String) -> Node3D:
 				_cyl(n, 0.008, 0.008, 0.32, Vector3(cos(ang) * 0.11, 0.22, sin(ang) * 0.11), "brass")
 		_:
 			_box(n, Vector3(0.4, 0.4, 0.4), Vector3(0, 0.2, 0), "gold")
+	# v0.81.0: ince ayrıntılı (yüksek çözünürlüklü küre/simit) eşyalar uzaktan çizilmez
+	for c in n.find_children("*", "MeshInstance3D", true, false):
+		(c as MeshInstance3D).visibility_range_end = 35.0
 	return n

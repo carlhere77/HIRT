@@ -75,6 +75,7 @@ var muzzle: Marker3D = null
 const DETAIL_RANGE: = 22.0   # v0.29.0: 30 → 22
 const FAR_RANGE: = 85.0   # v0.29.0: 120 → 85
 const IMP_RANGE: = 36.0
+const HAND_RANGE: = 14.0   # v0.81.0: iskeletli parmaklı el bu mesafeye kadar
 
 
 
@@ -635,7 +636,7 @@ func set_gloves(k: String) -> void:
 		var mi: = MeshInstance3D.new()
 		mi.name = "Eldiven"
 		mi.mesh = am
-		mi.visibility_range_end = 40.0
+		mi.visibility_range_end = HAND_RANGE + 8.0
 		root.add_child(mi)
 		_glove_nodes.append(mi)
 
@@ -1276,6 +1277,21 @@ func _build() -> void :
 			el.add_child(hr_)
 			var sd: = "l" if side < 0.0 else "r"
 			_hand_rig[sd] = HandRig.attach(sd, hr_, m_skin, look["skin"])
+			# v0.81.0: 20 kemikli el ~6800 üçgen; 14 m'den sonra yerine sade el (avuç yumrusu, ~100 üçgen, gölgesiz)
+			var hmi: MeshInstance3D = _hand_rig[sd]["mesh"]
+			hmi.visibility_range_end = HAND_RANGE
+			hmi.visibility_range_end_margin = 2.0
+			var blob: = MeshInstance3D.new()
+			blob.name = "SadeEl"
+			blob.mesh = _sph(0.034, -1, 8, 5)
+			blob.material_override = m_skin
+			blob.position = Vector3(0, -0.302, 0)
+			blob.scale = Vector3(0.62, 1.2, 0.95)
+			blob.visibility_range_begin = HAND_RANGE
+			blob.visibility_range_begin_margin = 2.0
+			blob.visibility_range_end = 40.0
+			blob.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			el.add_child(blob)
 			continue
 		_add(el, _sph(0.034, -1, 10, 6), Vector3(0, -0.302, 0), m_skin, Vector3.ZERO, Vector3(0.62, 1.2, 0.95))
 		# v0.65: gerçekçi el — avuç + 4 parmak (3 boğum, eklemli) + 2 boğumlu başparmak; parmaklar kavrama için kıvrılır

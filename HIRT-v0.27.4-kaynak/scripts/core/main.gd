@@ -311,6 +311,7 @@ func _ready() -> void :
 	add_child(sanayi)
 	sanayi.setup(self)
 	world.update_shops(Game.day_time, true)
+	ViewOpt.optimize(self)   # v0.81.0: uzak araç vekilleri, küçük nesnelere çizim mesafesi
 	Settings.applied.connect(_apply_settings)
 	_apply_settings()
 	var mouse_mgr: = Node.new()
@@ -648,6 +649,8 @@ func _apply_settings() -> void :
 		fx.set_quality(int(Settings.get_v("fx_q")))
 	var vd: int = int(Settings.get_v("view_distance"))
 	cam.camera.far = [160.0, 260.0, 400.0][vd]
+	if world != null and world.has_method("set_hlod_distance"):
+		world.set_hlod_distance([130.0, 170.0, 240.0][vd])   # v0.81.0: uzak binalar sade kutu vekillere geçer
 	env.fog_density = [0.006, 0.0035, 0.002][vd]
 	_fog_base = env.fog_density
 	cam.camera.fov = float(Settings.get_v("fov"))

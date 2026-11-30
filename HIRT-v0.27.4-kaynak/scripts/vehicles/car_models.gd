@@ -1651,3 +1651,117 @@ static func _deco(k: Kit, kind: int) -> void :
 	elif kind == 2:
 		k.tube([Vector3(0, -0.1, 0), Vector3(0, -0.16, 0)], 0.0015, "white", 4, false)
 		k.extrude(PackedVector2Array([Vector2(0, 0), Vector2(0.035, -0.04), Vector2(0.018, -0.04), Vector2(0.04, -0.08), Vector2(0.01, -0.08), Vector2(0.01, -0.1), Vector2(-0.01, -0.1), Vector2(-0.01, -0.08), Vector2(-0.04, -0.08), Vector2(-0.018, -0.04), Vector2(-0.035, -0.04)]), 0.003, Vector3(0, -0.16, 0), "green")
+
+
+## v0.81.0: uzak araç vekili — gövde kutusu + camlı kabin (yamuk prizma) + 4 tekerlek kutusu, ~110 üçgen, tek yüzey,
+## köşe renkli (boya rengi gömülü). Gerçek modelin 50 bin üçgeni yerine uzakta bu çizilir.
+static var _proxy_cache: Dictionary = {}
+static func proxy_mesh(id: String, paint: Color) -> ArrayMesh:
+	var key: = "%s_%s" % [id, paint.to_html(false)]
+	if _proxy_cache.has(key):
+		return _proxy_cache[key]
+	var d: = def(id)
+	var L: float = d["L"]
+	var W: float = d["W"]
+	var gc: float = d["gc"]
+	var cab: Array = d["cabin"]
+	var roof: float = cab[4]
+	var belt: = 0.0
+	for bp in d.get("belt", [[0.0, roof * 0.6]]):
+		belt += float(bp[1])
+	belt /= maxf(1.0, float((d.get("belt", [[0, 0]]) as Array).size()))
+	belt = clampf(belt, gc + 0.3, roof - 0.15)
+	var st: = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var glass: = Color(0.12, 0.15, 0.18)
+	var dark: = Color(0.06, 0.06, 0.07)
+	var z0: = -L * 0.5
+	# alt gövde
+	_pbox(st, Vector3(-W * 0.5, gc + 0.12, z0 + 0.05), Vector3(W * 0.5, belt, -z0 - 0.05), paint)
+	# kabin: alt kenar cam çizgisinde t0..t3, tavan t1..t2
+	var cw: = W * float(cab[5]) * 0.5
+	var zb0: = z0 + float(cab[0]) * L
+	var zb1: = z0 + float(cab[3]) * L
+	var zt0: = z0 + float(cab[1]) * L
+	var zt1: = z0 + float(cab[2]) * L
+	var p: = [Vector3(-cw, belt, zb0), Vector3(cw, belt, zb0), Vector3(cw, belt, zb1), Vector3(-cw, belt, zb1),
+		Vector3(-cw * 0.92, roof, zt0), Vector3(cw * 0.92, roof, zt0), Vector3(cw * 0.92, roof, zt1), Vector3(-cw * 0.92, roof, zt1)]
+	_pquad(st, p[4], p[5], p[6], p[7], paint)          # tavan
+	_pquad(st, p[0], p[1], p[5], p[4], glass)          # ön cam
+	_pquad(st, p[2], p[3], p[7], p[6], glass)          # arka cam
+	_pquad(st, p[1], p[2], p[6], p[5], glass)          # sağ camlar
+	_pquad(st, p[3], p[0], p[4], p[7], glass)          # sol camlar
+	# tekerlekler
+	var wr: float = d["wr"]
+	var wx: = W * 0.5 - 0.12
+	var zf: = z0 + float(d["foh"])
+	var zr: = zf + float(d["wb"])
+	for wz in [zf, zr]:
+		for sx in [-1.0, 1.0]:
+			_pbox(st, Vector3(sx * wx - 0.12, 0.0, wz - wr * 0.9), Vector3(sx * wx + 0.12, wr * 2.0, wz + wr * 0.9), dark)
+	st.generate_normals()
+	var am: = st.commit()
+	am.surface_set_material(0, Kit.vc_material())
+	_proxy_cache[key] = am
+	return am
+
+static func _pquad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, e: Vector3, col: Color) -> void:
+	# dışa bakan yüz: noktalar dışarıdan bakınca saat yönünün tersine verilir, Godot için ters çevrilir
+	for v in [a, c, b, a, e, c]:
+		st.set_color(col)
+		st.set_uv2(Vector2(0.5, 0.1))
+		st.add_vertex(v)
+
+static func _pbox(st: SurfaceTool, mn: Vector3, mx: Vector3, col: Color) -> void:
+	var c: = func(i: int) -> Vector3: return Vector3(mx.x if i & 4 else mn.x, mx.y if i & 2 else mn.y, mx.z if i & 1 else mn.z)
+	_pquad(st, c.call(0), c.call(1), c.call(3), c.call(2), col)   # -x
+	_pquad(st, c.call(4), c.call(6), c.call(7), c.call(5), col)   # +x
+	_pquad(st, c.call(2), c.call(3), c.call(7), c.call(6), col)   # üst
+	_pquad(st, c.call(0), c.call(4), c.call(5), c.call(1), col)   # alt
+	_pquad(st, c.call(0), c.call(2), c.call(6), c.call(4), col)   # -z
+	_pquad(st, c.call(1), c.call(5), c.call(7), c.call(3), col)   # +z
+
+## dünyaya yerleştirilmiş sabit (dekor) araçlar: ağır gövde 45 m'den sonra vekile geçer
+static func lod_static_cars(root: Node) -> int:
+	var heavy: = {}
+	for k in _mesh_cache:
+		heavy[_mesh_cache[k]] = str(k).split("#")[0]
+	var n: = 0
+	for mi in root.find_children("*", "MeshInstance3D", true, false):
+		var gi: MeshInstance3D = mi
+		if gi.mesh == null or not heavy.has(gi.mesh) or gi.has_meta("vekil"):
+			continue
+		if _in_car(gi):
+			continue
+		var id: String = heavy[gi.mesh]
+		var paint: = Color(0.6, 0.6, 0.6)
+		var pm = gi.get_surface_override_material(0)
+		if pm is BaseMaterial3D:
+			paint = (pm as BaseMaterial3D).albedo_color
+		gi.visibility_range_end = FAR_D
+		gi.visibility_range_end_margin = 4.0
+		gi.set_meta("vekil", true)
+		# kardeş tekerlekler de kısa menzil
+		for sib in gi.get_parent().get_children():
+			if sib is MeshInstance3D and sib != gi and (sib as MeshInstance3D).visibility_range_end == 0.0:
+				(sib as MeshInstance3D).visibility_range_end = FAR_D
+		var px: = MeshInstance3D.new()
+		px.name = "AracVekil"
+		px.mesh = proxy_mesh(id, paint)
+		px.position = Vector3(0, -float(def(id)["gc"]) - 0.05, 0)
+		px.visibility_range_begin = FAR_D
+		px.visibility_range_begin_margin = 4.0
+		px.visibility_range_end = 170.0
+		px.visibility_range_end_margin = 10.0
+		px.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		gi.add_sibling(px)
+		n += 1
+	return n
+
+static func _in_car(n: Node) -> bool:
+	var p: = n.get_parent()
+	while p != null:
+		if p is Car:
+			return true
+		p = p.get_parent()
+	return false

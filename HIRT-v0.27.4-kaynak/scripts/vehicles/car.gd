@@ -75,6 +75,7 @@ var _far_shadow: = false
 ## v0.61.0: direksiyonla dönen simit, uzak LOD gövdesi ve oyuncu sürerken canlı gösterge paneli
 var _steer_wheel: MeshInstance3D
 var _far_mi: MeshInstance3D
+var _proxy_mi: MeshInstance3D   # v0.81.0: uzak kutu vekil
 var cockpit: CarCockpit
 var _cockpit_view: = false
 
@@ -610,11 +611,24 @@ func _build_visual() -> void :
 	far.set_surface_override_material(2, _tail_mat)
 	far.visibility_range_begin = CarModels.FAR_D if glb == "" else 90.0
 	far.visibility_range_begin_margin = 4.0
-	far.visibility_range_end = 170.0
-	far.visibility_range_end_margin = 10.0
+	# v0.81.0: "uzak" örgü hâlâ boya yüzeyinin tamamını taşıyor (~50 bin üçgen); 20 m daha ötede sade kutu vekile geçer
+	far.visibility_range_end = far.visibility_range_begin + 20.0
+	far.visibility_range_end_margin = 4.0
 	far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(far)
 	_far_mi = far
+	var px: = MeshInstance3D.new()
+	px.name = "AracVekil"
+	px.mesh = CarModels.proxy_mesh(model_id, Color(1, 1, 1) if model_id in ["polis", "zirhli", "ambulans"] else body_color)
+	px.position.y = -(float(d["gc"]) + 0.05)
+	px.visibility_range_begin = far.visibility_range_end
+	px.visibility_range_begin_margin = 4.0
+	px.visibility_range_end = 170.0
+	px.visibility_range_end_margin = 10.0
+	px.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	px.set_meta("vekil", true)
+	add_child(px)
+	_proxy_mi = px
 
 	var vis: = Node3D.new()
 	vis.name = "Gorsel"
@@ -707,6 +721,8 @@ func recolor(c: Color) -> void :
 	body_color = c
 	if _paint_mat:
 		_paint_mat.albedo_color = c
+	if _proxy_mi != null and model_id not in ["polis", "zirhli", "ambulans"]:
+		_proxy_mi.mesh = CarModels.proxy_mesh(model_id, c)
 
 
 var _ip_last: = Vector3.ZERO
@@ -721,6 +737,8 @@ func set_cockpit_view(on: bool) -> void:
 	_cockpit_view = on
 	if _far_mi != null:
 		_far_mi.visible = not on
+	if _proxy_mi != null:
+		_proxy_mi.visible = not on
 	if cockpit != null:
 		cockpit.set_view(on)
 

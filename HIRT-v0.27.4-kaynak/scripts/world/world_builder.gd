@@ -155,6 +155,8 @@ func _batch(mesh: Mesh, xform: Transform3D, mat: Material) -> void :
 		cls = "d"
 
 
+	if cls == "n":
+		_hlod_note(ab, xform, _mat_col(mat))
 	if mat.has_meta("vce") and not Engine.has_meta("zfight_audit"):
 		var em: StandardMaterial3D = mat
 		var ekey: = "vce@%s" % _chunk_key(xform.origin)
@@ -250,6 +252,10 @@ func prop(mesh: ArrayMesh, xform: Transform3D, collide: Vector3 = Vector3.ZERO, 
 		cls = "f"
 	elif maxf(ab.size.x, maxf(ab.size.y, ab.size.z)) < 0.7:
 		cls = "d"
+	if cls == "n" and mesh.get_surface_count() > 0:
+		var m0: Material = mesh.surface_get_material(0)
+		var pc: Color = _arr_avg_col(_surf_arrays(mesh, 0)) if m0 == Kit.vc_material() else _mat_col(m0)
+		_hlod_note(mesh.get_aabb(), xform, pc)
 	for si in mesh.get_surface_count():
 		var mat: Material = mesh.surface_get_material(si)
 		if mat == Kit.vc_material() or mat == Kit.emit_material():
@@ -391,6 +397,7 @@ func box(size: Vector3, center: Vector3, mat: Material, collide: bool = true, ya
 	if Engine.has_meta("zfight_audit"):
 		debug_boxes.append([size.x, size.y, size.z, center.x, center.y, center.z, yaw, mat.get_instance_id(), (mat as BaseMaterial3D).albedo_color.to_html() if mat is BaseMaterial3D else ""])
 	_batch(_box_mesh(size), xf, mat)
+	_occ_note(size, xf, mat)
 	if collide:
 		var cs: = CollisionShape3D.new()
 		var sh: = BoxShape3D.new()
@@ -639,6 +646,8 @@ func finalize() -> void :
 		var mi: = MeshInstance3D.new()
 		mi.mesh = mesh
 		match b["cls"]:
+			"n":
+				_hlod_detail(mi)
 			"f":
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			"d":
@@ -664,6 +673,9 @@ func finalize() -> void :
 		var mi2: = MeshInstance3D.new()
 		mi2.mesh = am
 		match vb["cls"]:
+			"n":
+				if not vb.get("emit", false):
+					_hlod_detail(mi2)
 			"f":
 				mi2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			"d":
@@ -675,6 +687,8 @@ func finalize() -> void :
 	_arr_cache.clear()
 	_surf_cache.clear()
 	_finalize_inst()
+	_finalize_hlod()
+	_finalize_occ()
 
 
 ## v0.29.0: dünya parça parça kurulur; her parçadan sonra yükleme ekranı güncellenir (pencere donmaz, çubuk akıcı ilerler)
@@ -2128,3 +2142,171 @@ func shopfront(x0: float, x1: float, zf: float, facing: float, title: String, co
 	l.distance_fade_begin = 35.0
 	l.distance_fade_length = 10.0
 	geo_root.add_child(l)
+
+
+# ====================================================================== v0.81.0: görüş optimizasyonu
+## Uzak ayrıntı (HLOD): dikey/büyük geometri (sınıf "n") her 100 m'lik parçada uzak mesafeden sonra çizilmez; yerine
+## o parçadaki büyük nesnelerin (duvar, bina gövdesi, çatı, direk…) yönlendirilmiş kutu vekilleri tek bir örgü olarak
+## (tek çizim çağrısı, malzemenin ortalama rengiyle, gölgesiz) çizilir — uzaktaki binalar "küp" olarak görünür.
+## Zemin/yol (sınıf "f") ve küçük ayrıntılar (sınıf "d", 60 m) kendi kurallarıyla kalır.
+## Engelleyiciler (occlusion): opak, büyük kutular (bina gövdesi, duvar ≥ 2,4 m) parça başına tek ArrayOccluder3D'de
+## birleşir; arkasında kalan nesneler çizilmez. Bakış dışı (kamera arkası) nesneler zaten Godot'nun görüş konisi
+## ayıklamasıyla çizilmez.
+const HLOD_MIN: = 2.0
+static var hlod_d: = 170.0
+var _hlod: Dictionary = {}        # parça → {v, n, c, i}
+var _hlod_details: Array = []     # ayrıntı örgüleri (visibility_range_end = hlod_d)
+var _hlod_proxies: Array = []     # vekil örgüler (visibility_range_begin = hlod_d)
+var _occ: Dictionary = {}         # parça → {v, i}
+var _mat_cols: Dictionary = {}
+
+func _mat_col(mat: Material) -> Color:
+	if mat == null:
+		return Color(0.6, 0.6, 0.6)
+	var id: = mat.get_instance_id()
+	if _mat_cols.has(id):
+		return _mat_cols[id]
+	var c: = Color(0.62, 0.6, 0.57)
+	if mat is BaseMaterial3D:
+		var bm: BaseMaterial3D = mat
+		c = bm.albedo_color
+		if bm.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or c.a < 0.95:
+			c = Color(0, 0, 0, 0)   # saydam (cam): vekil yok
+		elif bm.albedo_texture != null:
+			var img: Image = bm.albedo_texture.get_image()
+			if img != null:
+				img = img.duplicate()
+				if img.is_compressed():
+					img.decompress()
+				img.resize(1, 1, Image.INTERPOLATE_BILINEAR)
+				var tc: = img.get_pixel(0, 0)
+				c = Color(c.r * tc.r, c.g * tc.g, c.b * tc.b, 1.0)
+	_mat_cols[id] = c
+	return c
+
+func _arr_avg_col(arr: Array) -> Color:
+	var cs = arr[Mesh.ARRAY_COLOR]
+	if cs == null or (cs as PackedColorArray).is_empty():
+		return Color(0.6, 0.6, 0.6)
+	var pc: PackedColorArray = cs
+	var acc: = Color(0, 0, 0, 0)
+	var step: = maxi(1, pc.size() / 64)
+	var n: = 0
+	for k in range(0, pc.size(), step):
+		acc += pc[k]
+		n += 1
+	return Color(acc.r / n, acc.g / n, acc.b / n, 1.0)
+
+const _BOX_FACES: = [[0, 1, 3, 2, Vector3(-1, 0, 0)], [4, 6, 7, 5, Vector3(1, 0, 0)], [0, 4, 5, 1, Vector3(0, -1, 0)],
+	[2, 3, 7, 6, Vector3(0, 1, 0)], [0, 2, 6, 4, Vector3(0, 0, -1)], [1, 5, 7, 3, Vector3(0, 0, 1)]]
+
+func _hlod_note(ab: AABB, xform: Transform3D, col: Color) -> void:
+	if col.a < 0.5 or Engine.has_meta("zfight_audit"):
+		return
+	var wsz: = (xform.basis * ab.size).abs()
+	if maxf(wsz.x, maxf(wsz.y, wsz.z)) < HLOD_MIN:
+		return
+	var key: = _chunk_key(xform.origin)
+	if not _hlod.has(key):
+		_hlod[key] = {"v": PackedVector3Array(), "n": PackedVector3Array(), "c": PackedColorArray(), "i": PackedInt32Array()}
+	var b: Dictionary = _hlod[key]
+	var v: PackedVector3Array = b["v"]
+	var nn: PackedVector3Array = b["n"]
+	var cc: PackedColorArray = b["c"]
+	var ii: PackedInt32Array = b["i"]
+	var corners: = []
+	for k in 8:
+		corners.append(xform * (ab.position + Vector3(ab.size.x if k & 4 else 0.0, ab.size.y if k & 2 else 0.0, ab.size.z if k & 1 else 0.0)))
+	var nb: = xform.basis.inverse().transposed()
+	col.a = 1.0
+	for f in _BOX_FACES:
+		var nrm: Vector3 = (nb * (f[4] as Vector3)).normalized()
+		if nrm.y < -0.5:
+			continue   # alt yüz görünmez
+		var base: = v.size()
+		for q in 4:
+			v.append(corners[f[q]])
+			nn.append(nrm)
+			cc.append(col)
+		ii.append_array([base, base + 2, base + 1, base, base + 3, base + 2])   # Godot: saat yönü ön yüz
+	b["v"] = v
+	b["n"] = nn
+	b["c"] = cc
+	b["i"] = ii
+
+func _hlod_detail(mi: GeometryInstance3D) -> void:
+	mi.visibility_range_end = hlod_d
+	mi.visibility_range_end_margin = 12.0
+	_hlod_details.append(mi)
+
+func _finalize_hlod() -> void:
+	for key in _hlod:
+		var b: Dictionary = _hlod[key]
+		if (b["v"] as PackedVector3Array).is_empty():
+			continue
+		var arrays: = []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = b["v"]
+		arrays[Mesh.ARRAY_NORMAL] = b["n"]
+		arrays[Mesh.ARRAY_COLOR] = b["c"]
+		var u2: = PackedVector2Array()
+		u2.resize((b["v"] as PackedVector3Array).size())
+		u2.fill(Vector2(0.9, 0.0))
+		arrays[Mesh.ARRAY_TEX_UV2] = u2
+		arrays[Mesh.ARRAY_INDEX] = b["i"]
+		var am: = ArrayMesh.new()
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		am.surface_set_material(0, _vc_mat())
+		var mi: = MeshInstance3D.new()
+		mi.name = "UzakVekil_" + str(key)
+		mi.mesh = am
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.visibility_range_begin = hlod_d
+		mi.visibility_range_begin_margin = 12.0
+		geo_root.add_child(mi)
+		_hlod_proxies.append(mi)
+	_hlod.clear()
+
+## görüş mesafesi ayarı değişince (Ayarlar → Görüş mesafesi)
+func set_hlod_distance(d: float) -> void:
+	hlod_d = d
+	for mi in _hlod_details:
+		if is_instance_valid(mi):
+			mi.visibility_range_end = d
+	for mi in _hlod_proxies:
+		if is_instance_valid(mi):
+			mi.visibility_range_begin = d
+
+func _occ_note(size: Vector3, xf: Transform3D, mat: Material) -> void:
+	if size.y < 2.4 or maxf(size.x, size.z) < 2.5 or minf(size.x, size.z) < 0.1 or Engine.has_meta("zfight_audit"):
+		return
+	if not (mat is BaseMaterial3D) or (mat as BaseMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or (mat as BaseMaterial3D).albedo_color.a < 0.99:
+		return
+	var key: = _chunk_key(xf.origin)
+	if not _occ.has(key):
+		_occ[key] = {"v": PackedVector3Array(), "i": PackedInt32Array()}
+	var b: Dictionary = _occ[key]
+	var v: PackedVector3Array = b["v"]
+	var ii: PackedInt32Array = b["i"]
+	# kenarlardan 5 cm içeri: görünen kenar asla yanlışlıkla örtülmesin
+	var hs: = Vector3(maxf(0.02, size.x * 0.5 - 0.05), maxf(0.02, size.y * 0.5 - 0.05), maxf(0.02, size.z * 0.5 - 0.05))
+	var base: = v.size()
+	for k in 8:
+		v.append(xf * Vector3(hs.x if k & 4 else -hs.x, hs.y if k & 2 else -hs.y, hs.z if k & 1 else -hs.z))
+	for f in _BOX_FACES:
+		ii.append_array([base + f[0], base + f[1], base + f[2], base + f[0], base + f[2], base + f[3]])
+	b["v"] = v
+	b["i"] = ii
+
+func _finalize_occ() -> void:
+	for key in _occ:
+		var b: Dictionary = _occ[key]
+		if (b["v"] as PackedVector3Array).is_empty():
+			continue
+		var ao: = ArrayOccluder3D.new()
+		ao.set_arrays(b["v"], b["i"])
+		var oi: = OccluderInstance3D.new()
+		oi.name = "Engel_" + str(key)
+		oi.occluder = ao
+		geo_root.add_child(oi)
+	_occ.clear()
