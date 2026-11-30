@@ -980,17 +980,23 @@ static func _pitch(w, r: Rect2, seed_v: int) -> void:
 	_club_model(w, "top_filesi", c + Vector3(-9.6, 0.1, hz + 1.2), 0.0, kc)
 	_club_model(w, "mini_kale", c + Vector3(9.8, 0.1, hz + 1.5), PI, kc)
 	_club_model(w, "skor_tabelasi", c + Vector3(hx + 1.9, 0.0, -2.0), PI * 0.5, kc)
-	w.label(str(club["tesis"]) if cr[1] == "ana" else "%s ANTRENMAN SAHASI" % club["kisa"], c + Vector3(0, 2.15, hz + 0.06), 30, Color(1, 1, 1), 0.0, 6)
+	# v0.82.0: tabela iki yüzlü — dışarıya ve sahaya bakan iki ayrı yazı; armalar tek yüzlü (arkadan ayna görüntüsü olmaz)
+	var tname: String = str(club["tesis"]) if cr[1] == "ana" else "%s ANTRENMAN SAHASI" % club["kisa"]
+	w.label(tname, c + Vector3(0, 2.15, hz + 0.06), 30, Color(1, 1, 1), 0.0, 6)
+	w.label(tname, c + Vector3(0, 2.15, hz - 0.02), 30, Color(1, 1, 1), PI, 6)
 	w.box(Vector3(6.6, 0.62, 0.06), c + Vector3(0, 2.15, hz + 0.02), Tex.color_mat(kc, 0.5), false)
 	w.box(Vector3(6.7, 0.06, 0.08), c + Vector3(0, 2.49, hz + 0.02), Tex.color_mat(club["ev"][1], 0.4), false)
 	for s in [-1.0, 1.0]:
 		w.box(Vector3(0.08, 2.4, 0.08), c + Vector3(s * 3.2, 1.2, hz + 0.02), M("iron"), false)
-		var crest: = Sprite3D.new()
-		crest.texture = load("res://assets/models/kulup/arma_%s.png" % club["id"])
-		crest.pixel_size = 0.0034
-		crest.position = w.fp(c + Vector3(s * 3.75, 2.2, hz + 0.07))
-		crest.visibility_range_end = 60.0
-		w.geo_root.add_child(crest)
+		for side in [1.0, -1.0]:
+			var crest: = Sprite3D.new()
+			crest.texture = load("res://assets/models/kulup/arma_%s.png" % club["id"])
+			crest.pixel_size = 0.0034
+			crest.double_sided = false
+			crest.position = w.fp(c + Vector3(s * 3.75, 2.2, hz + 0.02 + side * 0.05))
+			crest.rotation.y = w.fyaw(0.0 if side > 0.0 else PI)
+			crest.visibility_range_end = 60.0
+			w.geo_root.add_child(crest)
 	for k in 4:
 		_lamp(w, c + Vector3((k % 2 * 2 - 1) * (hx + 0.8), 0, (k / 2 * 2 - 1) * (hz - 1.0)), Vector3(-(k % 2 * 2 - 1), 0, 0))
 	# v0.80.0: kulübün ana sahasının yanında kulüp evi (kantin, soyunma, taktik, başkan ve teknik direktör odaları)
