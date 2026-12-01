@@ -162,6 +162,10 @@ func _physics_process(delta: float) -> void :
 		velocity = Vector3.ZERO
 		main.gym.physics(delta)
 		return
+	# v0.85.0: rıhtıma/iskeleye tırmanma animasyonu sürüyor
+	if not _climb.is_empty():
+		_climb_tick(delta)
+		return
 	# v0.84.0: denizde yüzme
 	if Sea.in_water(global_position) or (swimming and global_position.y < Sea.Y - 0.95 and global_position.x > Sea.MIN_X - 1.0):
 		_swim(delta)
@@ -287,16 +291,141 @@ func _swim(delta: float) -> void:
 	model.swimming = true
 	model.swim_speed = hv.length()
 	var fwd: = Vector3(sin(model.rotation.y), 0, cos(model.rotation.y))
-	var off: = -fwd * 0.75 * mv
-	model.position.x = lerpf(model.position.x, off.x, minf(1.0, delta * 5.0))
-	model.position.z = lerpf(model.position.z, off.z, minf(1.0, delta * 5.0))
 	model.animate(0.0, delta)
+	if Input.is_action_just_pressed("jump") and not frozen and not down:
+		try_climb()
 	if main and main.get("cam"):
 		main.cam.swim_lift = 1.0
 	_step_d += hv.length() * delta
 	if _step_d > 1.6:
 		_step_d = 0.0
 		Sfx.play_at("impact", global_position + fwd, get_parent(), -18.0, randf_range(0.35, 0.5))
+
+# ------------------------------------------------------------------ v0.85.0: sudan duvara tırmanma
+## Yüzerken önünde rıhtım/iskele kenarı varsa (su üstünde 0,5–1,9 m) Boşluk ile tırmanılır:
+## uzanıp kenarı yakala → ayaklar duvarda asıl → kollarla çek → dizi kenara at, it → kenarda doğrul →
+## (korkuluk varsa) ellerle korkuluğa dayanıp bacakları üstünden aşırarak karşıya atla → yere in, toparlan.
+var _climb: Dictionary = {}
+
+func _ray(from: Vector3, to: Vector3) -> Dictionary:
+	var q: = PhysicsRayQueryParameters3D.create(from, to, collision_mask, [get_rid()])
+	return get_world_3d().direct_space_state.intersect_ray(q)
+
+func try_climb() -> bool:
+	var fwd: = Vector3(sin(model.rotation.y), 0, cos(model.rotation.y))
+	var dirs: = [fwd]
+	if lock_target == null:
+		var cf: = Vector3(-sin(cam_yaw), 0, -cos(cam_yaw))
+		dirs.append(cf)
+	for d in dirs:
+		var o: = Vector3(global_position.x, Sea.Y - 0.1, global_position.z)
+		var hit: = _ray(o, o + d * 1.6)
+		if hit.is_empty():
+			continue
+		var n: Vector3 = hit["normal"]
+		n.y = 0.0
+		if n.length() < 0.7:
+			continue
+		n = n.normalized()
+		var face: Vector3 = hit["position"]
+		# kenarın üstü: içeriden aşağı ışın
+		var top_hit: = _ray(face - n * 0.3 + Vector3(0, 3.0, 0), face - n * 0.3 + Vector3(0, Sea.Y - 0.5, 0))
+		if top_hit.is_empty():
+			continue
+		var top: float = (top_hit["position"] as Vector3).y
+		if top < Sea.Y + 0.5 or top > Sea.Y + 1.9:
+			continue
+		var stand: = Vector3(face.x, top, face.z) - n * 0.32
+		# korkuluk var mı (kenarın 0,3–1,4 m içerisinde, diz-bel hizasında engel)
+		var rail_hit: = _ray(stand + Vector3(0, 0.75, 0), stand + Vector3(0, 0.75, 0) - n * 1.4)
+		var land: = stand - n * 0.7
+		var rail: = not rail_hit.is_empty()
+		if rail:
+			land = (rail_hit["position"] as Vector3) - n * 0.9
+			land.y = top
+		var g: = _ray(land + Vector3(0, 2.0, 0), land + Vector3(0, -3.0, 0))
+		if not g.is_empty():
+			land.y = (g["position"] as Vector3).y
+		elif rail:
+			continue
+		var start: = Vector3(face.x, global_position.y, face.z) + n * 0.42
+		_climb = {"t": 0.0, "n": n, "top": top, "rail": rail, "rail_p": (rail_hit["position"] as Vector3) if rail else Vector3.ZERO,
+			"p": [start, Vector3(start.x, top - 2.0, start.z), face + n * 0.26 + Vector3(0, top - 1.32 - face.y, 0),
+				face + n * 0.2 + Vector3(0, top - 0.9 - face.y, 0), face - n * 0.1 + Vector3(0, top - 0.4 - face.y, 0), stand]}
+		if rail:
+			var rp: Vector3 = _climb["rail_p"]
+			(_climb["p"] as Array).append(Vector3(rp.x, top + 0.42, rp.z))
+			(_climb["p"] as Array).append(land)
+			(_climb["p"] as Array).append(land)
+			_climb["k"] = [0.0, 0.38, 0.85, 1.2, 1.55, 1.9, 2.25, 2.6, 3.0]
+		else:
+			(_climb["p"] as Array).append(stand - n * 0.05)
+			_climb["k"] = [0.0, 0.38, 0.85, 1.2, 1.55, 1.9, 2.25]
+		velocity = Vector3.ZERO
+		model.rotation.y = atan2(-n.x, -n.z)
+		model.swimming = false
+		model.ext_pose = true
+		collision_layer_saved = collision_layer
+		Sfx.play_at("impact", global_position, get_parent(), -10.0, 0.5)
+		return true
+	return false
+
+var collision_layer_saved: = 1
+
+## tırmanma pozları (zaman anahtarlarıyla eşleşir)
+const CLIMB_POSES: = [
+	{"sl": Vector3(-2.55, 0, -0.25), "sr": Vector3(-2.55, 0, 0.25), "el": Vector3(-0.35, 0, 0), "er": Vector3(-0.35, 0, 0), "hl": Vector3(-0.3, 0, -0.05), "hr": Vector3(-0.3, 0, 0.05), "kl": Vector3(0.5, 0, 0), "kr": Vector3(0.5, 0, 0), "torso": Vector3(0.05, 0, 0), "head": Vector3(-0.25, 0, 0), "rx": 0.0, "grip": 0.4},
+	{"sl": Vector3(-2.95, 0, -0.2), "sr": Vector3(-2.95, 0, 0.2), "el": Vector3(-0.12, 0, 0), "er": Vector3(-0.12, 0, 0), "hl": Vector3(-0.75, 0, -0.08), "hr": Vector3(-0.6, 0, 0.08), "kl": Vector3(1.25, 0, 0), "kr": Vector3(1.0, 0, 0), "torso": Vector3(0.12, 0, 0), "head": Vector3(-0.35, 0, 0), "rx": 0.05, "grip": 0.95},
+	{"sl": Vector3(-1.35, 0, -0.42), "sr": Vector3(-1.35, 0, 0.42), "el": Vector3(-2.05, 0, 0), "er": Vector3(-2.05, 0, 0), "hl": Vector3(-0.45, 0, -0.05), "hr": Vector3(-0.3, 0, 0.05), "kl": Vector3(0.95, 0, 0), "kr": Vector3(0.7, 0, 0), "torso": Vector3(0.38, 0, 0), "head": Vector3(0.05, 0, 0), "rx": 0.18, "grip": 0.95},
+	{"sl": Vector3(0.05, 0, -0.38), "sr": Vector3(0.05, 0, 0.38), "el": Vector3(-0.55, 0, 0), "er": Vector3(-0.55, 0, 0), "hl": Vector3(-0.2, 0, -0.05), "hr": Vector3(-0.35, 0, 0.05), "kl": Vector3(0.4, 0, 0), "kr": Vector3(0.6, 0, 0), "torso": Vector3(0.62, 0, 0), "head": Vector3(0.2, 0, 0), "rx": 0.1, "grip": 0.9},
+	{"sl": Vector3(-0.15, 0, -0.3), "sr": Vector3(-0.15, 0, 0.3), "el": Vector3(-0.2, 0, 0), "er": Vector3(-0.2, 0, 0), "hl": Vector3(0.15, 0, -0.05), "hr": Vector3(-1.85, 0, 0.1), "kl": Vector3(0.35, 0, 0), "kr": Vector3(2.25, 0, 0), "torso": Vector3(0.45, 0, 0), "head": Vector3(0.1, 0, 0), "rx": 0.1, "grip": 0.8},
+	{"sl": Vector3(0.05, 0, -0.12), "sr": Vector3(0.05, 0, 0.12), "el": Vector3(-0.25, 0, 0), "er": Vector3(-0.25, 0, 0), "hl": Vector3(-0.05, 0, 0), "hr": Vector3(-0.05, 0, 0), "kl": Vector3(0.08, 0, 0), "kr": Vector3(0.08, 0, 0), "torso": Vector3(0.08, 0, 0), "head": Vector3(0.0, 0, 0), "rx": 0.0, "grip": 0.3},
+	{"sl": Vector3(-0.85, 0, -0.18), "sr": Vector3(-0.85, 0, 0.18), "el": Vector3(-0.45, 0, 0), "er": Vector3(-0.45, 0, 0), "hl": Vector3(-1.45, 0, -0.12), "hr": Vector3(-1.35, 0, 0.12), "kl": Vector3(1.85, 0, 0), "kr": Vector3(1.75, 0, 0), "torso": Vector3(0.5, 0, 0), "head": Vector3(0.1, 0, 0), "rx": 0.08, "grip": 0.95},
+	{"sl": Vector3(-0.45, 0, -0.45), "sr": Vector3(-0.45, 0, 0.45), "el": Vector3(-0.65, 0, 0), "er": Vector3(-0.65, 0, 0), "hl": Vector3(-0.7, 0, -0.06), "hr": Vector3(-0.7, 0, 0.06), "kl": Vector3(1.1, 0, 0), "kr": Vector3(1.1, 0, 0), "torso": Vector3(0.3, 0, 0), "head": Vector3(0.05, 0, 0), "rx": 0.0, "grip": 0.4},
+	{"sl": Vector3(0.0, 0, -0.1), "sr": Vector3(0.0, 0, 0.1), "el": Vector3(-0.15, 0, 0), "er": Vector3(-0.15, 0, 0), "hl": Vector3(0.0, 0, 0), "hr": Vector3(0.0, 0, 0), "kl": Vector3(0.0, 0, 0), "kr": Vector3(0.0, 0, 0), "torso": Vector3(0.0, 0, 0), "head": Vector3(0.0, 0, 0), "rx": 0.0, "grip": 0.25}]
+## korkuluksuz tırmanmada kullanılan poz sırası (son iki poz atlanır)
+const CLIMB_ORDER_NORAIL: = [0, 1, 2, 3, 4, 5, 8]
+
+func _climb_tick(delta: float) -> void:
+	_climb["t"] = float(_climb["t"]) + delta
+	var t: float = _climb["t"]
+	var ks: Array = _climb["k"]
+	var ps: Array = _climb["p"]
+	var order: Array = range(9) if _climb["rail"] else CLIMB_ORDER_NORAIL
+	var seg: = 0
+	while seg < ks.size() - 2 and t > float(ks[seg + 1]):
+		seg += 1
+	var u: = clampf((t - float(ks[seg])) / maxf(0.001, float(ks[seg + 1]) - float(ks[seg])), 0.0, 1.0)
+	var e: = u * u * (3.0 - 2.0 * u)
+	var a: Vector3 = ps[seg]
+	var b: Vector3 = ps[mini(seg + 1, ps.size() - 1)]
+	var pos: = a.lerp(b, e)
+	# korkuluk aşarken ve inişte yay şeklinde yörünge
+	if _climb["rail"] and seg >= 6:
+		pos.y += sin(e * PI) * (0.25 if seg == 6 else 0.12)
+	global_position = pos
+	velocity = Vector3.ZERO
+	var pa: Dictionary = CLIMB_POSES[order[seg]]
+	var pb: Dictionary = CLIMB_POSES[order[mini(seg + 1, order.size() - 1)]]
+	var pose: = {}
+	for key in pa:
+		if pa[key] is Vector3:
+			pose[key] = (pa[key] as Vector3).lerp(pb[key], e)
+		else:
+			pose[key] = lerpf(float(pa[key]), float(pb[key]), e)
+	pose["py"] = 0.0
+	model.apply_pose(pose)
+	model.rotation.y = atan2(-(_climb["n"] as Vector3).x, -(_climb["n"] as Vector3).z)
+	if main and main.get("cam"):
+		main.cam.swim_lift = lerpf(1.0, 0.0, clampf(t / 1.6, 0.0, 1.0))
+	if seg == 2 and u < delta * 3.0:
+		Sfx.play_at("step", global_position, get_parent(), -8.0, 0.7)
+	if t >= float(ks[ks.size() - 1]):
+		global_position = ps[ps.size() - 1] + Vector3(0, 0.05, 0)
+		_climb = {}
+		model.ext_pose = false
+		end_swim()
+		reset_physics_interpolation()
 
 func end_swim() -> void:
 	swimming = false

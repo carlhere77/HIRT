@@ -2536,49 +2536,134 @@ func _update_hand_rigs(delta: float) -> void:
 		if int(rl.get("mid2", -1)) >= 0:
 			_tesbih.global_position = HandRig.bone_world(rl, int(rl["mid2"]))
 
-# ------------------------------------------------------------------ v0.84.0: yüzme (serbest stil kulaç / su üstünde durma)
+# ------------------------------------------------------------------ v0.85.0: yüzme (yeniden) ve dış poz (tırmanma)
+## Serbest stil (kulaç) bir kol döngüsünde dört evre: uzanma/giriş → yakalama-çekiş (dirsek yüksek, el gövdenin altından
+## kalçaya) → itiş → suyun üstünden toparlanma (dirsek yukarıda, ön kol sarkık, kol yana açık). Sol kol yarım döngü geride.
+## Gövde omurga ekseninde çekiş yapan kola doğru ±30° yuvarlanır; her iki döngüde bir sağa dönüp nefes alır.
+## Bacaklar altı vuruşlu çırpma (dizden hafif kırık). Durunca dik pozisyonda: kollar yanlarda sekiz çizer (sculling),
+## bacaklar "yumurta çırpıcı" çevirir. İki poz hıza göre yumuşakça karışır. Gövde kalçadan döner, kalça su hizasında kalır.
 var swimming: = false
 var swim_speed: = 0.0
 var _swim_ph: = 0.0
+var _swim_w: = 0.0      # 0 dik (su üstünde durma) … 1 kulaç
+var _swim_in: = 0.0     # suya giriş geçişi
+var ext_pose: = false   # true: eklemleri dışarıdan (oyuncu tırmanma animasyonu) sürülür
+
+static func _ease(x: float) -> float:
+	x = clampf(x, 0.0, 1.0)
+	return x * x * (3.0 - 2.0 * x)
+
+## tek kolun kulaç pozu: a ∈ [0,1) döngü evresi; side +1 sağ, −1 sol → [omuz, dirsek]
+static func _crawl_arm(a: float, side: float) -> Array:
+	var sx: = 0.0
+	var sz: = 0.0
+	var ex: = 0.0
+	var sy: = 0.0
+	if a < 0.12:
+		# uzanma: kol başın önünde dümdüz, hafif içe
+		var t: = a / 0.12
+		sx = -PI + 0.05
+		sz = side * lerpf(0.05, 0.1, t)
+		ex = -0.08
+	elif a < 0.5:
+		# yakalama ve çekiş: dirsek yüksek, el göğsün altından kalçaya
+		var t: = _ease((a - 0.12) / 0.38)
+		sx = lerpf(-PI + 0.05, -0.15, t)
+		sz = side * (0.1 + sin(t * PI) * 0.12)
+		sy = -side * sin(t * PI) * 0.45
+		ex = -0.08 - sin(t * PI) * 1.35
+	elif a < 0.6:
+		# itiş ve çıkış: el kalçanın yanından sudan çıkar
+		var t: = (a - 0.5) / 0.1
+		sx = lerpf(-0.15, 0.25, t)
+		sz = side * lerpf(0.22, 0.45, t)
+		ex = lerpf(-0.1, -0.6, t)
+	else:
+		# toparlanma: kol yana açık, dirsek yukarıda, ön kol sarkık; baş üstüne taşınır
+		var t: = _ease((a - 0.6) / 0.4)
+		sx = lerpf(0.25, PI - 0.05, t)
+		sz = side * (0.45 + sin(t * PI) * 0.95 - t * 0.35)
+		sy = side * sin(t * PI) * 0.7
+		ex = lerpf(-0.6, -0.1, t) - sin(t * PI) * 1.55
+	return [Vector3(sx, sy, sz), Vector3(ex, 0, 0)]
 
 func _animate_swim(delta: float, k: float) -> void:
 	var mv: = clampf(swim_speed / 3.0, 0.0, 1.0)
-	rotation.x = lerpf(rotation.x, lerpf(0.28, 1.36, mv), minf(1.0, delta * 4.0))
-	position.y = lerpf(position.y, lerpf(0.0, 1.05, mv), minf(1.0, delta * 4.0))
-	_swim_ph += delta * lerpf(2.0, 5.2, mv)
-	var a: = fposmod(_swim_ph, TAU)
-	if mv > 0.12:
-		# kollar: sürekli dairesel kulaç (biri öne uzanırken diğeri gövdenin altından çeker)
-		_sh_r.rotation = Vector3(-a, 0.0, 0.14)
-		_sh_l.rotation = Vector3(-fposmod(a + PI, TAU), 0.0, -0.14)
-		_el_r.rotation = Vector3(-0.25 - 0.9 * maxf(0.0, sin(a)), 0, 0)
-		_el_l.rotation = Vector3(-0.25 - 0.9 * maxf(0.0, sin(a + PI)), 0, 0)
-		var kick: = sin(_swim_ph * 2.0) * 0.38
-		_approach(_hip_l, Vector3(kick - 0.05, 0, 0), k)
-		_approach(_hip_r, Vector3(-kick - 0.05, 0, 0), k)
-		_approach(_kn_l, Vector3(0.18 + maxf(0.0, kick) * 0.4, 0, 0), k)
-		_approach(_kn_r, Vector3(0.18 + maxf(0.0, -kick) * 0.4, 0, 0), k)
-		if _torso:
-			_torso.rotation.y = lerpf(_torso.rotation.y, sin(a) * 0.3, k)
-		if _head:
-			_head.rotation.x = lerpf(_head.rotation.x, -0.6, k)
-			_head.rotation.y = lerpf(_head.rotation.y, sin(a) * 0.25, k)
+	_swim_w = move_toward(_swim_w, 1.0 if swim_speed > 0.45 else 0.0, delta * 1.6)
+	var w: = _ease(_swim_w)
+	_swim_in = minf(1.0, _swim_in + delta * 2.5)
+	var rate: = lerpf(0.55, 0.95, mv)          # döngü/sn
+	_swim_ph += delta * lerpf(0.7, rate, w)
+	var ar: = fposmod(_swim_ph, 1.0)
+	var al: = fposmod(_swim_ph + 0.5, 1.0)
+	# --- gövde yönü: kalça sabit kalacak şekilde kalçadan döndür
+	var pitch: = lerpf(0.03 + sin(_swim_ph * TAU * 0.7) * 0.025, 1.42 + sin(_swim_ph * TAU * 2.0) * 0.03, w)
+	rotation.x = lerpf(rotation.x, pitch, minf(1.0, delta * 6.0))
+	var tread_y: = -0.12 + sin(_swim_ph * TAU * 0.7) * 0.04
+	var prone_y: = 1.2 - 0.93 * cos(rotation.x)
+	var fwd: = Vector3(sin(rotation.y), 0, cos(rotation.y))
+	var p: = -fwd * (0.93 * sin(rotation.x))
+	position = position.lerp(Vector3(p.x, lerpf(tread_y, prone_y, w), p.z), minf(1.0, delta * 8.0))
+	# --- kulaç pozu
+	var r_arm: = _crawl_arm(ar, 1.0)
+	var l_arm: = _crawl_arm(al, -1.0)
+	var roll: = sin((ar + 0.18) * TAU) * 0.55
+	var breathe: = int(floor(_swim_ph)) % 2 == 0 and ar > 0.55 and ar < 0.95
+	var head_turn: = sin(clampf((ar - 0.55) / 0.4, 0.0, 1.0) * PI) * 1.05 if breathe else 0.0
+	var kick: = sin(_swim_ph * TAU * 3.0)
+	var c_hl: = Vector3(-0.08 + kick * 0.26, 0, -0.03)
+	var c_hr: = Vector3(-0.08 - kick * 0.26, 0, 0.03)
+	var c_kl: = Vector3(0.12 + maxf(0.0, -kick) * 0.45, 0, 0)
+	var c_kr: = Vector3(0.12 + maxf(0.0, kick) * 0.45, 0, 0)
+	# --- su üstünde durma pozu (sculling + yumurta çırpıcı)
+	var sc: = _swim_ph * TAU * 1.3
+	var t_sr: = Vector3(-0.3 + sin(sc) * 0.12, sin(sc) * 0.5, 1.12)
+	var t_sl: = Vector3(-0.3 + sin(sc) * 0.12, -sin(sc) * 0.5, -1.12)
+	var t_e: = Vector3(-0.5, 0, 0)
+	var eb: = _swim_ph * TAU * 1.1
+	var t_hl: = Vector3(-0.45 + sin(eb) * 0.22, 0.3 * cos(eb), -0.22)
+	var t_hr: = Vector3(-0.45 - sin(eb) * 0.22, -0.3 * cos(eb), 0.22)
+	var t_kl: = Vector3(0.95 + cos(eb) * 0.3, 0, 0)
+	var t_kr: = Vector3(0.95 - cos(eb) * 0.3, 0, 0)
+	# --- karıştır (omuz açısı sarmalı: lerp_angle)
+	var b: = minf(1.0, _swim_in)
+	_set_rot(_sh_r, Vector3(lerp_angle(t_sr.x, r_arm[0].x, w), lerpf(t_sr.y, r_arm[0].y, w), lerpf(t_sr.z, r_arm[0].z, w)), b)
+	_set_rot(_sh_l, Vector3(lerp_angle(t_sl.x, l_arm[0].x, w), lerpf(t_sl.y, l_arm[0].y, w), lerpf(t_sl.z, l_arm[0].z, w)), b)
+	_set_rot(_el_r, t_e.lerp(r_arm[1], w), b)
+	_set_rot(_el_l, t_e.lerp(l_arm[1], w), b)
+	_set_rot(_hip_l, t_hl.lerp(c_hl, w), b)
+	_set_rot(_hip_r, t_hr.lerp(c_hr, w), b)
+	_set_rot(_kn_l, t_kl.lerp(c_kl, w), b)
+	_set_rot(_kn_r, t_kr.lerp(c_kr, w), b)
+	if _torso:
+		_set_rot(_torso, Vector3(lerpf(0.05, -0.04, w), roll * w, 0.0), b)
+	if _head:
+		# kulaçta yüz aşağı (su hizasında), nefeste yana; dururken baş dik
+		_set_rot(_head, Vector3(lerpf(-0.05, -0.35, w), head_turn * w, 0.0), b)
+	_grip["l"] = lerpf(0.35, 0.15, w)
+	_grip["r"] = lerpf(0.35, 0.15, w)
+
+func _set_rot(n: Node3D, r: Vector3, b: float) -> void:
+	if n == null:
+		return
+	if b >= 1.0:
+		n.rotation = r
 	else:
-		# su üstünde durma: kollar yanlarda sallanır, bacaklar bisiklet çevirir
-		var sc: = sin(_swim_ph * 1.6)
-		_approach(_sh_r, Vector3(-0.55, 0.0, 0.75 + sc * 0.35), k)
-		_approach(_sh_l, Vector3(-0.55, 0.0, -0.75 - sc * 0.35), k)
-		_approach(_el_r, Vector3(-0.5, 0, 0), k)
-		_approach(_el_l, Vector3(-0.5, 0, 0), k)
-		_approach(_hip_l, Vector3(-0.35 + sin(_swim_ph) * 0.35, 0, 0), k)
-		_approach(_hip_r, Vector3(-0.35 - sin(_swim_ph) * 0.35, 0, 0), k)
-		_approach(_kn_l, Vector3(0.6 + cos(_swim_ph) * 0.3, 0, 0), k)
-		_approach(_kn_r, Vector3(0.6 - cos(_swim_ph) * 0.3, 0, 0), k)
-		if _torso:
-			_torso.rotation.y = lerpf(_torso.rotation.y, 0.0, k)
-		if _head:
-			_head.rotation.x = lerpf(_head.rotation.x, -0.15, k)
-			_head.rotation.y = lerpf(_head.rotation.y, 0.0, k)
+		n.rotation = Vector3(lerp_angle(n.rotation.x, r.x, b), lerp_angle(n.rotation.y, r.y, b), lerp_angle(n.rotation.z, r.z, b))
+
+## dış poz: {"sl","sr","el","er","hl","hr","kl","kr","torso","head": Vector3, "rx": float, "py": float}
+func apply_pose(d: Dictionary) -> void:
+	var map: = {"sl": _sh_l, "sr": _sh_r, "el": _el_l, "er": _el_r, "hl": _hip_l, "hr": _hip_r, "kl": _kn_l, "kr": _kn_r, "torso": _torso, "head": _head}
+	for key in map:
+		if d.has(key) and map[key] != null:
+			(map[key] as Node3D).rotation = d[key]
+	if d.has("rx"):
+		rotation.x = d["rx"]
+	if d.has("py"):
+		position = Vector3(0, d["py"], 0)
+	if d.has("grip"):
+		_grip["l"] = d["grip"]
+		_grip["r"] = d["grip"]
 
 func animate(speed: float, delta: float, airborne: bool = false) -> void :
 	if _hip_l == null:
@@ -2590,9 +2675,12 @@ func animate(speed: float, delta: float, airborne: bool = false) -> void :
 	var k: = minf(1.0, delta * 14.0)
 	_animate_face(delta)
 	_update_hands(delta)
+	if ext_pose:
+		return
 	if swimming:
 		_animate_swim(delta, k)
 		return
+	_swim_in = 0.0
 	if pose == "bed":
 
 		rotation.x = lerpf(rotation.x, - PI * 0.5, minf(1.0, delta * 7.0))

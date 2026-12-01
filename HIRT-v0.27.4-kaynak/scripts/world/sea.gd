@@ -325,11 +325,10 @@ static func _rock_mesh(seed_v: int) -> ArrayMesh:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
 	for i in idx:
-		st.set_color(cols[i])
 		st.add_vertex(vs[i])
 	st.generate_normals()
 	var m: = StandardMaterial3D.new()
-	m.vertex_color_use_as_albedo = true
+	m.albedo_color = Color(0.2, 0.19, 0.17) if seed_v != 2 else Color(0.25, 0.23, 0.2)
 	m.roughness = 0.92
 	var am: = st.commit()
 	am.surface_set_material(0, m)
