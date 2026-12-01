@@ -79,7 +79,7 @@ void fragment() {
 	if (wpos.x < min_x) { discard; }
 	if (!waves && near_half > 0.0) {
 		vec2 d = abs(wpos.xz - near_center);
-		if (max(d.x, d.y) < near_half - 6.0) { discard; }
+		if (max(d.x, d.y) < near_half - 1.0) { discard; }   // v0.86.0: üst üste binme şeridi 6 m → 1 m (titreme)
 	}
 	float t = TIME;
 	vec2 uv1 = wpos.xz / 38.0 + vec2(0.021, 0.008) * t;
@@ -354,7 +354,7 @@ func setup(m: Node) -> void:
 	far_mi.mesh = fm
 	far_mi.material_override = material(false)
 	far_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	far_mi.position = Vector3(2000.0, Y - 0.01, -200.0)
+	far_mi.position = Vector3(2000.0, Y - 0.08, -200.0)   # v0.86.0: yakın yamaçla eş düzlem olmasın
 	add_child(far_mi)
 	for l in main.world.points.get("deniz_merdivenler", []):
 		Interactable.create(main, l["su"] + Vector3(0, -0.6, 0), 2.4, "Merdivenden çık", "deniz_merdiven", l["ust"])

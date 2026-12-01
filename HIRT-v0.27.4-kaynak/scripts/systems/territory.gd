@@ -270,11 +270,7 @@ func spawn_member(z: String, pos: Vector3, attack: bool, weapon_override: String
 			"skinny": false, "shoes": "sneaker", "shoe_col": Color(0.95, 0.95, 0.95), "accent": Color(0.85, 0.1, 0.1), 
 			"nose": randf_range(1.0, 1.4), "build": randf_range(1.05, 1.3)}
 	else:
-		look = {"top": GLOSS[randi() % GLOSS.size()], "bottom": Color(0.05, 0.05, 0.06), "hair_col": Color(0.06, 0.05, 0.04), 
-			"skin": [Color(0.84, 0.64, 0.48), Color(0.74, 0.55, 0.4), Color(0.9, 0.73, 0.58)][randi() % 3], 
-			"gender": "m", "hair": "fade" if randf() < 0.6 else "cap", "stubble": true, "style": "puffer", "skinny": true, 
-			"shoes": "sneaker", "shoe_col": Color(0.08, 0.08, 0.08) if randf() < 0.5 else Color(0.95, 0.95, 0.95), 
-			"accent": Color(0.08, 0.08, 0.1), "nose": randf_range(1.0, 1.35), "build": randf_range(0.95, 1.2)}
+		look = cakal_look()
 	g.setup_identity({"npc_name": nm, "role": "genc", "group": "kartallar" if gang == "kartal" else "cakallar", 
 		"traits": {"cesaret": randf_range(0.65, 0.95), "saldirganlik": randf_range(0.6, 0.95), "sabir": randf_range(0.1, 0.4), "sosyal": 0.4}, 
 		"wealth": 0.3, "home": pos, "schedule": []}, look)
@@ -523,6 +519,20 @@ func spawn_kartal_boss(id: String, arrive_near_player: bool = false) -> GangMemb
 const KURT_NAMES: = ["Kurt Erkan", "Bozkurt Cemal", "Kara Tilki Okan", "Pençe Selçuk", "Yeleli Burak", "Gri Kaya", "Sırtlan Emre", "Ulumacı Taner", 
 	"Kurt Levent", "Diş Mert", "Çakır Sinan", "Kır Kurt Ozan"]
 var _kurt_i: = 0
+
+## v0.86.0: Çakallar'ın yeni görünüşü — yeşil kıyafet (mont/kapüşonlu/kaban), boyunda yeşil atkı/eşarf,
+## örgü bere altından taşan dağınık saç, gür dağınık sakal, çatık kaşlı sinirli yüz. Aksesuarlar Blender'da modellendi.
+const CAKAL_GREENS: = [Color(0.16, 0.26, 0.12), Color(0.22, 0.32, 0.14), Color(0.1, 0.2, 0.12), Color(0.28, 0.34, 0.16), Color(0.13, 0.3, 0.2)]
+static func cakal_look() -> Dictionary:
+	var g: Color = CAKAL_GREENS[randi() % CAKAL_GREENS.size()]
+	var g2: Color = CAKAL_GREENS[randi() % CAKAL_GREENS.size()]
+	return {"top": g, "bottom": g2.darkened(0.45), "hair_col": [Color(0.06, 0.05, 0.04), Color(0.12, 0.08, 0.05), Color(0.09, 0.07, 0.06)][randi() % 3],
+		"skin": [Color(0.84, 0.64, 0.48), Color(0.74, 0.55, 0.4), Color(0.9, 0.73, 0.58)][randi() % 3],
+		"gender": "m", "hair": "cakal_bere", "bere_col": g.darkened(randf_range(0.1, 0.35)), "beard_full": true, "beard": true,
+		"angry": true, "atki": true, "atki_col": g2.lightened(randf_range(0.05, 0.2)),
+		"style": ["puffer", "hoodie", "coat"][randi() % 3], "skinny": false,
+		"shoes": "boot" if randf() < 0.6 else "sneaker", "shoe_col": Color(0.1, 0.09, 0.07),
+		"accent": g.darkened(0.3), "nose": randf_range(1.1, 1.45), "build": randf_range(1.0, 1.25)}
 
 func _kurt_look() -> Dictionary:
 	var tops: = [Color(0.3, 0.33, 0.24), Color(0.42, 0.42, 0.44), Color(0.18, 0.2, 0.16), Color(0.55, 0.5, 0.4)]

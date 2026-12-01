@@ -1042,7 +1042,7 @@ func _app_hood() -> void :
 		var o: String = Game.zones[z]
 		if o == "biz":
 			ours += 1
-		lines.append("%s  —  %s" % [z, {"biz": "Bizim", "cakal": "Çakallar", "kartal": "Kartallar"}.get(o, o)])
+		lines.append("%s  —  %s" % [z, {"biz": "Hırt Ekibi", "cakal": "Çakallar", "kartal": "Kartallar"}.get(o, o)])
 	_card("Bölgeler (%d/%d bizim)\n%s" % [ours, Game.zones.size(), "\n".join(lines)], 14)
 	_card("Ekip: %d/3%s" % [main.crew_size(), ("\n" + ", ".join(main.crew_members().map( func(n): return n.npc_name))) if main.crew_size() > 0 else ""], 14, Color(0.75, 0.9, 1))
 

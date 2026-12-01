@@ -486,7 +486,7 @@ func set_status(weapon: String, crew: int, zone: String, war: String, crouch: bo
 	if zone != "":
 		var owner: String = Game.zones.get(zone, "")
 		var ours: bool = owner == "biz"
-		zone_lbl.text = zone + (" · Bizim" if ours else (" · Kartallar" if owner == "kartal" else " · Çakallar"))
+		zone_lbl.text = zone + (" · Hırt Ekibi" if ours else (" · Kartallar" if owner == "kartal" else " · Çakallar"))
 		zone_lbl.add_theme_color_override("font_color", Color(0.5, 1, 0.55) if ours else (Color(1, 0.65, 0.3) if owner == "kartal" else Color(1, 0.45, 0.4)))
 	else:
 		zone_lbl.text = ""

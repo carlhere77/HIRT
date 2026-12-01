@@ -1870,7 +1870,7 @@ func _cctv_app() -> void :
 			pol[z] = int(pol.get(z, 0)) + 1
 	for z in Game.ZONES:
 		var o: String = Game.zones.get(z, Game.START_ZONES.get(z, "cakal"))
-		var tag: String = {"biz": "Bizim", "cakal": "Çakallar", "kartal": "Kartallar"}.get(o, o)
+		var tag: String = {"biz": "Hırt Ekibi", "cakal": "Çakallar", "kartal": "Kartallar"}.get(o, o)
 		_box("📹 %s  (%s)\nÇete: %d kişi   ·   Polis: %d" % [z, tag, int(counts.get(z, 0)), int(pol.get(z, 0))], 14, Color(0.6, 0.15, 0.15, 0.18) if int(counts.get(z, 0)) > 0 else Color(1, 1, 1, 0.05))
 
 
@@ -3100,7 +3100,7 @@ func _cctv2() -> void:
 	var k: = 1
 	for z in Game.ZONES:
 		var o: String = Game.zones.get(z, Game.START_ZONES.get(z, "cakal"))
-		var tag: String = {"biz": "Bizim", "cakal": "Çakallar", "kartal": "Kartallar"}.get(o, o)
+		var tag: String = {"biz": "Hırt Ekibi", "cakal": "Çakallar", "kartal": "Kartallar"}.get(o, o)
 		var gang: = int(counts.get(z, 0))
 		var pc: = K.panel(g, Color(0.05, 0.06, 0.07), 10.0, 8.0, Color(0.9, 0.2, 0.2, 0.5) if gang > 0 else K.LINE)
 		var v: = K.vbox(pc, 6)

@@ -57,6 +57,7 @@ var estate_guards: EstateGuards
 var arsa_builds: ArsaBuilds
 var kids: KidsPlay
 var club_houses: ClubHouses
+var sahilkent: Sahilkent   # v0.86.0: Sahilkent kontrol noktası
 var sea: Sea
 var school: SchoolLife
 var auction: AuctionHouse
@@ -266,6 +267,10 @@ func _ready() -> void :
 	club_houses.name = "KulupEvleri"
 	add_child(club_houses)
 	club_houses.setup(self)
+	sahilkent = Sahilkent.new()
+	sahilkent.name = "Sahilkent"
+	add_child(sahilkent)
+	sahilkent.setup(self)
 	sea = Sea.new()   # v0.84.0: deniz (su yüzeyi, merdivenler, suya düşen araç)
 	sea.name = "Deniz"
 	add_child(sea)

@@ -136,9 +136,9 @@ var _crime_seen_day: = -10
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 
 signal said(npc: NPC, text: String)
+# v0.86.0: Hırt ekibi yalnız biz (oyuncu + ekibi) ve sanayi; mahalle gençleri artık ekipten konuşmaz, sadece selamlaşır.
 const GENC_SELAM: = ["Selam abi!", "Naber reis?", "Abi Köşe'ye gel, çay demledik.", "Eyvallah abi, mahalle sağlam.", 
-	"Hırt abi geldi lan, kalkın!", "Abi bir işin olursa ıslık çal yeter.", "Abi Çakallar'dan biri bizim sokağa girdi, haberin olsun.", 
-	"Reis, akşam Köşe'de ateş yakıyoruz.", "Abi ekibe ne zaman alıyorsun beni?"]
+	"Reis, akşam Köşe'de ateş yakıyoruz.", "Hayırlı işler abi.", "Kolay gelsin abi."]
 
 func setup_identity(d: Dictionary, appearance: Dictionary) -> void :
 	for k in d:

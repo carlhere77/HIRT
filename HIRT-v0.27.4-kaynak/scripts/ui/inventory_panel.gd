@@ -462,7 +462,7 @@ func _fill_status() -> void :
 		var o: String = Game.zones.get(z, "")
 		zs += "%s %s   " % ["●" if o == "biz" else ("◆" if o == "kartal" else "○"), z]
 	_lbl(status_body, zs, 16, Color(0.85, 0.85, 0.85))
-	_lbl(status_body, "● bizim   ○ Çakallar   ◆ Bulvar Kartalları", 13, Color(0.65, 0.65, 0.7))
+	_lbl(status_body, "● Hırt Ekibi (biz + sanayi)   ○ Çakallar   ◆ Bulvar Kartalları", 13, Color(0.65, 0.65, 0.7))
 	_lbl(status_body, "Ekip: %d/3  —  %s ıslık çalar, G dağıtır." % [Game.crew_ids.size(), Settings.key_name("whistle")], 16, Color(0.85, 0.85, 0.85))
 	if not DemoGate.enabled():
 		_lbl(status_body, "Antrenman — Kondisyon: %d/5   Güç: %d/5  (Demir Spor Salonu, Çarşıbaşı)" % [int(Game.flags.get("kondisyon", 0)), int(Game.flags.get("guc", 0))], 16, Color(0.7, 0.85, 1.0))

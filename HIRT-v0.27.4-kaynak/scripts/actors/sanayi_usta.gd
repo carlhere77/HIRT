@@ -30,6 +30,8 @@ var work_lines: Array = []
 var avoid_rect: = Rect2()
 var _via: = Vector3.INF
 signal said(who: Node3D, text: String)
+const HIRT_SELAM: = ["Hırt ekibi burada abi!", "Sanayi senin arkanda, unutma.", "Bir işin olursa sanayiye gel, ekip toplanır.", 
+	"Biz bir ekibiz abi; sen, biz, bütün sanayi.", "Çakallar sanayiye adım atamaz, Hırt ekibi var."]
 
 func setup(nm: String, k: String, look: Dictionary) -> void :
 	usta_name = nm
@@ -184,7 +186,8 @@ func work(delta: float, near: bool) -> void :
 		if _say_cd <= 0.0 and not work_lines.is_empty():
 			_say_cd = randf_range(14.0, 26.0)
 			if player and global_position.distance_to(player.global_position) < 9.0:
-				say(work_lines.pick_random())
+				# v0.86.0: sanayi = Hırt ekibi. Arada bir ekip selamı.
+				say(HIRT_SELAM.pick_random() if randf() < 0.3 else work_lines.pick_random())
 
 func _face_to(p: Vector3, k: float) -> void :
 	var to: = p - global_position

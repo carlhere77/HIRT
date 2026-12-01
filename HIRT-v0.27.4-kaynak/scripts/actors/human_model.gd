@@ -837,6 +837,25 @@ static func _stubble_tex() -> Texture2D:
 	return t
 
 
+## v0.86.0: Blender glb parçasını (aksesuar) yüzey yüzey eklem pivotuna ekler; malzemeler ada göre eşlenir
+static var _glb_parts: Dictionary = {}
+func _add_glb(pivot: Node3D, path: String, pos: Vector3, rot: Vector3, matmap: Dictionary) -> void:
+	if not _glb_parts.has(path):
+		var parts: Array = []
+		var am: ArrayMesh = ShopInteriors.glb_mesh(path) if ResourceLoader.exists(path) else null
+		if am != null:
+			for i in am.get_surface_count():
+				var sm: = ArrayMesh.new()
+				sm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, am.surface_get_arrays(i))
+				var mt: Material = am.surface_get_material(i)
+				parts.append([sm, mt.resource_name.get_slice(".", 0) if mt != null else "", mt])
+		_glb_parts[path] = parts
+	for pt in _glb_parts[path]:
+		var mat: Material = matmap.get(pt[1], pt[2])
+		if mat == null:
+			continue
+		_add(pivot, pt[0], pos, mat, rot)
+
 func _add(pivot: Node3D, mesh: Mesh, pos: Vector3, mat: Material, rot: Vector3 = Vector3.ZERO, scl: Vector3 = Vector3.ONE, detail: bool = false) -> void :
 	if not _buf.has(pivot):
 		_buf[pivot] = {"base": {}, "detail": {}}
@@ -1396,8 +1415,21 @@ func _build() -> void :
 			_add(lid, _sph(0.0172, -1, 12, 6), Vector3(0, -0.0125, 0.001), m_skin, Vector3.ZERO, Vector3(1.22, 0.95, 0.72), true)
 			_lids.append(lid)
 			var sgn: = -1.0 if sx < 0 else 1.0
-			_add(_head, _sph(0.012, -1, 10, 6), Vector3(sx - sgn * 0.008, 0.1535, 0.0925), m_hair, Vector3(0, 0, sgn * -0.1), Vector3(1.5, 0.3, 0.5), true)
-			_add(_head, _sph(0.01, -1, 10, 6), Vector3(sx + sgn * 0.011, 0.151, 0.0895), m_hair, Vector3(0, 0, sgn * -0.28), Vector3(1.45, 0.26, 0.45), true)
+			if look.get("angry", false):
+				# v0.86.0 sinirli yüz: kaşlar içte aşağı çekik (V), kalın ve gür
+				_add(_head, _sph(0.013, -1, 10, 6), Vector3(sx - sgn * 0.009, 0.1495, 0.094), m_hair, Vector3(0, 0, sgn * 0.42), Vector3(1.55, 0.42, 0.55), true)
+				_add(_head, _sph(0.011, -1, 10, 6), Vector3(sx + sgn * 0.011, 0.1545, 0.0905), m_hair, Vector3(0, 0, sgn * 0.12), Vector3(1.45, 0.36, 0.5), true)
+			else:
+				_add(_head, _sph(0.012, -1, 10, 6), Vector3(sx - sgn * 0.008, 0.1535, 0.0925), m_hair, Vector3(0, 0, sgn * -0.1), Vector3(1.5, 0.3, 0.5), true)
+				_add(_head, _sph(0.01, -1, 10, 6), Vector3(sx + sgn * 0.011, 0.151, 0.0895), m_hair, Vector3(0, 0, sgn * -0.28), Vector3(1.45, 0.26, 0.45), true)
+		if look.get("angry", false):
+			# kaş arası çatık çizgiler + aşağı kıvrık ağız kenarları
+			var m_crease: = _mat("crease", (look["skin"] as Color).darkened(0.32), "skin")
+			for gx in [-0.006, 0.006]:
+				_add(_head, _box(Vector3(0.0022, 0.016, 0.002)), Vector3(gx, 0.152, 0.1005), m_crease, Vector3(0, 0, gx * 30.0), Vector3.ONE, true)
+			for mx in [-1.0, 1.0]:
+				_add(_head, _box(Vector3(0.008, 0.0022, 0.002)), Vector3(mx * 0.019, 0.0545, 0.0935), m_crease, Vector3(0, 0, mx * 0.55), Vector3.ONE, true)
+			_lid_rest = 0.56
 		var m_lip: = _mat("lip", (look["skin"] as Color).darkened(0.18).lerp(Color(0.62, 0.32, 0.3), 0.18), "skin")
 		_add(_head, _sph(0.011, -1, 12, 6), Vector3(0, 0.0625, 0.0955), m_lip, Vector3.ZERO, Vector3(2.0, 0.3, 0.5), true)
 		_add(_head, _box(Vector3(0.032, 0.011, 0.004)), Vector3(0, 0.0575, 0.094), _mat("mouth", Color(0.16, 0.04, 0.04)), Vector3.ZERO, Vector3.ONE, true)
@@ -1408,7 +1440,11 @@ func _build() -> void :
 		if look["mole"]:
 			_add(_head, _sph(0.0065, -1, 6, 4), Vector3(-0.04, 0.098, 0.092), m_dark, Vector3.ZERO, Vector3.ONE, true)
 
-		if look["beard"]:
+		if look.get("beard_full", false):
+			# v0.86.0: Blender'da modellenen gür, dağınık sakal + bıyık (anim_blender/v086_kur.py → cakal_sakal.glb)
+			_add(_head, _sph(0.086, -1, 12, 8), Vector3(0, 0.048, 0.03), m_hair, Vector3.ZERO, Vector3(0.86, 0.7, 0.9))
+			_add_glb(_head, "res://assets/models/cakal/cakal_sakal.glb", Vector3.ZERO, Vector3.ZERO, {"sac": m_hair})
+		elif look["beard"]:
 			_add(_head, _sph(0.089, -1, 14, 8), Vector3(0, 0.045, 0.03), m_hair, Vector3.ZERO, Vector3(0.88, 0.72, 0.93))
 			_add(_head, _box(Vector3(0.06, 0.014, 0.016)), Vector3(0, 0.07, 0.102), m_hair, Vector3.ZERO, Vector3.ONE, true)
 		elif look.get("goatee", false):
@@ -1423,6 +1459,11 @@ func _build() -> void :
 			var sm: = _alpha_mat("stubble", _stubble_tex(), (look["hair_col"] as Color).lerp(look["skin"], 0.25))
 			_add(_head, _sph(0.0865, -1, 16, 10), Vector3(0, 0.05, 0.025), sm, Vector3.ZERO, Vector3(0.87, 0.73, 0.93), true)
 
+		if look.get("atki", false) and _torso:
+			# v0.86.0: boyna iki tur sarılı atkı/eşarf (cakal_atki.glb)
+			var ac: Color = look.get("atki_col", Color(0.2, 0.33, 0.17))
+			_add_glb(_torso, "res://assets/models/cakal/cakal_atki.glb", Vector3.ZERO, Vector3.ZERO,
+				{"atki": _mat("atki", ac, "cloth"), "atki_bant": _mat("atki_bant", ac.darkened(0.35), "cloth")})
 		if look.get("mask", false):
 			# v0.27.9: kar maskesi (balaklava) — yalnız göz bandı açık
 			var m_mask: = _mat("mask", Color(0.035, 0.035, 0.04), "cloth")
@@ -1541,6 +1582,13 @@ func _build() -> void :
 			"scarf":
 				_add(_head, _sph(0.13, 0.29, 16, 9), Vector3(0, 0.12, -0.045), m_acc)
 				_add(_head, _cyl(0.1, 0.13, 0.12, 14), Vector3(0, -0.01, -0.02), m_acc, Vector3.ZERO, Vector3(1, 1, 0.9))
+			"cakal_bere":
+				# v0.86.0: örgü bere + altından taşan dağınık saç (Blender: cakal_bere.glb); hafif geriye yatık giyilir
+				var bc: Color = look.get("bere_col", Color(0.17, 0.24, 0.13))
+				var hf: = _alpha_mat("fade", _fade_tex(), look["hair_col"])
+				_add(_head, _sph(0.106, 0.252, 20, 12), Vector3(0, 0.12, 0), hf, Vector3.ZERO, Vector3(0.9, 1.0, 1.0))
+				_add_glb(_head, "res://assets/models/cakal/cakal_bere.glb", Vector3(0, -0.022, -0.004), Vector3(-0.1, 0.0, 0.05),
+					{"bere": _mat("bere", bc, "cloth"), "sac": m_hair})
 			# --- v0.27.2: yeni saç modelleri
 			"buzz":
 				# v0.58.0: asker tıraşı kafanın tamamını kısa ve koyu kaplar (eskiden ten rengine yakın küçük bir takke gibi duruyordu)
@@ -2148,7 +2196,7 @@ func _animate_face(delta: float) -> void :
 		closed = true
 	for lid in _lids:
 		var n3: Node3D = lid
-		n3.scale.y = lerpf(n3.scale.y, 1.0 if closed else 0.42, minf(1.0, delta * 30.0))
+		n3.scale.y = lerpf(n3.scale.y, 1.0 if closed else _lid_rest, minf(1.0, delta * 30.0))
 	if _jaw:
 		var open: = 0.0
 		if _talk_t > 0.0:
@@ -2157,6 +2205,7 @@ func _animate_face(delta: float) -> void :
 		_jaw.position.y = lerpf(_jaw.position.y, 0.056 - open, minf(1.0, delta * 20.0))
 
 
+var _lid_rest: = 0.42   # v0.86.0: sinirli yüzde göz kapakları daha kısık
 var _imp: MeshInstance3D = null
 var _imp_on: = false
 var imp_frozen: = false
@@ -2604,6 +2653,25 @@ func _animate_swim(delta: float, k: float) -> void:
 	var fwd: = Vector3(sin(rotation.y), 0, cos(rotation.y))
 	var p: = -fwd * (0.93 * sin(rotation.x))
 	position = position.lerp(Vector3(p.x, lerpf(tread_y, prone_y, w), p.z), minf(1.0, delta * 8.0))
+	# --- v0.86.0: kulaç ve durma pozları Blender'da IK iskeletle hazırlanan kliplerden (yuzme_kulac / yuzme_dur).
+	# Kol iskeleti: el başın önünde suya girer, yukarıdan aşağı kolun tam boyuyla göğsün altına çeker, kalçadan çıkar,
+	# dirsek yukarıda öne taşınır. Klip yoksa eski prosedürel poz kullanılır.
+	var crawl_f: = fposmod(_swim_ph, 2.0) * 36.0
+	var tread_f: = fposmod(_swim_ph * 0.8, 1.0) * 48.0
+	var qc: = _clip_pose_q("yuzme_kulac", crawl_f)
+	var qt: = _clip_pose_q("yuzme_dur", tread_f)
+	var b: = minf(1.0, _swim_in)
+	if not qc.is_empty() and not qt.is_empty():
+		var jm: = {"sl": _sh_l, "sr": _sh_r, "el": _el_l, "er": _el_r, "hl": _hip_l, "hr": _hip_r, "kl": _kn_l, "kr": _kn_r,
+			"al": _an_l, "ar": _an_r, "torso": _torso, "head": _head}
+		for jk in jm:
+			if jm[jk] == null:
+				continue
+			var q: Quaternion = (qt[jk] as Quaternion).slerp(qc[jk], w)
+			_set_rot(jm[jk], q.get_euler(), b)
+		_grip["l"] = lerpf(0.35, 0.15, w)
+		_grip["r"] = lerpf(0.35, 0.15, w)
+		return
 	# --- kulaç pozu
 	var r_arm: = _crawl_arm(ar, 1.0)
 	var l_arm: = _crawl_arm(al, -1.0)
@@ -2626,7 +2694,6 @@ func _animate_swim(delta: float, k: float) -> void:
 	var t_kl: = Vector3(0.95 + cos(eb) * 0.3, 0, 0)
 	var t_kr: = Vector3(0.95 - cos(eb) * 0.3, 0, 0)
 	# --- karıştır (omuz açısı sarmalı: lerp_angle)
-	var b: = minf(1.0, _swim_in)
 	_set_rot(_sh_r, Vector3(lerp_angle(t_sr.x, r_arm[0].x, w), lerpf(t_sr.y, r_arm[0].y, w), lerpf(t_sr.z, r_arm[0].z, w)), b)
 	_set_rot(_sh_l, Vector3(lerp_angle(t_sl.x, l_arm[0].x, w), lerpf(t_sl.y, l_arm[0].y, w), lerpf(t_sl.z, l_arm[0].z, w)), b)
 	_set_rot(_el_r, t_e.lerp(r_arm[1], w), b)
@@ -2642,6 +2709,24 @@ func _animate_swim(delta: float, k: float) -> void:
 		_set_rot(_head, Vector3(lerpf(-0.05, -0.35, w), head_turn * w, 0.0), b)
 	_grip["l"] = lerpf(0.35, 0.15, w)
 	_grip["r"] = lerpf(0.35, 0.15, w)
+
+## Klipten tek kare örnek (eklem başına Quaternion; Euler sarmasında takla atmasın diye slerp)
+func _clip_pose_q(nm: String, f: float) -> Dictionary:
+	load_clips()
+	if not _clips.has(nm):
+		return {}
+	var c: Dictionary = _clips[nm]
+	var n: int = int(c["len"])
+	var i0: = int(floor(f)) % n
+	var i1: = (i0 + 1) % n if c["loop"] else mini(i0 + 1, n)
+	var a: float = f - floor(f)
+	var out: = {}
+	for k in CLIP_J:
+		var arr: PackedFloat32Array = c[k]
+		var q0: = Quaternion.from_euler(Vector3(arr[i0 * 3], arr[i0 * 3 + 1], arr[i0 * 3 + 2]))
+		var q1: = Quaternion.from_euler(Vector3(arr[i1 * 3], arr[i1 * 3 + 1], arr[i1 * 3 + 2]))
+		out[k] = q0.slerp(q1, a)
+	return out
 
 func _set_rot(n: Node3D, r: Vector3, b: float) -> void:
 	if n == null:

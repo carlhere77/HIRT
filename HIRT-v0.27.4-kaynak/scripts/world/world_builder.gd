@@ -698,7 +698,7 @@ func build_async(step: Callable) -> void:
 		["_st_street", "Sokak eşyaları"], ["_st_east", "Doğu yakası"], ["_st_west", "Bulvar ve batı mahallesi"],
 		["_st_houses", "Evler ve villalar"], ["_st_station", "Emniyet müdürlüğü"], ["_st_places", "Hastane ve Hırtiye'nin evi"],
 		["_st_sanayi", "Sanayi sitesi"], ["_st_details", "Detaylar ve trafik ışıkları"], ["_st_district", "Yokuşbaşı"],
-		["_st_yeni", "Yeni Doğu Bölgesi"], ["_st_interiors", "Dükkân içleri"], ["finalize", "Modeller birleştiriliyor"]]
+		["_st_yeni", "Sahilkent"], ["_st_interiors", "Dükkân içleri"], ["finalize", "Modeller birleştiriliyor"]]
 	for i in stages.size():
 		call(str(stages[i][0]))
 		if step.is_valid():
@@ -805,9 +805,12 @@ func _blocks() -> Array:
 
 ## v0.44.1: zeminde açık bırakılan dikdörtgenler (yeraltı rampası)
 const GROUND_HOLES: = [Rect2(77.05, 9.5, 6.8, 19.8), Rect2(200.0, -520.0, 120.0, 271.0)]   # v0.84.0: Bağlantı Yolu'nun güneyi deniz
-static func _minus_holes(r: Rect2) -> Array:
+## v0.86.0: yalnız görsel zeminde açılan boşluk — genişleme bölgesinin kendi zemini (x 100–400) şehir zeminiyle
+## 2 cm arayla üst üste biniyordu; uzaktan bakınca yerde titreşim yapıyordu. Çarpışma aynen kalır.
+const VIS_HOLES: = [Rect2(100.0, -220.0, 100.0, 335.0)]
+static func _minus_holes(r: Rect2, extra: Array = []) -> Array:
 	var out: Array = [r]
-	for h in GROUND_HOLES:
+	for h in GROUND_HOLES + extra:
 		var nxt: Array = []
 		for a in out:
 			var ra: Rect2 = a
@@ -832,7 +835,7 @@ func _build_ground_and_roads() -> void :
 	for cx in range(-2, 2):
 		for cz in range(int(MAP_Z0 / CHUNK), 2):
 			# v0.44.1: zemindeki boşluklar (emniyet otoparkı rampası) parçalara bölünerek atlanır
-			for r in _minus_holes(Rect2(cx * CHUNK, cz * CHUNK, CHUNK, CHUNK)):
+			for r in _minus_holes(Rect2(cx * CHUNK, cz * CHUNK, CHUNK, CHUNK), VIS_HOLES):
 				box(Vector3(r.size.x, 1.0, r.size.y), Vector3(r.get_center().x, -0.5, r.get_center().y), m_pave, false)
 	var gr: = Rect2(- ground.x * 0.5, (MAP_Z0 + MAP_Z1) * 0.5 - ground.z * 0.5, ground.x, ground.z)
 	for r in _minus_holes(gr):

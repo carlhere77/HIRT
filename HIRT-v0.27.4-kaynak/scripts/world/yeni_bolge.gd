@@ -1,6 +1,6 @@
 class_name YeniBolge
 extends RefCounted
-## v0.83.0: Yeni Doğu Bölgesi — haritanın alanını ikiye katlayan, sonradan doldurulmak üzere boş bırakılmış imar alanı.
+## v0.83.0: Yeni Doğu Bölgesi (v0.86.0: adı SAHİLKENT, Kıyı Eyaleti) — haritanın alanını ikiye katlayan, sonradan doldurulmak üzere boş bırakılmış imar alanı.
 ## x 570…1190, z −340…240 (620 × 580 m). Şehre bağlantı: pist otoparkının güneyindeki x 180 yolu, güney duvarındaki
 ## kapıdan geçip z −232 Bağlantı Yolu ile bölgeye girer.
 ## Düzen (nizami): 7 × 7 yol ızgarası, iki bulvar (x 890 ve z −50, 14 m), diğerleri 10 m. Her ada kaldırımla çevrili,
@@ -75,18 +75,27 @@ static func build(w) -> void:
 	w.box(Vector3(gx1 - gx0, 0.1, gz1 - gz0), Vector3((gx0 + gx1) * 0.5, -0.05, (gz0 + gz1) * 0.5), arsa, false)
 	_col(w, Vector3(gx1 - gx0, 1.0, gz1 - gz0), Vector3((gx0 + gx1) * 0.5, -0.5, (gz0 + gz1) * 0.5))
 	# bağlantı şeridi: güney duvarı kapısından (x 175–185) bölgeye
-	w.box(Vector3(gx0 - 168.0, 0.1, 27.0), Vector3((168.0 + gx0) * 0.5, -0.05, -234.5), arsa, false)
+	# v0.86.0 titreşim: şehir zemini x 200'e kadar uzanıyor; şerit artık onunla üst üste binmiyor (eş düzlem = titreme)
+	w.box(Vector3(gx0 - 200.0, 0.1, 27.0), Vector3((200.0 + gx0) * 0.5, -0.05, -234.5), arsa, false)
 	_col(w, Vector3(gx0 - 168.0, 1.0, 27.0), Vector3((168.0 + gx0) * 0.5, -0.5, -234.5))
 	_road(w, Rect2(175.0, -237.0, 10.0, 17.0), line)
-	_road(w, Rect2(175.0, -237.0, X0 - 175.0, 10.0), line)
+	_road(w, Rect2(185.0, -237.0, X0 - 185.0, 10.0), line)
 	for s in [-1.0, 1.0]:
 		w.box(Vector3(X0 - 187.0, 0.12, SW), Vector3((187.0 + X0) * 0.5, 0.06, -232.0 + s * (5.0 + SW * 0.5)), pave, false)
 		w.box(Vector3(X0 - 187.0, 0.14, 0.18), Vector3((187.0 + X0) * 0.5, 0.07, -232.0 + s * 5.09), w.m_stone, false)
 	# ---------------------------------------------------------------- yollar
 	for r in XR:
 		_road(w, Rect2(float(r[0]) - float(r[1]) * 0.5, Z0, float(r[1]), Z1 - Z0), line)
+	# v0.86.0 titreşim: z yolları kavşaklarda x yollarının üstüne binmesin diye kavşak aralarına bölünür
 	for r in ZR:
-		_road(w, Rect2(X0, float(r[0]) - float(r[1]) * 0.5, X1 - X0, float(r[1])), line)
+		var xa: = X0
+		for xr in XR:
+			var xb: float = float(xr[0]) - float(xr[1]) * 0.5
+			if xb > xa + 0.01:
+				_road(w, Rect2(xa, float(r[0]) - float(r[1]) * 0.5, xb - xa, float(r[1])), line)
+			xa = float(xr[0]) + float(xr[1]) * 0.5
+		if X1 > xa + 0.01:
+			_road(w, Rect2(xa, float(r[0]) - float(r[1]) * 0.5, X1 - xa, float(r[1])), line)
 	# yaya geçitleri: her kavşağın dört kolunda
 	for xr in XR:
 		for zr in ZR:
@@ -122,20 +131,22 @@ static func build(w) -> void:
 					_plot(w, pid, pr, inner, Vector2(xs[i][0], xs[i + 1][0]), Vector2(zs[j][0], zs[j + 1][0]))
 	w.points["yeni_arsalar"] = plots
 	w.points["yeni_bolge"] = Vector3(890.0, 0, -50.0)
-	w.shop_labels["Yeni Doğu Bölgesi"] = Vector3(890.0, 0, -50.0)
+	w.shop_labels["Sahilkent"] = Vector3(890.0, 0, -50.0)
 	# ---------------------------------------------------------------- kent mobilyası
 	_lamps_and_trees(w)
 	_avenue_furniture(w)
 	_intersections(w)
 	_boundary(w)
 	# giriş tabelası (bağlantı yolunun bölgeye girdiği yerde)
-	var gp: = Vector3(X0 - 6.0, 0, -238.6)
+	var gp: = Vector3(X0 + 16.0, 0, -238.6)   # v0.86.0: anıtsal kapının arkasına alındı
 	w.cylinder(0.08, 3.4, gp + Vector3(-1.6, 1.7, 0), Tex.color_mat(Color(0.25, 0.27, 0.28), 0.5, 0.6), true)
 	w.cylinder(0.08, 3.4, gp + Vector3(1.6, 1.7, 0), Tex.color_mat(Color(0.25, 0.27, 0.28), 0.5, 0.6), true)
 	w.box(Vector3(3.6, 1.0, 0.08), gp + Vector3(0, 3.0, 0), Tex.color_mat(Color(0.1, 0.32, 0.6), 0.5), false)
-	w.label("YENİ DOĞU BÖLGESİ", gp + Vector3(0, 3.12, 0.05), 34, Color(1, 1, 1), 0.0, 4)
-	w.label("İmar alanı · %d arsa" % plots.size(), gp + Vector3(0, 2.78, 0.05), 18, Color(1, 0.9, 0.55), 0.0, 3)
-	w.label("YENİ DOĞU BÖLGESİ →", Vector3(181.5, 3.2, -217.0), 30, Color(1, 0.92, 0.6), 0.0, 8)
+	w.label("SAHİLKENT", gp + Vector3(0, 3.12, 0.05), 34, Color(1, 1, 1), 0.0, 4)
+	w.label("Kıyı Eyaleti · imar alanı · %d arsa" % plots.size(), gp + Vector3(0, 2.78, 0.05), 18, Color(1, 0.9, 0.55), 0.0, 3)
+	w.label("SAHİLKENT →", Vector3(181.5, 3.2, -217.0), 30, Color(1, 0.92, 0.6), 0.0, 8)
+	w.label("Kıyı Eyaleti · kontrol noktası 350 m", Vector3(181.5, 2.75, -217.0), 18, Color(1, 1, 1), 0.0, 4)
+	_checkpoint(w)
 	if OS.has_environment("HIRT_BOOT_PROBE") or OS.has_environment("HIRT_SCEN"):
 		print("YENI_BOLGE arsa=%d (%d ms)" % [plots.size(), Time.get_ticks_msec() - t0])
 
@@ -174,14 +185,14 @@ static func _sidewalk_ring(w, b: Rect2, pave: Material) -> void:
 	w.box(Vector3(SW, 0.12, b.size.y - 2 * SW), Vector3(b.end.x - SW * 0.5, 0.06, c.y), pave, false)
 	w.box(Vector3(b.size.x, 0.14, 0.18), Vector3(c.x, 0.07, b.position.y + 0.09), w.m_stone, false)
 	w.box(Vector3(b.size.x, 0.14, 0.18), Vector3(c.x, 0.07, b.end.y - 0.09), w.m_stone, false)
-	w.box(Vector3(0.18, 0.14, b.size.y), Vector3(b.position.x + 0.09, 0.07, c.y), w.m_stone, false)
-	w.box(Vector3(0.18, 0.14, b.size.y), Vector3(b.end.x - 0.09, 0.07, c.y), w.m_stone, false)
+	w.box(Vector3(0.18, 0.14, b.size.y - 0.36), Vector3(b.position.x + 0.09, 0.07, c.y), w.m_stone, false)
+	w.box(Vector3(0.18, 0.14, b.size.y - 0.36), Vector3(b.end.x - 0.09, 0.07, c.y), w.m_stone, false)
 	# arsa tarafında ince beton şerit (kaldırım ile toprak arası)
 	var ir: = b.grow(-SW)
 	w.box(Vector3(ir.size.x + 0.3, 0.16, 0.15), Vector3(c.x, 0.08, ir.position.y), w.m_stone, false)
 	w.box(Vector3(ir.size.x + 0.3, 0.16, 0.15), Vector3(c.x, 0.08, ir.end.y), w.m_stone, false)
-	w.box(Vector3(0.15, 0.16, ir.size.y), Vector3(ir.position.x, 0.08, c.y), w.m_stone, false)
-	w.box(Vector3(0.15, 0.16, ir.size.y), Vector3(ir.end.x, 0.08, c.y), w.m_stone, false)
+	w.box(Vector3(0.15, 0.16, ir.size.y - 0.15), Vector3(ir.position.x, 0.08, c.y), w.m_stone, false)
+	w.box(Vector3(0.15, 0.16, ir.size.y - 0.15), Vector3(ir.end.x, 0.08, c.y), w.m_stone, false)
 
 ## bir arsa: köşe kazıkları, bölünmüş adada ara sınır kazıkları, en yakın yola bakan ARSA panosu
 static func _plot(w, pid: String, r: Rect2, inner: Rect2, xb: Vector2, zb: Vector2) -> void:
@@ -373,12 +384,109 @@ static func _boundary(w) -> void:
 	var gx1: = X1 + 12.0
 	var gz0: = Z0 - 12.0
 	var gz1: = Z1 + 12.0
-	w.box(Vector3(gx1 - gx0, 0.02, 6.0), Vector3((gx0 + gx1) * 0.5, 0.01, gz0 + 3.0), pave, false)
-	w.box(Vector3(gx1 - gx0, 0.02, 6.0), Vector3((gx0 + gx1) * 0.5, 0.01, gz1 - 3.0), pave, false)
-	w.box(Vector3(6.0, 0.02, gz1 - gz0 - 12.0), Vector3(gx0 + 3.0, 0.01, (gz0 + gz1) * 0.5), pave, false)
-	w.box(Vector3(6.0, 0.02, gz1 - gz0 - 12.0), Vector3(gx1 - 3.0, 0.01, (gz0 + gz1) * 0.5), pave, false)
+	w.box(Vector3(gx1 - gx0, 0.08, 6.0), Vector3((gx0 + gx1) * 0.5, 0.04, gz0 + 3.0), pave, false)
+	w.box(Vector3(gx1 - gx0, 0.08, 6.0), Vector3((gx0 + gx1) * 0.5, 0.04, gz1 - 3.0), pave, false)
+	w.box(Vector3(6.0, 0.08, gz1 - gz0 - 12.0), Vector3(gx0 + 3.0, 0.04, (gz0 + gz1) * 0.5), pave, false)
+	w.box(Vector3(6.0, 0.08, gz1 - gz0 - 12.0), Vector3(gx1 - 3.0, 0.04, (gz0 + gz1) * 0.5), pave, false)
 	# kapı ağzının iki yanı (x 173 ve güneyde x 173–200 arası kara kısmı)
 	w.box(Vector3(0.3, 1.1, 27.0), Vector3(173.0, 0.55, -234.5), wall, false)
 	w.box(Vector3(27.0, 1.1, 0.3), Vector3(186.5, 0.55, -248.0), wall, false)
 	_col(w, Vector3(1.0, 20.0, 28.0), Vector3(172.5, 10.0, -234.0))
 	_col(w, Vector3(27.0, 20.0, 1.0), Vector3(186.5, 10.0, -248.5))
+
+
+# ====================================================================================================== v0.86.0
+## SAHİLKENT girişi: Bağlantı Yolu'nun bölgeye girdiği yerde (x 564) Blender'da modellenen iki kuleli anıtsal kemer
+## kapı; kapıdan önce (x 520–548) emniyet kontrol noktası: polis kulübesi, açık bariyerler, şerit ayırıcı koniler,
+## hız kesiciler, park etmiş ekip aracı ve trafik polisleri (polisler Sahilkent runtime'ında doğar).
+const SK_DIR: = "res://assets/models/sahilkent/"
+const GATE_X: = 564.0
+const ROAD_Z: = -232.0
+
+static func _sk(nm: String) -> ArrayMesh:
+	var k: = "sk_" + nm
+	if not _mesh.has(k):
+		_mesh[k] = ShopInteriors.glb_mesh(SK_DIR + nm + ".glb")
+	return _mesh[k]
+
+static func _sk_put(w, nm: String, p: Vector3, yaw: float, vis: float, shadow: bool = true) -> MeshInstance3D:
+	var mi: = MeshInstance3D.new()
+	mi.mesh = _sk(nm)
+	mi.position = p
+	mi.rotation.y = yaw
+	mi.visibility_range_end = vis
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	w.geo_root.add_child(mi)
+	return mi
+
+static func _checkpoint(w) -> void:
+	# --- anıtsal kapı: modelde genişlik x, yol yönü z → 90° döndürülür (kuleler yolun iki yanında, z −243.5 / −220.5)
+	var gate: = _sk_put(w, "sahilkent_kapi", Vector3(GATE_X, 0, ROAD_Z), PI * 0.5, 900.0)
+	gate.add_to_group("sahilkent_kapi")
+	for s in [-1.0, 1.0]:
+		var tz: float = ROAD_Z - s * 11.5
+		_col(w, Vector3(4.2, 18.0, 4.2), Vector3(GATE_X, 9.0, tz))
+		_col(w, Vector3(1.0, 0.8, 1.6), Vector3(GATE_X - 3.4, 0.4, ROAD_Z - s * 8.3))
+		_col(w, Vector3(1.0, 0.8, 1.6), Vector3(GATE_X + 3.4, 0.4, ROAD_Z - s * 8.3))
+		# isim panosu (iki yüz): kapının batı ve doğu yüzü
+		var face: float = -1.0 if s < 0 else 1.0
+		var yaw: float = -PI * 0.5 if face < 0 else PI * 0.5
+		w.label("SAHİLKENT", Vector3(GATE_X + face * 1.5, 12.15, ROAD_Z), 150, Color(1.0, 0.86, 0.52), yaw, 12).visibility_range_end = 900.0
+		w.label("KIYI EYALETİ · HOŞ GELDİNİZ", Vector3(GATE_X + face * 1.5, 11.35, ROAD_Z), 56, Color(1, 1, 1), yaw, 6).visibility_range_end = 400.0
+	# kapı fenerleri ve kule ışıkları (gece)
+	for x in [-4.0, 4.0]:
+		var lp: = Vector3(GATE_X, 8.6, ROAD_Z + x)
+		var ol: = OmniLight3D.new()
+		ol.position = lp
+		ol.light_color = Color(1.0, 0.85, 0.6)
+		ol.light_energy = 0.0
+		ol.distance_fade_enabled = true
+		ol.distance_fade_begin = 160.0
+		ol.omni_range = 14.0
+		ol.visible = false
+		w.geo_root.add_child(ol)
+		w.night_lights.append(ol)
+	# --- kontrol noktası (kapıdan önce, batıda)
+	var cx: = GATE_X - 24.0
+	# polis kulübesi: güney kaldırımın dışında (karada), kapısı yola dönük
+	_sk_put(w, "polis_kulubesi", Vector3(cx, 0.0, ROAD_Z - 10.6), 0.0, 220.0)
+	_col(w, Vector3(2.8, 3.2, 2.6), Vector3(cx, 1.6, ROAD_Z - 10.6))
+	w.label("POLİS", Vector3(cx, 2.68, ROAD_Z - 10.6 + 1.62), 40, Color(1, 1, 1), 0.0, 6).visibility_range_end = 120.0
+	w.label("EMNİYET KONTROL NOKTASI", Vector3(cx, 2.68, ROAD_Z - 10.6 - 1.62), 26, Color(1, 1, 1), PI, 5).visibility_range_end = 120.0
+	# iki şeritte açık bariyer (gövdeler kaldırımda) + direkler için çarpışma
+	for s in [-1.0, 1.0]:
+		var bp: = Vector3(cx + 6.0, 0.12, ROAD_Z + s * 6.3)
+		_sk_put(w, "bariyer", bp, PI * 0.5 if s > 0 else -PI * 0.5, 160.0)
+		_col(w, Vector3(0.5, 1.2, 0.5), bp + Vector3(0, 0.6, 0))
+	# şerit ayırıcı koniler (orta çizgi boyunca) + kenar konileri
+	var kx: = cx - 14.0
+	while kx <= cx + 12.0:
+		_sk_put(w, "trafik_konisi", Vector3(kx, 0.06, ROAD_Z), fposmod(kx * 0.37, 0.4), 90.0, false)
+		kx += 3.0
+	for k in 4:
+		_sk_put(w, "trafik_konisi", Vector3(cx - 18.0 + k * 1.2, 0.06, ROAD_Z - 4.4 + k * 0.4), 0.0, 90.0, false)
+		_sk_put(w, "trafik_konisi", Vector3(cx - 18.0 + k * 1.2, 0.06, ROAD_Z + 4.4 - k * 0.4), 0.0, 90.0, false)
+	# hız kesiciler (iki şerit, kontrol noktasından önce)
+	for s in [-1.0, 1.0]:
+		_sk_put(w, "kasis", Vector3(cx - 9.0, 0.06, ROAD_Z + s * 2.5), PI * 0.5, 90.0, false)
+	# "DUR – KONTROL" uyarı panosu (yol sağında, 60 m önce)
+	var wp: = Vector3(cx - 60.0, 0, ROAD_Z + 6.3)
+	w.cylinder(0.07, 2.6, wp + Vector3(0, 1.3, 0), Tex.color_mat(Color(0.3, 0.3, 0.32), 0.5, 0.6), true)
+	w.box(Vector3(0.06, 1.1, 2.2), wp + Vector3(0, 2.4, 0), Tex.color_mat(Color(0.05, 0.18, 0.5), 0.4), false)
+	w.label("YAVAŞLA · POLİS KONTROL", wp + Vector3(-0.05, 2.55, 0), 22, Color(1, 1, 1), -PI * 0.5, 4).visibility_range_end = 90.0
+	w.label("Sahilkent girişi 80 m", wp + Vector3(-0.05, 2.2, 0), 16, Color(1, 0.9, 0.5), -PI * 0.5, 3).visibility_range_end = 70.0
+	# kontrol noktası ışığı (gece)
+	var cl: = OmniLight3D.new()
+	cl.position = Vector3(cx, 5.0, ROAD_Z)
+	cl.light_color = Color(0.9, 0.95, 1.0)
+	cl.light_energy = 0.0
+	cl.distance_fade_enabled = true
+	cl.distance_fade_begin = 120.0
+	cl.omni_range = 18.0
+	cl.visible = false
+	w.geo_root.add_child(cl)
+	w.night_lights.append(cl)
+	w.points["sahilkent_kontrol"] = {
+		"kulube": Vector3(cx, 0.0, ROAD_Z - 10.6), "arac": [Vector3(cx - 7.0, 0.3, ROAD_Z - 10.2), PI * 0.5],
+		"trafik": [[Vector3(cx + 3.0, 0.12, ROAD_Z + 6.0), PI], [Vector3(cx + 3.0, 0.12, ROAD_Z - 6.0), 0.0]],
+		"nobetci": [Vector3(cx + 0.2, 0.2, ROAD_Z - 10.2), PI * 0.5]}

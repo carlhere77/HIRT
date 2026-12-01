@@ -22,7 +22,7 @@ var big: = false
 var _small_rect: = Rect2()
 var _scale: = 0.95
 const SCALE: = 0.95
-const WORLD_BOUNDS: = Rect2(-310, -372, 1520, 627)   # v0.83.0: Yeni Doğu Bölgesi (x 1200'e kadar)
+const WORLD_BOUNDS: = Rect2(-310, -372, 1520, 627)   # v0.83.0: Yeni Doğu Bölgesi → v0.86.0 Sahilkent (x 1200'e kadar)
 
 func _ready() -> void :
 	clip_contents = true
