@@ -10,6 +10,7 @@ extends RefCounted
 const DIR: = "res://assets/models/hastane/"
 const O: = Vector3(648.0, 0.0, -206.0)
 const ADA: = Rect2(605.0, -227.0, 90.0, 82.0)
+const HL_TAVAN: = 9.0     # lobi tavanı (asılı danışma tabelası buradan sarkar)
 
 static var _mesh: Dictionary = {}
 
@@ -69,16 +70,48 @@ static func _labels(w) -> void:
 	w.label("DELİLER HASTANESİ", O + Vector3(0, 8.62, -0.32), 120, Color(1, 1, 1), PI, 8).visibility_range_end = 600.0
 	w.label("Kurucu ve Sahibi: DELİ BALMİS", O + Vector3(0, 8.0, -0.32), 34, Color(1.0, 0.92, 0.96), PI, 4).visibility_range_end = 200.0
 	w.label("♥ HOŞ GELDİNİZ ♥", O + Vector3(0, 4.45, -0.4), 48, Color(0.95, 0.45, 0.6), PI, 4).visibility_range_end = 120.0
-	# iç tabelalar
-	var tab: = [["KURUCU ODASI", Vector3(-26.5, 2.75, 17.8), 0.0], ["HEMŞİRE · İLAÇ", Vector3(-17.5, 2.75, 17.8), 0.0],
-		["YEMEKHANE", Vector3(23.0, 2.95, 17.8), 0.0], ["KOĞUŞ A · ERKEK", Vector3(-22.0, 2.85, 21.8), PI],
-		["ETKİNLİK SALONU", Vector3(-4.0, 3.15, 21.8), PI], ["TERAPİ", Vector3(10.0, 2.75, 21.8), PI],
-		["KOĞUŞ B · KADIN", Vector3(24.0, 2.85, 21.8), PI], ["YASTIKLI ODALAR · SESSİZ OLUN", Vector3(-4.0, 2.6, 37.8), PI],
-		["MUAYENE", Vector3(10.0, 2.75, 35.2), 0.0], ["DANIŞMA", Vector3(0, 1.75, 12.2), PI],
-		["KURUCUMUZ DELİ BALMİS", Vector3(0, 4.75, 17.7), PI]]
+	# v0.87.3: iç yazılar artık gerçek tabela: kapı üstlerinde altın çerçeveli koyu yeşil duvar panoları, koridorda
+	# tavandan zincirle asılı çift yüzlü yön tabelaları, danışmanın üstünde büyük bilgi tabelası (modeller Blender'da).
+	# [yazı, konum, yazının baktığı yön (yaw), tür]
+	var tab: = [
+		["KURUCU ODASI", Vector3(-26.5, 2.95, 18.19), 0.0, "duvar"], ["HEMŞİRE · İLAÇ", Vector3(-17.5, 2.95, 18.19), 0.0, "duvar"],
+		["YEMEKHANE", Vector3(23.0, 3.15, 18.19), 0.0, "duvar"],
+		["KOĞUŞ A · ERKEK", Vector3(-22.0, 3.05, 21.81), PI, "duvar"], ["ETKİNLİK SALONU", Vector3(-4.0, 3.35, 21.81), PI, "duvar"],
+		["TERAPİ", Vector3(10.0, 2.95, 21.81), PI, "duvar"], ["KOĞUŞ B · KADIN", Vector3(24.0, 3.05, 21.81), PI, "duvar"],
+		["HEMŞİRE · İLAÇ", Vector3(-13.81, 3.55, 9.0), PI * 0.5, "duvar"], ["YEMEKHANE", Vector3(13.81, 3.75, 9.0), -PI * 0.5, "duvar"],
+		["YASTIKLI ODALAR", Vector3(-4.0, 2.85, 37.81), PI, "duvar"], ["MUAYENE", Vector3(10.0, 2.95, 34.81), PI, "duvar"],
+		["DANIŞMA", Vector3(0, HL_TAVAN, 13.2), PI, "danisma"],
+		["← KOĞUŞ A · SALON    TERAPİ · KOĞUŞ B →", Vector3(0, 5.0, 18.6), PI, "asili"],
+		["KOĞUŞ A · KURUCU · HEMŞİRE", Vector3(-20.0, 5.0, 20.0), PI * 0.5, "asili"],
+		["KOĞUŞ B · TERAPİ · YEMEK", Vector3(20.0, 5.0, 20.0), -PI * 0.5, "asili"]]
+	var txt_col: = Color(1.0, 0.93, 0.78)
 	for t in tab:
-		w.label(t[0], O + (t[1] as Vector3), 30, Color(0.12, 0.2, 0.18), t[2], 0).visibility_range_end = 45.0
-	w.label("← KURUCU ODASI · HEMŞİRE     YEMEKHANE →", O + Vector3(0, 3.6, 17.7), 26, Color(0.12, 0.2, 0.18), PI, 0).visibility_range_end = 40.0
+		var ly: float = t[2]
+		var p: Vector3 = O + (t[1] as Vector3)
+		var kind: String = t[3]
+		var mi: = MeshInstance3D.new()
+		mi.mesh = mesh("tabela_" + kind)
+		mi.position = p
+		mi.rotation.y = ly + PI      # modelin ön yüzü −z; yazı +z'ye bakar
+		mi.visibility_range_end = 70.0
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		w.geo_root.add_child(mi)
+		var fwd: = Vector3(0, 0, 1).rotated(Vector3.UP, ly)
+		match kind:
+			"duvar":
+				var l: Label3D = w.label(t[0], p + fwd * 0.062 + Vector3(0, -0.005, 0), 34, txt_col, ly, 0)
+				l.visibility_range_end = 45.0
+			"asili":
+				for sgn in [1.0, -1.0]:
+					var l2: Label3D = w.label(t[0], p + Vector3(0, -1.15, 0) + fwd * sgn * 0.042, 22, txt_col, ly if sgn > 0 else ly + PI, 0)
+					l2.visibility_range_end = 50.0
+			"danisma":
+				for sgn in [1.0, -1.0]:
+					var side: Vector3 = Vector3(1, 0, 0).rotated(Vector3.UP, ly)   # bilgi rozeti bu yönde; yazı karşı yana kayar
+					var l3: Label3D = w.label("DANIŞMA", p + Vector3(0, -1.95, 0) + fwd * sgn * 0.052 - side * 0.42, 58, txt_col, ly if sgn > 0 else ly + PI, 0)
+					l3.visibility_range_end = 60.0
+	# kurucu portresinin altın plaketi
+	w.label("KURUCUMUZ DELİ BALMİS", O + Vector3(0, 4.85, 17.7), 18, Color(0.15, 0.1, 0.05), PI, 0).visibility_range_end = 30.0
 
 ## önündeki meydan: taş döşeme, iki yanda ağaç sırası ve lambalar, kaldırım hattında 22 m'lik iki pilonlu giriş kapısı
 static func _meydan(w) -> void:
@@ -90,7 +123,7 @@ static func _meydan(w) -> void:
 	w.box(Vector3(25.8, 0.04, 8.4), Vector3(620.9, 0.02, -210.2), stone, false)
 	w.box(Vector3(29.8, 0.04, 8.4), Vector3(677.1, 0.02, -210.2), stone, false)
 	for k in 5:
-		w.box(Vector3(84.0, 0.006, 0.12), Vector3(650.0, 0.043, -223.0 + k * 2.0), stone_d, false)
+		w.box(Vector3(84.0, 0.008, 0.12), Vector3(650.0, 0.046, -223.0 + k * 2.0), stone_d, false)
 	w.box(Vector3(6.0, 0.04, 48.0), Vector3(611.0, 0.02, -182.0), stone, false)
 	w.box(Vector3(10.0, 0.04, 48.0), Vector3(687.0, 0.02, -182.0), stone, false)
 	w.box(Vector3(84.0, 0.04, 10.0), Vector3(650.0, 0.02, -153.0), stone, false)

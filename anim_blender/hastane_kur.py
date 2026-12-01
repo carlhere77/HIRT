@@ -322,9 +322,11 @@ def kabuk():
     for (x0, z0, x1, z1) in ((X0, Z0, X1, Z0), (X0, Z1, X1, Z1), (X0, Z0, X0, Z1), (X1, Z0, X1, Z1)):
         ax = abs(x1 - x0) > 0.1
         L_ = abs(x1 - x0) if ax else abs(z1 - z0)
-        box(c, TUGLA, ((x0 + x1) / 2, TOP + 0.45, (z0 + z1) / 2), (L_ + 0.6, 0.9, 0.6) if ax else (0.6, 0.9, L_ + 0.6))
+        box(c, TUGLA, ((x0 + x1) / 2, TOP + 0.45, (z0 + z1) / 2), (L_ + 0.6, 0.9, 0.6) if ax else (0.6, 0.9, L_ - 0.6))
         n = int(L_ / 2.0)
         for k in range(n + 1):
+            if not ax and (k == 0 or k == n):
+                continue           # köşe dişleri x kenarlarında zaten var (eş düzlem titreme olmasın)
             t = k / n
             mx, mz = x0 + (x1 - x0) * t, z0 + (z1 - z0) * t
             box(c, TUGLA, (mx, TOP + 1.3, mz), (1.0, 0.8, 0.62) if ax else (0.62, 0.8, 1.0))
@@ -426,7 +428,7 @@ def kabuk():
     for (x0, x1, z0, z1) in ((-31.85, -14.0, 0.15, 18.0), (14.0, 31.85, 0.15, 18.0), (-31.85, 31.85, 22.0, 47.85)):
         box(c, ZEMIN_A, ((x0 + x1) / 2, 0.012, (z0 + z1) / 2), (x1 - x0, 0.024, z1 - z0))
     # giriş eşiği ve revak döşemesi
-    box(c, MERMER, (0, 0.015, -4.0), (28.0, 0.03, 8.4))
+    box(c, MERMER, (0, 0.015, -4.1), (28.0, 0.03, 8.2))     # z −8.2…0 (lobi döşemesiyle üst üste binmez)
     box(c, TAVAN, (0, HL + 0.15, 9.0), (28.0, 0.3, 18.0))
     box(c, TAVAN, (-23.0, H1 + 0.15, 9.0), (18.0, 0.3, 18.0))
     box(c, TAVAN, (23.0, H1 + 0.15, 9.0), (18.0, 0.3, 18.0))
@@ -937,14 +939,17 @@ def perde(c):
     cyl(c, KROM, (0, 3.6, 0), 0.012, 2.3, 6)
 
 def hali(c, mat_a, mat_b):
-    box(c, mat_a, (0, 0.006, 0), (3.0, 0.012, 2.0))
-    box(c, mat_b, (0, 0.013, 0), (2.6, 0.002, 1.6))
-    box(c, mat_a, (0, 0.015, 0), (2.2, 0.002, 1.2))
-    for k in range(5):
-        cyl(c, ALTIN if k % 2 == 0 else mat_b, (0, 0.017, 0), 0.5 - k * 0.09, 0.002, 24)
+    # v0.87.3: titremesin diye üst üste ince katman yok — taban + üstüne oturan, birbirine binmeyen desen parçaları (≥6 mm)
+    box(c, mat_a, (0, 0.01, 0), (3.0, 0.02, 2.0))
+    for sz in (-1, 1):
+        box(c, mat_b, (0, 0.023, sz * 0.82), (2.76, 0.006, 0.12))
+    for sx in (-1, 1):
+        box(c, mat_b, (sx * 1.32, 0.023, 0), (0.12, 0.006, 1.52))
+    lathe(c, ALTIN, [(0.42, 0.026), (0.5, 0.026)], 32, None, 1, 1, (0, 0, 0))
+    cyl(c, mat_b, (0, 0.023, 0), 0.4, 0.006, 32)
     for sx in (-1, 1):
         for k in range(12):
-            box(c, CARSAF, (sx * 1.53, 0.004, -0.9 + k * 0.165), (0.06, 0.004, 0.02))
+            box(c, CARSAF, (sx * 1.53, 0.004, -0.9 + k * 0.165), (0.06, 0.006, 0.02))
 
 def duvar_saati(c):
     cyl(c, SIYAH, (0, 0, 0), 0.22, 0.05, 32, axis='Z')
@@ -1001,6 +1006,40 @@ def hastane_kapi(c):
         box(c, TAS_K, (x, 2.32, 0), (0.28, 0.06, 0.28))
         box(c, LAMBA, (x, 2.12, 0), (0.2, 0.34, 0.2))
         box(c, TAS_K, (x, 1.93, 0), (0.26, 0.05, 0.26))
+
+TABELA = M("dh_tabela", (0.02, 0.09, 0.06), 0.4)
+def tabela_duvar(c):
+    """kapı üstü duvar tabelası (ön yüz −z): koyu yeşil pano, altın çerçeve, vida başları, sol uçta kalp"""
+    box(c, TABELA, (0, 0, -0.025), (1.9, 0.44, 0.05), bevel=0.04)
+    for (x, y, sx, sy) in ((0, 0.2, 1.86, 0.025), (0, -0.2, 1.86, 0.025), (-0.92, 0, 0.025, 0.42), (0.92, 0, 0.025, 0.42)):
+        box(c, ALTIN, (x, y, -0.052), (sx, sy, 0.008))
+    for x in (-0.86, 0.86):
+        blob(c, ALTIN, (x, 0.0, -0.056), (0.014, 0.014, 0.006), (0, 0, 0), 1)
+    _kalp(c, -0.72, 0.03, -0.058, 0.06)
+
+def tabela_asili(c):
+    """tavandan asılı çift yüzlü yön tabelası (köken tavan): zincirler + pano (yüzler ±z)"""
+    for x in (-1.1, 1.1):
+        for k in range(8):
+            blob(c, ALTIN, (x, -0.06 - k * 0.1, 0), (0.02, 0.05, 0.012), (0, k * 1.57, 0), 1)
+        box(c, ALTIN, (x, -0.01, 0), (0.12, 0.02, 0.12))
+    box(c, TABELA, (0, -1.15, 0), (2.6, 0.55, 0.06), bevel=0.05)
+    for sz in (-1, 1):
+        for (x, y, sx, sy) in ((0, -0.9, 2.56, 0.03), (0, -1.4, 2.56, 0.03), (-1.27, -1.15, 0.03, 0.52), (1.27, -1.15, 0.03, 0.52)):
+            box(c, ALTIN, (x, y, sz * 0.033), (sx, sy, 0.008))
+
+def tabela_danisma(c):
+    """danışma bankosunun üstünde asılı büyük çift yüzlü tabela + bilgi (i) rozeti (köken tavan)"""
+    for x in (-1.4, 1.4):
+        for k in range(14):
+            blob(c, ALTIN, (x, -0.06 - k * 0.1, 0), (0.024, 0.055, 0.014), (0, k * 1.57, 0), 1)
+    box(c, TABELA, (0, -1.95, 0), (3.6, 0.95, 0.08), bevel=0.08)
+    for sz in (-1, 1):
+        for (x, y, sx, sy) in ((0, -1.5, 3.54, 0.04), (0, -2.4, 3.54, 0.04), (-1.77, -1.95, 0.04, 0.9), (1.77, -1.95, 0.04, 0.9)):
+            box(c, ALTIN, (x, y, sz * 0.044), (sx, sy, 0.01))
+        cyl(c, M("dh_bilgi", (0.95, 0.95, 0.92), 0.3), (-1.35, -1.95, sz * 0.046), 0.28, 0.01, 28, axis='Z')
+        box(c, TABELA, (-1.35, -2.0, sz * 0.053), (0.07, 0.24, 0.006))
+        blob(c, TABELA, (-1.35, -1.82, sz * 0.053), (0.045, 0.045, 0.004), (0, 0, 0), 1)
 
 def tabela_ayakli(c):
     # yön levhası (lobi): ahşap direk + ok panoları
@@ -1101,14 +1140,18 @@ def yerlesim():
         P("yer_yatagi", cx + 0.8, 44.5, 0.0)
         P("hucre_kapisi", cx + 0.5, 38.0, HP * 0.0 + math.pi * 0.5)
     # TERAPİ
-    P("terapi_koltugu", 7.4, 29.0, 0.9)
-    P("berjer", 10.6, 31.0, math.pi + 0.5)
-    P("kitaplik", 15.6, 26.0, HP)
-    P("kitaplik", 15.6, 31.0, HP)
-    P("masa_ofis", 9.5, 23.6, math.pi)
-    P("ofis_koltugu", 9.5, 22.7 + 0.0, math.pi) if False else None
-    P("saksi", 4.9, 34.0)
-    P("tablo_1", 4.17, 29.0, HP, 2.4)
+    # v0.87.3 düzen: kapı (x 10, z 22) önü boş; şezlong ortada halının üstünde, terapist berjeri baş ucunda,
+    # çalışma masası doğu duvarına dönük köşede, kitaplıklar doğu duvarında, sehpa ve bitkiler köşelerde
+    P("terapi_koltugu", 8.0, 29.6, HP)
+    P("berjer", 6.0, 31.4, -HP + 0.5)
+    P("masa_ofis", 13.6, 32.4, HP)
+    P("ofis_koltugu", 14.7, 32.4, HP)
+    P("kitaplik", 15.6, 25.4, HP)
+    P("kitaplik", 15.6, 27.6, HP)
+    P("kanepe", 4.8, 26.0, -HP)
+    P("saksi", 4.9, 34.2)
+    P("saksi", 15.1, 23.0)
+    P("tablo_1", 4.17, 29.6, -HP, 2.4)
     # MUAYENE
     P("muayene", 7.0, 43.5, 0.0)
     P("paravan", 9.2, 41.0, 0.3)
@@ -1120,7 +1163,7 @@ def yerlesim():
     for z in (27.75, 32.25, 36.75, 41.25):
         for x in (-30.7, -13.3, 17.3, 30.7):
             P("perde", x, z, HP, 0.0) if False else P("perde", x + (0.0), z, HP)
-    for (nm, x, z, yaw) in (("hali_kirmizi", -26.5, 9.5, 0.0), ("hali_kirmizi", -4.0, 30.5, 0.0), ("hali_yesil", 9.0, 29.5, 0.4),
+    for (nm, x, z, yaw) in (("hali_kirmizi", -26.5, 9.5, 0.0), ("hali_kirmizi", -4.0, 30.5, 0.0), ("hali_yesil", 8.0, 29.6, HP),
                             ("hali_yesil", 0.0, 4.0, 0.0) if False else ("hali_yesil", -17.5, 10.5, 0.0)):
         P(nm, x, z, yaw)
     for (x, z, yaw) in ((-26.5, 17.83, math.pi), (23.0, 0.18, 0.0), (-22.0, 47.82, math.pi), (24.0, 47.82, math.pi),
@@ -1144,7 +1187,8 @@ ITEMS = [("resepsiyon", resepsiyon, True), ("bekleme", bekleme, True), ("cesme",
          ("tabela_ayakli", tabela_ayakli, False), ("perde", perde, False),
          ("hali_kirmizi", lambda c: hali(c, KADIFE, M("dh_hali_krem", (0.9, 0.82, 0.65), 0.95)), False),
          ("hali_yesil", lambda c: hali(c, ZEMIN_B, M("dh_hali_krem", (0.9, 0.82, 0.65), 0.95)), False),
-         ("duvar_saati", duvar_saati, False), ("hastane_kapi", hastane_kapi, False)]
+         ("duvar_saati", duvar_saati, False), ("hastane_kapi", hastane_kapi, False),
+         ("tabela_duvar", tabela_duvar, False), ("tabela_asili", tabela_asili, False), ("tabela_danisma", tabela_danisma, False)]
 
 kabuk()
 for nm, fn, solid in ITEMS:
