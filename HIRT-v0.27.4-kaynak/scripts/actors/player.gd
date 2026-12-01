@@ -348,19 +348,19 @@ func try_climb() -> bool:
 			land.y = (g["position"] as Vector3).y
 		elif rail:
 			continue
-		var start: = Vector3(face.x, global_position.y, face.z) + n * 0.42
-		_climb = {"t": 0.0, "n": n, "top": top, "rail": rail, "rail_p": (rail_hit["position"] as Vector3) if rail else Vector3.ZERO,
-			"p": [start, Vector3(start.x, top - 2.0, start.z), face + n * 0.26 + Vector3(0, top - 1.32 - face.y, 0),
-				face + n * 0.2 + Vector3(0, top - 0.9 - face.y, 0), face - n * 0.1 + Vector3(0, top - 0.4 - face.y, 0), stand]}
+		# v0.86.2: Blender'da IK ile hazırlanan kök hareketli klipler (tirmanma / tirmanma_korkuluk).
+		# Klip uzayı: köken = kenar (duvar yüzü, üst yüzey), +z duvara doğru. Oyundaki farklar kademeli düzeltilir:
+		#   yükseklik farkı (su → kenar) yakalamaya kadar, korkuluk uzaklığı aşmadan önce, iniş zemini inişte.
+		var nm: = "tirmanma_korkuluk" if rail else "tirmanma"
+		if not HumanModel.has_clip(nm):
+			continue
+		var yaw: = atan2(-n.x, -n.z)
+		var rail_d: = 0.75
 		if rail:
-			var rp: Vector3 = _climb["rail_p"]
-			(_climb["p"] as Array).append(Vector3(rp.x, top + 0.42, rp.z))
-			(_climb["p"] as Array).append(land)
-			(_climb["p"] as Array).append(land)
-			_climb["k"] = [0.0, 0.38, 0.85, 1.2, 1.55, 1.9, 2.25, 2.6, 3.0]
-		else:
-			(_climb["p"] as Array).append(stand - n * 0.05)
-			_climb["k"] = [0.0, 0.38, 0.85, 1.2, 1.55, 1.9, 2.25]
+			rail_d = (face - (rail_hit["position"] as Vector3)).dot(n)
+		_climb = {"t": 0.0, "n": n, "nm": nm, "yaw": yaw, "base": Vector3(face.x, top, face.z), "rail": rail,
+			"dy0": (global_position.y - top) - (-2.42), "dz_rail": clampf(rail_d - 0.75, -0.5, 0.8) if rail else 0.0,
+			"dy_land": clampf(land.y - top, -1.0, 0.6) if rail else 0.0, "len": HumanModel.clip_frames(nm), "snd": 0}
 		velocity = Vector3.ZERO
 		model.rotation.y = atan2(-n.x, -n.z)
 		model.swimming = false
@@ -372,56 +372,38 @@ func try_climb() -> bool:
 
 var collision_layer_saved: = 1
 
-## tırmanma pozları (zaman anahtarlarıyla eşleşir)
-const CLIMB_POSES: = [
-	{"sl": Vector3(-2.55, 0, -0.25), "sr": Vector3(-2.55, 0, 0.25), "el": Vector3(-0.35, 0, 0), "er": Vector3(-0.35, 0, 0), "hl": Vector3(-0.3, 0, -0.05), "hr": Vector3(-0.3, 0, 0.05), "kl": Vector3(0.5, 0, 0), "kr": Vector3(0.5, 0, 0), "torso": Vector3(0.05, 0, 0), "head": Vector3(-0.25, 0, 0), "rx": 0.0, "grip": 0.4},
-	{"sl": Vector3(-2.95, 0, -0.2), "sr": Vector3(-2.95, 0, 0.2), "el": Vector3(-0.12, 0, 0), "er": Vector3(-0.12, 0, 0), "hl": Vector3(-0.75, 0, -0.08), "hr": Vector3(-0.6, 0, 0.08), "kl": Vector3(1.25, 0, 0), "kr": Vector3(1.0, 0, 0), "torso": Vector3(0.12, 0, 0), "head": Vector3(-0.35, 0, 0), "rx": 0.05, "grip": 0.95},
-	{"sl": Vector3(-1.35, 0, -0.42), "sr": Vector3(-1.35, 0, 0.42), "el": Vector3(-2.05, 0, 0), "er": Vector3(-2.05, 0, 0), "hl": Vector3(-0.45, 0, -0.05), "hr": Vector3(-0.3, 0, 0.05), "kl": Vector3(0.95, 0, 0), "kr": Vector3(0.7, 0, 0), "torso": Vector3(0.38, 0, 0), "head": Vector3(0.05, 0, 0), "rx": 0.18, "grip": 0.95},
-	{"sl": Vector3(0.05, 0, -0.38), "sr": Vector3(0.05, 0, 0.38), "el": Vector3(-0.55, 0, 0), "er": Vector3(-0.55, 0, 0), "hl": Vector3(-0.2, 0, -0.05), "hr": Vector3(-0.35, 0, 0.05), "kl": Vector3(0.4, 0, 0), "kr": Vector3(0.6, 0, 0), "torso": Vector3(0.62, 0, 0), "head": Vector3(0.2, 0, 0), "rx": 0.1, "grip": 0.9},
-	{"sl": Vector3(-0.15, 0, -0.3), "sr": Vector3(-0.15, 0, 0.3), "el": Vector3(-0.2, 0, 0), "er": Vector3(-0.2, 0, 0), "hl": Vector3(0.15, 0, -0.05), "hr": Vector3(-1.85, 0, 0.1), "kl": Vector3(0.35, 0, 0), "kr": Vector3(2.25, 0, 0), "torso": Vector3(0.45, 0, 0), "head": Vector3(0.1, 0, 0), "rx": 0.1, "grip": 0.8},
-	{"sl": Vector3(0.05, 0, -0.12), "sr": Vector3(0.05, 0, 0.12), "el": Vector3(-0.25, 0, 0), "er": Vector3(-0.25, 0, 0), "hl": Vector3(-0.05, 0, 0), "hr": Vector3(-0.05, 0, 0), "kl": Vector3(0.08, 0, 0), "kr": Vector3(0.08, 0, 0), "torso": Vector3(0.08, 0, 0), "head": Vector3(0.0, 0, 0), "rx": 0.0, "grip": 0.3},
-	{"sl": Vector3(-0.85, 0, -0.18), "sr": Vector3(-0.85, 0, 0.18), "el": Vector3(-0.45, 0, 0), "er": Vector3(-0.45, 0, 0), "hl": Vector3(-1.45, 0, -0.12), "hr": Vector3(-1.35, 0, 0.12), "kl": Vector3(1.85, 0, 0), "kr": Vector3(1.75, 0, 0), "torso": Vector3(0.5, 0, 0), "head": Vector3(0.1, 0, 0), "rx": 0.08, "grip": 0.95},
-	{"sl": Vector3(-0.45, 0, -0.45), "sr": Vector3(-0.45, 0, 0.45), "el": Vector3(-0.65, 0, 0), "er": Vector3(-0.65, 0, 0), "hl": Vector3(-0.7, 0, -0.06), "hr": Vector3(-0.7, 0, 0.06), "kl": Vector3(1.1, 0, 0), "kr": Vector3(1.1, 0, 0), "torso": Vector3(0.3, 0, 0), "head": Vector3(0.05, 0, 0), "rx": 0.0, "grip": 0.4},
-	{"sl": Vector3(0.0, 0, -0.1), "sr": Vector3(0.0, 0, 0.1), "el": Vector3(-0.15, 0, 0), "er": Vector3(-0.15, 0, 0), "hl": Vector3(0.0, 0, 0), "hr": Vector3(0.0, 0, 0), "kl": Vector3(0.0, 0, 0), "kr": Vector3(0.0, 0, 0), "torso": Vector3(0.0, 0, 0), "head": Vector3(0.0, 0, 0), "rx": 0.0, "grip": 0.25}]
-## korkuluksuz tırmanmada kullanılan poz sırası (son iki poz atlanır)
-const CLIMB_ORDER_NORAIL: = [0, 1, 2, 3, 4, 5, 8]
-
 func _climb_tick(delta: float) -> void:
 	_climb["t"] = float(_climb["t"]) + delta
 	var t: float = _climb["t"]
-	var ks: Array = _climb["k"]
-	var ps: Array = _climb["p"]
-	var order: Array = range(9) if _climb["rail"] else CLIMB_ORDER_NORAIL
-	var seg: = 0
-	while seg < ks.size() - 2 and t > float(ks[seg + 1]):
-		seg += 1
-	var u: = clampf((t - float(ks[seg])) / maxf(0.001, float(ks[seg + 1]) - float(ks[seg])), 0.0, 1.0)
-	var e: = u * u * (3.0 - 2.0 * u)
-	var a: Vector3 = ps[seg]
-	var b: Vector3 = ps[mini(seg + 1, ps.size() - 1)]
-	var pos: = a.lerp(b, e)
-	# korkuluk aşarken ve inişte yay şeklinde yörünge
-	if _climb["rail"] and seg >= 6:
-		pos.y += sin(e * PI) * (0.25 if seg == 6 else 0.12)
-	global_position = pos
+	var nm: String = _climb["nm"]
+	var f: = t * 30.0
+	var ln: float = _climb["len"]
+	var root: = model.pose_from_clip(nm, minf(f, ln), clampf(t * 8.0, 0.0, 1.0))
+	# düzeltmeler: su yüksekliği farkı yakalayana kadar (kare 0–12) söner
+	var corr: = Vector3(0, float(_climb["dy0"]) * (1.0 - smoothstep(0.0, 12.0, f)), 0)
+	if _climb["rail"]:
+		corr.z += float(_climb["dz_rail"]) * smoothstep(44.0, 58.0, f)
+		corr.y += float(_climb["dy_land"]) * smoothstep(80.0, 90.0, f)
+	var yaw: float = _climb["yaw"]
+	global_position = (_climb["base"] as Vector3) + (root + corr).rotated(Vector3.UP, yaw)
 	velocity = Vector3.ZERO
-	var pa: Dictionary = CLIMB_POSES[order[seg]]
-	var pb: Dictionary = CLIMB_POSES[order[mini(seg + 1, order.size() - 1)]]
-	var pose: = {}
-	for key in pa:
-		if pa[key] is Vector3:
-			pose[key] = (pa[key] as Vector3).lerp(pb[key], e)
-		else:
-			pose[key] = lerpf(float(pa[key]), float(pb[key]), e)
-	pose["py"] = 0.0
-	model.apply_pose(pose)
-	model.rotation.y = atan2(-(_climb["n"] as Vector3).x, -(_climb["n"] as Vector3).z)
+	model.position = Vector3.ZERO
+	model.rotation = Vector3(0, yaw, 0)
+	model._grip["l"] = 0.95 if (f > 11.0 and f < (82.0 if _climb["rail"] else 48.0)) else 0.35
+	model._grip["r"] = 0.95 if (f > 11.0 and f < (86.0 if _climb["rail"] else 48.0)) else 0.35
 	if main and main.get("cam"):
-		main.cam.swim_lift = lerpf(1.0, 0.0, clampf(t / 1.6, 0.0, 1.0))
-	if seg == 2 and u < delta * 3.0:
-		Sfx.play_at("step", global_position, get_parent(), -8.0, 0.7)
-	if t >= float(ks[ks.size() - 1]):
-		global_position = ps[ps.size() - 1] + Vector3(0, 0.05, 0)
+		main.cam.swim_lift = lerpf(1.0, 0.0, smoothstep(10.0, 50.0, f))
+	# sesler: kenarı yakalama, ayakların duvara basması, kenara çıkış, (korkuluk) iniş
+	var cues: Array = [[12.0, "impact", -12.0, 0.6], [16.0, "step", -12.0, 0.8], [44.0, "step", -8.0, 0.9]]
+	if _climb["rail"]:
+		cues.append([88.0, "step", -6.0, 1.0])
+	else:
+		cues.append([58.0, "step", -8.0, 1.0])
+	var si: int = _climb["snd"]
+	if si < cues.size() and f >= float(cues[si][0]):
+		Sfx.play_at(cues[si][1], global_position, get_parent(), cues[si][2], cues[si][3])
+		_climb["snd"] = si + 1
+	if f >= ln:
 		_climb = {}
 		model.ext_pose = false
 		end_swim()

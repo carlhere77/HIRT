@@ -1991,6 +1991,10 @@ static func has_clip(nm: String) -> bool:
 	load_clips()
 	return _clips.has(nm)
 
+static func clip_frames(nm: String) -> float:
+	load_clips()
+	return float(_clips[nm]["len"]) if _clips.has(nm) else 0.0
+
 static func clip_length(nm: String) -> float:
 	load_clips()
 	if not _clips.has(nm):
@@ -2739,6 +2743,29 @@ func _set_rot(n: Node3D, r: Vector3, b: float) -> void:
 		n.rotation = Vector3(lerp_angle(n.rotation.x, r.x, b), lerp_angle(n.rotation.y, r.y, b), lerp_angle(n.rotation.z, r.z, b))
 
 ## dış poz: {"sl","sr","el","er","hl","hr","kl","kr","torso","head": Vector3, "rx": float, "py": float}
+## v0.86.2: kök hareketli klibi (ör. tirmanma) dışarıdan kare kare sür: eklemleri klipten kur, kök ötelemesini döndür.
+## b < 1 ise önceki pozdan yumuşak geçiş yapar.
+func pose_from_clip(nm: String, f: float, b: float = 1.0) -> Vector3:
+	var q: = _clip_pose_q(nm, f)
+	if q.is_empty():
+		return Vector3.ZERO
+	var jm: = {"sl": _sh_l, "sr": _sh_r, "el": _el_l, "er": _el_r, "hl": _hip_l, "hr": _hip_r, "kl": _kn_l, "kr": _kn_r,
+		"al": _an_l, "ar": _an_r, "torso": _torso, "head": _head}
+	for jk in jm:
+		var n: Node3D = jm[jk]
+		if n == null:
+			continue
+		var cur: = Quaternion.from_euler(n.rotation)
+		n.rotation = cur.slerp(q[jk], clampf(b, 0.0, 1.0)).get_euler()
+	var c: Dictionary = _clips[nm]
+	var r: PackedFloat32Array = c["root"]
+	var n_: int = r.size() / 4
+	var ff: = clampf(f, 0.0, float(n_ - 1))
+	var i0: = int(floor(ff))
+	var i1: = mini(i0 + 1, n_ - 1)
+	var a: float = ff - float(i0)
+	return Vector3(r[i0 * 4], r[i0 * 4 + 1], r[i0 * 4 + 2]).lerp(Vector3(r[i1 * 4], r[i1 * 4 + 1], r[i1 * 4 + 2]), a)
+
 func apply_pose(d: Dictionary) -> void:
 	var map: = {"sl": _sh_l, "sr": _sh_r, "el": _el_l, "er": _el_r, "hl": _hip_l, "hr": _hip_r, "kl": _kn_l, "kr": _kn_r, "torso": _torso, "head": _head}
 	for key in map:
