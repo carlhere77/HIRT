@@ -5,7 +5,7 @@ extends RefCounted
 ## (Şifa Hastanesi'nin 384 m² iç alanının tam 8 katı); 3 katlı tuğla bina, saat kulesi, 6 sütunlu revak,
 ## ön cephede 20 m genişliğinde anıtsal giriş açıklığı. Yerleşim, çarpışma kutuları ve ışıklar Blender'ın yazdığı
 ## assets/models/hastane/duzen.json'dan okunur (tek kaynak).
-## Ada: x 605…695, z −227…−145. Bina x 616…680, z −206…−158 (iki katlı pastel, kırma çatı, tente); kaldırım hattında 22 m'lik
+## Ada: x 605…695, z −227…−145. Bina x 616…680, z −206…−158 (v0.87.1: pembe-lila masal şatosu, külahlı kuleler); kaldırım hattında 22 m'lik
 ## çiçek saksılı kolonsuz "DELİLER HASTANESİ" kemeri. Kapıda sahibi Deli Balmis bekler (Sahilkent runtime'ı doğurur).
 const DIR: = "res://assets/models/hastane/"
 const O: = Vector3(648.0, 0.0, -206.0)

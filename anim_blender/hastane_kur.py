@@ -35,12 +35,12 @@ os.makedirs(OUT, exist_ok=True)
 random.seed(1987)
 
 # ----------------------------------------------------------------- malzemeler
-TUGLA = M("dh_tugla", (0.98, 0.7, 0.62), 0.85)          # v0.87: pastel şeftali sıva
-TUGLA_K = M("dh_tugla_koyu", (0.9, 0.5, 0.55), 0.85)
+TUGLA = M("dh_tugla", (0.91, 0.32, 0.54), 0.8)   # doğrusal renk (sRGB ≈ 0.96,0.60,0.76)          # v0.87.1: masal şatosu — pembe sıva
+TUGLA_K = M("dh_tugla_koyu", (0.71, 0.13, 0.34), 0.8)
 TAS = M("dh_tas", (0.99, 0.97, 0.92), 0.7)
-TAS_K = M("dh_tas_koyu", (0.56, 0.82, 0.74), 0.7)
-CATI = M("dh_cati", (0.2, 0.5, 0.5), 0.6)
-BAKIR = M("dh_bakir", (0.95, 0.62, 0.7), 0.45)
+TAS_K = M("dh_tas_koyu", (0.34, 0.2, 0.79), 0.65)
+CATI = M("dh_cati", (0.17, 0.05, 0.52), 0.45)
+BAKIR = M("dh_bakir", (0.89, 0.12, 0.34), 0.4)
 ALTIN = M("dh_altin", (0.85, 0.66, 0.25), 0.3, 0.9)
 CAM_D = M("dh_cam", (0.35, 0.5, 0.58), 0.05, 0.3, alpha=0.55)
 CAM_I = M("dh_cam_isik", (0.85, 0.92, 1.0), 0.1, emit=0.9)
@@ -160,7 +160,7 @@ def window_int(c, x, y, z, face, w=1.6, h=2.4):
         box(c, CERCEVE, (x - nx * 0.2, y + h / 2 + 0.04, z), (0.05, 0.08, w + 0.16))
 
 # ----------------------------------------------------------------- KABUK
-PEMBE = M("dh_pembe", (0.98, 0.72, 0.78), 0.8)
+PEMBE = M("dh_pembe", (0.95, 0.45, 0.55), 0.8)
 CICEK = [M("dh_cicek%d" % i, c, 0.7) for i, c in enumerate([(0.95, 0.3, 0.45), (1.0, 0.85, 0.3), (0.75, 0.45, 0.95), (1.0, 1.0, 1.0), (0.98, 0.55, 0.25)])]
 
 def kemer_ust(c, mat, cx, cy, cz, r, face, depth=0.12, seg=12):
@@ -220,6 +220,77 @@ def window_ext(c, x, y, z, face, w=1.6, h=2.2, flowers=False):
             box(c, TAS_K, (x + nx * 0.2, y + 0.1, z + s * (w / 2 + 0.55)), (0.05, h + 0.2, 0.75))
         box(c, CERCEVE, (x + nx * 0.17, y, z), (0.04, h, 0.05))
 
+def _kalp(c, x, y, z, r, mat=None):
+    """altın kalp süsü (ön yüzü −z)"""
+    mat = mat or ALTIN
+    for s_ in (-1, 1):
+        blob(c, mat, (x + s_ * r * 0.42, y, z), (r * 0.55, r * 0.55, r * 0.2), (0, 0, 0), 1)
+    vs = [G(x - r * 0.93, y - r * 0.1, z - r * 0.15), G(x + r * 0.93, y - r * 0.1, z - r * 0.15), G(x, y - r * 1.15, z - r * 0.15),
+          G(x - r * 0.93, y - r * 0.1, z + r * 0.15), G(x + r * 0.93, y - r * 0.1, z + r * 0.15), G(x, y - r * 1.15, z + r * 0.15)]
+    _obj(c, vs, [(0, 1, 2), (3, 5, 4), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)], mat)
+
+def _yildiz(c, x, y, z, r):
+    vs = [G(x, y, z - 0.04), G(x, y, z + 0.04)]
+    for k in range(10):
+        a = math.pi / 2 + k * math.pi / 5
+        rr = r if k % 2 == 0 else r * 0.45
+        vs.append(G(x + math.cos(a) * rr, y + math.sin(a) * rr, z))
+    f = []
+    for k in range(10):
+        f.append((0, 2 + k, 2 + (k + 1) % 10))
+        f.append((1, 2 + (k + 1) % 10, 2 + k))
+    _obj(c, vs, f, ALTIN)
+
+def _taclik(c, x, y, z, r):
+    """kule tepesinde çıkmalı taç: konsollar + dişli siper"""
+    lathe(c, TAS, [(r, y - 0.1), (r + 0.45, y + 0.25), (r + 0.45, y + 0.5)], 40, None, 1, 1, (x, 0, z))
+    n = int(2 * math.pi * r / 1.2)
+    for k in range(n):
+        a = 2 * math.pi * k / n
+        cx, cz = x + math.cos(a) * (r + 0.25), z + math.sin(a) * (r + 0.25)
+        if k % 2 == 0:
+            box(c, TUGLA, (cx, y + 0.9, cz), (0.8, 0.8, 0.55), yaw=-a + math.pi / 2)
+            box(c, TAS, (cx, y + 1.33, cz), (0.9, 0.06, 0.62), yaw=-a + math.pi / 2)
+        box(c, TAS_K, (x + math.cos(a) * (r + 0.05), y - 0.25, z + math.sin(a) * (r + 0.05)), (0.25, 0.35, 0.3), yaw=-a + math.pi / 2)
+    lathe(c, TUGLA, [(r + 0.3, y + 0.5), (r + 0.3, y + 0.6)], 40, None, 1, 1, (x, 0, z))
+
+def _cati_penceresi(c, x, y, z, a):
+    """külah üstünde küçük yuvarlak pencere (çatı penceresi)"""
+    nx, nz = math.cos(a), math.sin(a)
+    box(c, TUGLA, (x, y, z), (0.9, 1.0, 0.9), yaw=-a)
+    cyl(c, TAS, (x + nx * 0.46, y, z + nz * 0.46), 0.36, 0.06, 18, axis='X', yaw=-a)
+    cyl(c, CAM_I, (x + nx * 0.5, y, z + nz * 0.5), 0.27, 0.02, 18, axis='X', yaw=-a)
+    lathe(c, CATI, [(0.62, 0.0), (0.35, 0.5), (0.0, 0.9)], 12, None, 1, 1, (x, y + 0.5, z))
+
+def _bayrak(c, x, y, z, s):
+    cyl(c, ALTIN, (x, y - 1.2 * s, z), 0.05 * s, 2.4 * s, 8)
+    blob(c, ALTIN, (x, y, z), (0.12 * s, 0.12 * s, 0.12 * s), (0, 0, 0), 1)
+    vs = [G(x, y - 0.15 * s, z), G(x + 1.5 * s, y - 0.45 * s, z + 0.15 * s), G(x, y - 0.85 * s, z)]
+    _obj(c, vs, [(0, 1, 2)], PEMBE)
+    _kalp(c, x + 0.5 * s, y - 0.47 * s, z + 0.06 * s, 0.14 * s)
+
+def _kule(c, x, z, r, h, ch, roof, corner):
+    """yuvarlak masal kulesi: gövde, bantlar, kemerli dar pencereler, taç, sivri (hafif çan eğrili) külah, bayrak"""
+    lathe(c, TUGLA, [(r + 0.25, 0.0), (r + 0.25, 1.0), (r, 1.1), (r, h)], 40, None, 1, 1, (x, 0, z))
+    for yy in (1.05, h * 0.5):
+        lathe(c, TAS, [(r, yy - 0.12), (r + 0.12, yy), (r, yy + 0.12)], 40, None, 1, 1, (x, 0, z))
+    for k in range(6 if corner else 4):
+        a = 2 * math.pi * k / (6 if corner else 4) + (0.4 if corner else 0.0)
+        for yy in ((h * 0.3, h * 0.72) if corner else (h * 0.62,)):
+            wx, wz = x + math.cos(a) * (r + 0.02), z + math.sin(a) * (r + 0.02)
+            box(c, CAM_I, (wx, yy, wz), (0.08, 1.4, 0.7), yaw=-a)
+            box(c, TAS, (wx, yy - 0.75, wz), (0.2, 0.12, 0.95), yaw=-a)
+            kemer_ust(c, TAS, wx, yy + 0.7, wz, 0.45, (1, 0), 0.12, 10) if False else None
+            blob(c, TAS_K, (wx, yy + 0.82, wz), (0.12, 0.22, 0.45), (0, -a, 0), 1)
+    _taclik(c, x, h, z, r)
+    lathe(c, roof, [(r + 0.55, 0.0), (r + 0.3, 0.45), (r * 0.6, ch * 0.45), (r * 0.25, ch * 0.8), (0.05, ch)], 32, None, 1, 1, (x, h + 0.6, z))
+    lathe(c, TAS, [(r + 0.58, -0.05), (r + 0.62, 0.05), (r + 0.55, 0.12)], 32, None, 1, 1, (x, h + 0.6, z))
+    for k in range(8):
+        a = k * math.pi / 4
+        _yildiz(c, x + math.cos(a) * (r * 0.62), h + 0.6 + ch * 0.38, z + math.sin(a) * (r * 0.62), 0.18 * (r / 3.0))
+    _bayrak(c, x, h + 0.6 + ch + 1.6, z, 0.8 if corner else 0.6)
+    COL.append([x, h / 2, z, r * 1.42, h, r * 1.42])
+
 def kabuk():
     c = coll_new("kabuk")
     X0, X1, Z0, Z1 = -32.0, 32.0, 0.0, 48.0
@@ -246,29 +317,24 @@ def kabuk():
     for z in range(1, 48, 2):
         for (xx, f) in ((X0 - 0.25, -1), (X1 + 0.25, 1)):
             cyl(c, PEMBE, (xx, TOP - 0.33, float(z)), 0.26, 0.05, 14, axis='X')
-    # --- kırma çatı (nane yeşili kiremit), sevimli yuvarlak çatı pencereleri
-    E = 0.6
-    RH = 4.2
-    IN = 9.0
-    pts = [(X0 - E, TOP, Z0 - E), (X1 + E, TOP, Z0 - E), (X1 + E, TOP, Z1 + E), (X0 - E, TOP, Z1 + E),
-           (X0 + IN, TOP + RH, Z0 + IN), (X1 - IN, TOP + RH, Z0 + IN), (X1 - IN, TOP + RH, Z1 - IN), (X0 + IN, TOP + RH, Z1 - IN)]
-    vs = [G(*p) for p in pts]
-    _obj(c, vs, [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (4, 5, 6, 7), (0, 3, 2, 1)], CATI)
-    # kiremit sıraları (çatı eteği boyunca açık-koyu şeritler)
-    for k in range(1, 6):
-        t = k / 6.0
-        yy = TOP + RH * t
-        ins = IN * t
-        for (a, b) in (((X0 - E + ins, Z0 - E + ins), (X1 + E - ins, Z0 - E + ins)), ((X0 - E + ins, Z1 + E - ins), (X1 + E - ins, Z1 + E - ins))):
-            box(c, TAS_K, ((a[0] + b[0]) / 2, yy, a[1]), (b[0] - a[0], 0.08, 0.12))
-    for x in (-22.0, -14.0, 14.0, 22.0):
-        t = 0.35
-        zz = Z0 - E + IN * t
-        yy = TOP + RH * t
-        box(c, TUGLA, (x, yy + 0.55, zz + 0.3), (1.8, 1.4, 1.2))
-        kemer_ust(c, PEMBE, x, yy + 1.25, zz + 0.3, 0.95, (0, -1), 1.3, 14)
-        cyl(c, TAS, (x, yy + 0.65, zz - 0.32), 0.48, 0.06, 20, axis='Z')
-        cyl(c, CAM_I, (x, yy + 0.65, zz - 0.36), 0.38, 0.02, 20, axis='Z')
+    # --- düz çatı + mazgallı (dişli) siper duvarı — şato silueti
+    box(c, CATI, (0, TOP + 0.05, 24), (63.6, 0.2, 47.6))
+    for (x0, z0, x1, z1) in ((X0, Z0, X1, Z0), (X0, Z1, X1, Z1), (X0, Z0, X0, Z1), (X1, Z0, X1, Z1)):
+        ax = abs(x1 - x0) > 0.1
+        L_ = abs(x1 - x0) if ax else abs(z1 - z0)
+        box(c, TUGLA, ((x0 + x1) / 2, TOP + 0.45, (z0 + z1) / 2), (L_ + 0.6, 0.9, 0.6) if ax else (0.6, 0.9, L_ + 0.6))
+        n = int(L_ / 2.0)
+        for k in range(n + 1):
+            t = k / n
+            mx, mz = x0 + (x1 - x0) * t, z0 + (z1 - z0) * t
+            box(c, TUGLA, (mx, TOP + 1.3, mz), (1.0, 0.8, 0.62) if ax else (0.62, 0.8, 1.0))
+            box(c, TAS, (mx, TOP + 1.74, mz), (1.1, 0.08, 0.7) if ax else (0.7, 0.08, 1.1))
+    # siperden sarkan flamalar (pembe-lila, altın kalpli)
+    for x in (-27.0, -19.0, 19.0, 27.0):
+        vs = [G(x - 0.8, TOP + 0.9, Z0 - 0.32), G(x + 0.8, TOP + 0.9, Z0 - 0.32), G(x + 0.8, TOP - 2.6, Z0 - 0.32), G(x, TOP - 3.4, Z0 - 0.32), G(x - 0.8, TOP - 2.6, Z0 - 0.32)]
+        _obj(c, vs, [(0, 1, 2, 3, 4)], TAS_K if int(x) % 2 else PEMBE)
+        _kalp(c, x, TOP - 1.0, Z0 - 0.36, 0.32)
+
     # --- pencereler: iki kat, ön cephede zemin kat çiçeklikli
     for fi, y in enumerate((2.5, 7.0)):
         for x in (-30, -26, -22, -18, 18, 22, 26, 30):
@@ -301,16 +367,17 @@ def kabuk():
     for s in (-1, 1):
         for k in range(3):
             blob(c, CICEK[k], (s * (7.4 + k * 0.25), 8.45 + (k - 1) * 0.4, Z0 - 0.3), (0.16, 0.16, 0.06), (0, 0, 0), 1)
-    # --- tente: girişin önünde, kolonsuz (duvara konsollu) pembe-beyaz çizgili, dalgalı saçaklı
-    D = 4.2
-    ny = 12
-    for k in range(ny):
-        x0 = -11.0 + k * (22.0 / ny)
-        w = 22.0 / ny
-        box(c, PEMBE if k % 2 == 0 else CERCEVE, (x0 + w / 2, 5.55, Z0 - D / 2), (w, 0.06, D + 0.1), pitch=-0.22)
-        cyl(c, PEMBE if k % 2 == 0 else CERCEVE, (x0 + w / 2, 5.55 - math.sin(0.22) * D / 2 - 0.08, Z0 - D * math.cos(0.22) - 0.02), w / 2, 0.04, 12, axis='Z')
-    for x in (-10.5, -5.0, 0.0, 5.0, 10.5):
-        tube(c, CERCEVE, [(x, 6.3, Z0 - 0.15), (x, 6.0, Z0 - 1.8), (x, 5.2, Z0 - 3.9)], 0.05, 1)
+    # --- giriş üstü masal kemeri: 20 m açıklığı çevreleyen basık lila kemer + kalp kilit taşı + yıldızlar
+    pts = []
+    for k in range(33):
+        a_ = math.pi * k / 32
+        pts.append((-math.cos(a_) * 10.6, 4.9 + math.sin(a_) * 1.6, Z0 - 0.35))
+    tube(c, TAS_K, pts, 0.28, 2)
+    _kalp(c, 0.0, 6.75, Z0 - 0.55, 0.7)
+    for k in range(9):
+        a_ = math.pi * (k + 0.5) / 9
+        _yildiz(c, -math.cos(a_) * 10.6, 4.9 + math.sin(a_) * 1.6 + 0.45, Z0 - 0.5, 0.22)
+
     # --- cephe dibinde çiçek tarhları (giriş hariç)
     for (x0, x1) in ((-31.5, -11.0), (11.0, 31.5)):
         box(c, TAS, ((x0 + x1) / 2, 0.3, Z0 - 0.9), (x1 - x0, 0.6, 1.2), bevel=0.06)
@@ -322,35 +389,34 @@ def kabuk():
             blob(c, CICEK[k % 5], (x + 0.1, 0.98, Z0 - 0.9 + 0.2 * math.cos(k)), (0.07, 0.07, 0.07), (0, 0, 0), 1)
             x += 0.45
             k += 1
-    # --- küçük saat kulesi (girişin üstünde, çatıdan yükselir) + pembe soğan kubbe + altın kalp
-    KZ = 8.0
-    box(c, TUGLA, (0, TOP + 2.0, KZ), (7.0, 5.0, 7.0))
-    box(c, TAS, (0, TOP + 4.6, KZ), (7.6, 0.4, 7.6), bevel=0.08)
+    # --- KULELER: dört köşe kulesi (binanın dışında, köşelere yaslı), giriş kuleleri, ortada saatli ana burç
+    for (cx, cz) in ((X0 - 3.0, Z0 - 3.0), (X1 + 3.0, Z0 - 3.0), (X0 - 3.0, Z1 + 3.0), (X1 + 3.0, Z1 + 3.0)):
+        _kule(c, cx, cz, 4.0, 15.0, 9.0, CATI, True)
+    for sx in (-1, 1):
+        _kule(c, sx * 12.4, Z0 - 2.9, 2.5, 12.5, 7.0, BAKIR, False)
+    # ana burç: girişin arkasında, çatıdan yükselir; dört yüzde saat, pembe külah, bayrak
+    KZ = 9.0
+    lathe(c, TUGLA, [(5.0, TOP - 0.5), (5.0, TOP + 8.0)], 40, None, 1, 1, (0, 0, KZ))
+    lathe(c, TAS, [(5.0, TOP + 1.8), (5.2, TOP + 1.9), (5.0, TOP + 2.0)], 40, None, 1, 1, (0, 0, KZ))
     for (fx, fz) in ((0, -1), (0, 1), (-1, 0), (1, 0)):
-        p = (fx * 3.52, TOP + 2.4, KZ + fz * 3.52)
+        p = (fx * 5.05, TOP + 5.3, KZ + fz * 5.05)
+        ax = 'Z' if fz != 0 else 'X'
+        cyl(c, TAS, p, 1.55, 0.14, 32, axis=ax)
+        q = (p[0] + fx * 0.08, p[1], p[2] + fz * 0.08)
+        cyl(c, SAAT, q, 1.32, 0.04, 32, axis=ax)
         if fz != 0:
-            cyl(c, TAS, p, 1.35, 0.12, 32, axis='Z')
-            cyl(c, SAAT, (p[0], p[1], p[2] + fz * 0.07), 1.15, 0.04, 32, axis='Z')
-            box(c, SIYAH, (p[0], p[1] + 0.38, p[2] + fz * 0.1), (0.09, 0.76, 0.03))
-            box(c, SIYAH, (p[0] + 0.25, p[1] + 0.1, p[2] + fz * 0.11), (0.55, 0.07, 0.03), roll=0.4)
+            box(c, SIYAH, (q[0], q[1] + 0.42, q[2] + fz * 0.04), (0.1, 0.85, 0.03))
+            box(c, SIYAH, (q[0] + 0.28, q[1] + 0.1, q[2] + fz * 0.05), (0.6, 0.08, 0.03), roll=0.4)
             for h in range(12):
-                a = h * math.pi / 6
-                blob(c, PEMBE, (p[0] + math.sin(a) * 0.98, p[1] + math.cos(a) * 0.98, p[2] + fz * 0.1), (0.06, 0.06, 0.02), (0, 0, 0), 1)
-        else:
-            cyl(c, TAS, p, 1.35, 0.12, 32, axis='X')
-            cyl(c, SAAT, (p[0] + fx * 0.07, p[1], p[2]), 1.15, 0.04, 32, axis='X')
-    lathe(c, BAKIR, [(3.4, 0.0), (3.6, 0.5), (3.5, 1.2), (2.9, 2.1), (1.9, 2.8), (0.9, 3.3), (0.35, 3.8), (0.12, 4.3), (0.0, 4.5)], 32, None, 1, 1, (0, TOP + 4.8, KZ))
-    for k in range(8):
-        a = k * math.pi / 4
-        blob(c, TAS, (math.cos(a) * 3.45, TOP + 5.3, KZ + math.sin(a) * 3.45), (0.22, 0.22, 0.22), (0, 0, 0), 1)
-    # altın kalp tepelik
-    hx = 0.0; hy = TOP + 9.75
-    for s in (-1, 1):
-        blob(c, ALTIN, (hx + s * 0.17, hy, KZ), (0.22, 0.22, 0.08), (0, 0, 0), 2)
-    vs = [G(hx - 0.38, hy - 0.04, KZ - 0.07), G(hx + 0.38, hy - 0.04, KZ - 0.07), G(hx, hy - 0.5, KZ - 0.07),
-          G(hx - 0.38, hy - 0.04, KZ + 0.07), G(hx + 0.38, hy - 0.04, KZ + 0.07), G(hx, hy - 0.5, KZ + 0.07)]
-    _obj(c, vs, [(0, 1, 2), (3, 5, 4), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)], ALTIN)
-    cyl(c, ALTIN, (0, TOP + 9.2, KZ), 0.04, 0.6, 8)
+                a_ = h * math.pi / 6
+                _kalp(c, q[0] + math.sin(a_) * 1.1, q[1] + math.cos(a_) * 1.1, q[2] + fz * 0.05, 0.09)
+    _taclik(c, 0, TOP + 8.0, KZ, 5.0)
+    lathe(c, BAKIR, [(5.7, 0.0), (5.4, 0.6), (4.2, 2.6), (2.8, 5.0), (1.5, 7.6), (0.5, 9.6), (0.08, 11.0)], 40, None, 1, 1, (0, TOP + 9.0, KZ))
+    for k in range(4):
+        a_ = k * math.pi / 2 + math.pi / 4
+        _cati_penceresi(c, math.cos(a_) * 4.3, TOP + 11.2, KZ + math.sin(a_) * 4.3, a_)
+    _bayrak(c, 0, TOP + 20.0, KZ, 1.3)
+
     # --- İÇ: döşemeler (lobi dama mermer, odalar açık, koridor gri), tavanlar, iç duvarlar
     for i in range(14):
         for j in range(9):
