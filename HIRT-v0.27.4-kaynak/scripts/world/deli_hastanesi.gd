@@ -68,7 +68,6 @@ static func build(w) -> void:
 
 static func _labels(w) -> void:
 	w.label("DELİLER HASTANESİ", O + Vector3(0, 8.62, -0.32), 120, Color(1, 1, 1), PI, 8).visibility_range_end = 600.0
-	w.label("Kurucu ve Sahibi: DELİ BALMİS", O + Vector3(0, 8.0, -0.32), 34, Color(1.0, 0.92, 0.96), PI, 4).visibility_range_end = 200.0
 	w.label("♥ HOŞ GELDİNİZ ♥", O + Vector3(0, 4.45, -0.4), 48, Color(0.95, 0.45, 0.6), PI, 4).visibility_range_end = 120.0
 	# v0.87.3: iç yazılar artık gerçek tabela: kapı üstlerinde altın çerçeveli koyu yeşil duvar panoları, koridorda
 	# tavandan zincirle asılı çift yüzlü yön tabelaları, danışmanın üstünde büyük bilgi tabelası (modeller Blender'da).
@@ -85,33 +84,46 @@ static func _labels(w) -> void:
 		["KOĞUŞ A · KURUCU · HEMŞİRE", Vector3(-20.0, 5.0, 20.0), PI * 0.5, "asili"],
 		["KOĞUŞ B · TERAPİ · YEMEK", Vector3(20.0, 5.0, 20.0), -PI * 0.5, "asili"]]
 	var txt_col: = Color(1.0, 0.93, 0.78)
+	# v0.88.0: yazı tabelaya sığsın: yazının gerçek genişliği ölçülür; pano o kadar genişletilir (koridora/duvara
+	# sığacak kadar), yine de sığmazsa yazı küçültülür. [boş alan genişliği (m), yazı boyu, en çok genişleme]
+	var fit: = {"duvar": [1.6, 34, 1.5], "asili": [2.3, 22, 1.3], "danisma": [2.4, 58, 1.25]}
 	for t in tab:
 		var ly: float = t[2]
 		var p: Vector3 = O + (t[1] as Vector3)
 		var kind: String = t[3]
+		var room: float = fit[kind][0]
+		var fs: int = fit[kind][1]
+		var tw: float = _text_w(t[0], fs)
+		var sx: float = clampf((tw + 0.12) / room, 1.0, float(fit[kind][2]))
+		if tw > room * sx - 0.08:
+			fs = maxi(12, int(floor(fs * (room * sx - 0.08) / tw)))
 		var mi: = MeshInstance3D.new()
 		mi.mesh = mesh("tabela_" + kind)
 		mi.position = p
 		mi.rotation.y = ly + PI      # modelin ön yüzü −z; yazı +z'ye bakar
+		mi.scale = Vector3(sx, 1, 1)
 		mi.visibility_range_end = 70.0
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		w.geo_root.add_child(mi)
 		var fwd: = Vector3(0, 0, 1).rotated(Vector3.UP, ly)
 		match kind:
 			"duvar":
-				var l: Label3D = w.label(t[0], p + fwd * 0.062 + Vector3(0, -0.005, 0), 34, txt_col, ly, 0)
+				var l: Label3D = w.label(t[0], p + fwd * 0.062 + Vector3(0, -0.005, 0), fs, txt_col, ly, 0)
 				l.visibility_range_end = 45.0
 			"asili":
 				for sgn in [1.0, -1.0]:
-					var l2: Label3D = w.label(t[0], p + Vector3(0, -1.15, 0) + fwd * sgn * 0.042, 22, txt_col, ly if sgn > 0 else ly + PI, 0)
+					var l2: Label3D = w.label(t[0], p + Vector3(0, -1.15, 0) + fwd * sgn * 0.042, fs, txt_col, ly if sgn > 0 else ly + PI, 0)
 					l2.visibility_range_end = 50.0
 			"danisma":
 				for sgn in [1.0, -1.0]:
 					var side: Vector3 = Vector3(1, 0, 0).rotated(Vector3.UP, ly)   # bilgi rozeti bu yönde; yazı karşı yana kayar
-					var l3: Label3D = w.label("DANIŞMA", p + Vector3(0, -1.95, 0) + fwd * sgn * 0.052 - side * 0.42, 58, txt_col, ly if sgn > 0 else ly + PI, 0)
+					var l3: Label3D = w.label(t[0], p + Vector3(0, -1.95, 0) + fwd * sgn * 0.052 - side * 0.42 * sx, fs, txt_col, ly if sgn > 0 else ly + PI, 0)
 					l3.visibility_range_end = 60.0
-	# kurucu portresinin altın plaketi
-	w.label("KURUCUMUZ DELİ BALMİS", O + Vector3(0, 4.85, 17.7), 18, Color(0.15, 0.1, 0.05), PI, 0).visibility_range_end = 30.0
+
+## Label3D yazısının metre cinsinden genişliği (pixel_size 0.01, varsayılan yazı tipi)
+static func _text_w(txt: String, fs: int) -> float:
+	var f: Font = ThemeDB.fallback_font
+	return f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x * 0.01
 
 ## önündeki meydan: taş döşeme, iki yanda ağaç sırası ve lambalar, kaldırım hattında 22 m'lik iki pilonlu giriş kapısı
 static func _meydan(w) -> void:

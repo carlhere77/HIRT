@@ -212,6 +212,16 @@ static func build(w) -> void:
 	var zw: = -248.0 - (0.12 - Y) / tan(bang)
 	_slope_box(w, Vector3(bx1 - bx0, 0.02, 5.0), Transform3D(Basis(Vector3.RIGHT, -bang), Vector3((bx0 + bx1) * 0.5, Y + 0.02, zw + 0.5)), wet)
 	for sx in [bx0, bx1]:
+		if sx == bx1:
+			# v0.88.0: doğu duvarı iskelenin hemen yanında; kum suya girdikten sonra duvar su altında kalır
+			# (yoksa iskelenin T başını kesen gri bir set gibi denize uzanıyordu)
+			var zc: = zw - 2.0
+			var lw: = -248.0 - zc
+			w.box(Vector3(1.0, 0.1 - FLOOR, lw), Vector3(sx + 0.5, (0.1 + FLOOR) * 0.5, -248.0 - lw * 0.5), concrete, false)
+			_col(w, Vector3(1.0, 0.1 - FLOOR, lw), Vector3(sx + 0.5, (0.1 + FLOOR) * 0.5, -248.0 - lw * 0.5))
+			var top: = Y - 0.6
+			w.box(Vector3(1.0, top - FLOOR, 62.0 - lw), Vector3(sx + 0.5, (top + FLOOR) * 0.5, zc - (62.0 - lw) * 0.5), concrete, false)
+			continue
 		w.box(Vector3(1.0, 0.1 - FLOOR, 62.0), Vector3(sx + (-0.5 if sx == bx0 else 0.5), (0.1 + FLOOR) * 0.5, -279.0), concrete, false)
 		_col(w, Vector3(1.0, 0.1 - FLOOR, 62.0), Vector3(sx + (-0.5 if sx == bx0 else 0.5), (0.1 + FLOOR) * 0.5, -279.0))
 	# kumsal donatısı: şemsiye + iki şezlong, cankurtaran kulesi, şamandıra hattı
@@ -245,17 +255,128 @@ static func build(w) -> void:
 		x += 4.0
 	w.box(Vector3(bx1 - bx0 - 6.0, 0.03, 0.03), Vector3((bx0 + bx1) * 0.5, Y + 0.1, bz), Tex.color_mat(Color(0.9, 0.9, 0.85), 0.6), false)
 	w.label("YÜZME ALANI · Kıyıdan uzaklaşmayınız", Vector3(bx0 + 20.0, 2.6, -249.0), 22, Color(1, 0.95, 0.6), PI, 6)
-	# ahşap iskele (kumsalın doğu ucunda, x 395–399), sonunda merdiven
-	var deck: = Tex.color_mat(Color(0.5, 0.36, 0.22), 0.7)
-	w.box(Vector3(4.0, 0.2, 40.0), Vector3(397.0, 0.0, -268.5), deck, true)
-	for zz in range(-250, -289, -4):
-		for sx in [395.2, 398.8]:
-			w.box(Vector3(0.25, 7.2, 0.25), Vector3(sx, -3.5, float(zz)), Tex.color_mat(Color(0.32, 0.22, 0.13), 0.8), false)
-	_ladder(w, Vector3(397.0, 0, -288.5), Vector3(0, 0, -1), Vector3(1, 0, 0))
-	ladders.append({"su": Vector3(397.0, Y, -289.8), "ust": Vector3(397.0, 0.4, -286.5)})
+	# ahşap iskele (kumsalın doğu ucunda, x 395–399)
+	# v0.88.0: iskele tamamlandı: kaldırımdan (z −240) iskeleye taş döşeli yol + giriş kemeri, tahta tahta güverte,
+	# iki yanda ahşap korkuluk, fenerler, uçta 14 × 7 m T başı (banklar, can simidi, dürbün), T başının ucunda merdiven
+	_iskele(w, ladders)
 	w.points["deniz_merdivenler"] = ladders
 	if OS.has_environment("HIRT_BOOT_PROBE") or OS.has_environment("HIRT_SCEN"):
 		print("DENIZ merdiven=%d (%d ms)" % [ladders.size(), Time.get_ticks_msec() - t0])
+
+static func _iskele(w, ladders: Array) -> void:
+	var plank_a: = Tex.color_mat(Color(0.52, 0.37, 0.22), 0.75)
+	var plank_b: = Tex.color_mat(Color(0.46, 0.32, 0.19), 0.75)
+	var pile_m: = Tex.color_mat(Color(0.3, 0.21, 0.12), 0.85)
+	var rail_m: = Tex.color_mat(Color(0.93, 0.92, 0.88), 0.55)
+	var stone: = Tex.pbr("pavement", Vector3(1.5, 1.5, 1.5), null, 0.9)
+	var curb: = Tex.color_mat(Color(0.72, 0.71, 0.68), 0.85)
+	var X: = 397.0
+	var ZA: = -240.0        # kaldırım kenarı
+	var ZQ: = -248.5        # rıhtım çizgisi / güverte başı
+	var ZT0: = -283.5       # T başı başlangıcı
+	var ZT1: = -290.5       # T başı ucu
+	var TX: = 7.0           # T başı yarı genişliği
+	# --- kaldırımdan iskeleye yol (yüzey 0,1 = güverte hizası) + bordür taşları
+	w.box(Vector3(4.0, 0.1, ZA - ZQ), Vector3(X, 0.05, (ZA + ZQ) * 0.5), stone, false)
+	_col(w, Vector3(4.0, 0.1, ZA - ZQ), Vector3(X, 0.05, (ZA + ZQ) * 0.5))
+	for sx in [-2.1, 2.1]:
+		w.box(Vector3(0.2, 0.16, ZA - ZQ), Vector3(X + sx, 0.08, (ZA + ZQ) * 0.5), curb, false)
+	# giriş kemeri: iki beyaz direk + ahşap kiriş + tabela
+	for sx in [-2.35, 2.35]:
+		w.box(Vector3(0.35, 3.6, 0.35), Vector3(X + sx, 1.8, -241.0), rail_m, true)
+		w.box(Vector3(0.5, 0.25, 0.5), Vector3(X + sx, 3.72, -241.0), plank_b, false)
+	w.box(Vector3(5.4, 0.6, 0.18), Vector3(X, 3.3, -241.0), Tex.color_mat(Color(0.1, 0.32, 0.6), 0.5), false)
+	w.label("SAHİLKENT İSKELESİ", Vector3(X, 3.32, -240.9), 30, Color(1, 1, 1), 0.0, 4).visibility_range_end = 120.0
+	w.label("SAHİLKENT İSKELESİ", Vector3(X, 3.32, -241.1), 30, Color(1, 1, 1), PI, 4).visibility_range_end = 120.0
+	# --- güverte: 0,5 m'lik tahtalar, iki ton, aralarında 4 cm boşluk (tek çarpışma kutusu)
+	var z: = ZQ
+	var k: = 0
+	while z > ZT0 + 0.01:
+		w.box(Vector3(4.0, 0.2, 0.46), Vector3(X, 0.0, z - 0.25), plank_a if k % 3 != 1 else plank_b, false)
+		z -= 0.5
+		k += 1
+	_col(w, Vector3(4.0, 0.2, ZQ - ZT0), Vector3(X, 0.0, (ZQ + ZT0) * 0.5))
+	# altta iki boyuna kiriş
+	for sx in [-1.6, 1.6]:
+		w.box(Vector3(0.22, 0.3, ZQ - ZT0), Vector3(X + sx, -0.25, (ZQ + ZT0) * 0.5), pile_m, false)
+	# kazıklar
+	var zz: = ZQ - 1.5
+	while zz > ZT1:
+		for sx in [-1.8, 1.8]:
+			w.box(Vector3(0.28, 7.2, 0.28), Vector3(X + sx, -3.5, zz), pile_m, false)
+		zz -= 4.0
+	# --- T başı
+	z = ZT0
+	k = 0
+	while z > ZT1 + 0.01:
+		w.box(Vector3(TX * 2.0, 0.2, 0.46), Vector3(X, 0.0, z - 0.25), plank_a if k % 3 != 1 else plank_b, false)
+		z -= 0.5
+		k += 1
+	_col(w, Vector3(TX * 2.0, 0.2, ZT0 - ZT1), Vector3(X, 0.0, (ZT0 + ZT1) * 0.5))
+	for px in [-6.5, -3.0, 3.0, 6.5]:
+		for pz in [ZT0 - 0.6, ZT1 + 0.6]:
+			w.box(Vector3(0.3, 7.2, 0.3), Vector3(X + px, -3.5, pz), pile_m, false)
+	# --- korkuluklar (beyaz ahşap, 1 m; çarpışma 1,1 m). Merdiven ağzı T ucunun ortasında açık.
+	var runs: Array = [
+		[Vector3(X - 2.0, 0, ZQ), Vector3(X - 2.0, 0, ZT0)], [Vector3(X + 2.0, 0, ZQ), Vector3(X + 2.0, 0, ZT0)],
+		[Vector3(X - TX, 0, ZT0), Vector3(X - 2.0, 0, ZT0)], [Vector3(X + 2.0, 0, ZT0), Vector3(X + TX, 0, ZT0)],
+		[Vector3(X - TX, 0, ZT0), Vector3(X - TX, 0, ZT1)], [Vector3(X + TX, 0, ZT0), Vector3(X + TX, 0, ZT1)],
+		[Vector3(X - TX, 0, ZT1), Vector3(X - 0.6, 0, ZT1)], [Vector3(X + 0.6, 0, ZT1), Vector3(X + TX, 0, ZT1)]]
+	for r in runs:
+		var a: Vector3 = r[0]
+		var b: Vector3 = r[1]
+		var L: = a.distance_to(b)
+		var along: = (b - a) / L
+		var mid: = (a + b) * 0.5
+		var hz: bool = absf(along.x) > 0.5
+		for hgt in [0.55, 1.0]:
+			w.box(Vector3(L, 0.08, 0.08) if hz else Vector3(0.08, 0.08, L), mid + Vector3(0, 0.1 + hgt, 0), rail_m, false)
+		var d: = 0.0
+		while d <= L + 0.01:
+			w.box(Vector3(0.12, 1.05, 0.12), a + along * d + Vector3(0, 0.1 + 0.52, 0), rail_m, false)
+			d += 2.0 if L > 4.0 else L
+		_col(w, Vector3(L, 1.1, 0.15) if hz else Vector3(0.15, 1.1, L), mid + Vector3(0, 0.1 + 0.55, 0))
+	# --- fenerler (iki yanda 10 m arayla; T başı köşelerinde)
+	for lz in [ZQ - 4.0, ZQ - 14.0, ZQ - 24.0, ZQ - 34.0]:
+		for sx in [-1.0, 1.0]:
+			_fener(w, Vector3(X + sx * 2.0, 0.1, lz))
+	for c in [Vector3(X - TX, 0.1, ZT1), Vector3(X + TX, 0.1, ZT1)]:
+		_fener(w, c)
+	# --- T başı donatısı: 4 bank (denize bakar), can simidi panosu, dürbün
+	for bx in [-5.0, -2.2, 2.2, 5.0]:
+		YeniBolge._put(w, "kent_banki", Vector3(X + bx, 0.1, ZT1 + 1.6), PI, 80.0)
+		YeniBolge._col(w, Vector3(1.8, 0.5, 0.5), Vector3(X + bx, 0.35, ZT1 + 1.6), PI)
+	var ring_m: = Tex.color_mat(Color(0.95, 0.35, 0.1), 0.5)
+	for sx in [-1.0, 1.0]:
+		var rp: = Vector3(X + sx * (TX - 0.05), 1.05, ZT0 - 3.5)
+		w.box(Vector3(0.06, 0.9, 0.9), rp, rail_m, false)
+		w.cylinder(0.33, 0.1, rp + Vector3(-sx * 0.06, 0, 0), ring_m, false)
+	var scope: = Tex.color_mat(Color(0.2, 0.42, 0.4), 0.4, 0.6)
+	w.cylinder(0.07, 1.1, Vector3(X + 3.8, 0.65, ZT1 + 0.7), scope, true)
+	w.box(Vector3(0.22, 0.22, 0.5), Vector3(X + 3.8, 1.3, ZT1 + 0.6), scope, false)
+	w.label("Lütfen iskeleden atlamayınız", Vector3(X, 1.55, ZT0 + 0.08), 18, Color(1, 0.95, 0.6), 0.0, 4).visibility_range_end = 40.0
+	# --- merdiven (T başının ucunda, ortada)
+	_ladder(w, Vector3(X, 0, ZT1), Vector3(0, 0, -1), Vector3(1, 0, 0))
+	ladders.append({"su": Vector3(X, Y, ZT1 - 1.3), "ust": Vector3(X, 0.4, ZT1 + 2.0)})
+
+## iskele feneri: ince siyah direk + fener başlığı + gece ışığı
+static func _fener(w, p: Vector3) -> void:
+	var m: = Tex.color_mat(Color(0.12, 0.13, 0.14), 0.45, 0.6)
+	w.cylinder(0.06, 3.0, p + Vector3(0, 1.5, 0), m, false)
+	w.box(Vector3(0.36, 0.08, 0.36), p + Vector3(0, 3.05, 0), m, false)
+	w.box(Vector3(0.28, 0.42, 0.28), p + Vector3(0, 3.3, 0), w.bulb_mat, false)
+	w.box(Vector3(0.4, 0.06, 0.4), p + Vector3(0, 3.55, 0), m, false)
+	var l: = OmniLight3D.new()
+	l.position = p + Vector3(0, 3.3, 0)
+	l.omni_range = 7.0
+	l.light_energy = 0.0
+	l.light_color = Color(1.0, 0.86, 0.62)
+	l.shadow_enabled = false
+	l.distance_fade_enabled = true
+	l.distance_fade_begin = 60.0
+	l.distance_fade_length = 15.0
+	w.geo_root.add_child(l)
+	w.night_lights.append(l)
 
 static func _beach_y(z: float, bang: float) -> float:
 	return 0.12 - (-248.0 - z) * tan(bang)

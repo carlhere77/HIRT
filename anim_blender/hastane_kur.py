@@ -308,7 +308,12 @@ def kabuk():
     box(c, TUGLA, (0, (4.8 + TOP) / 2, Z0), (20.0, TOP - 4.8, T))
     # --- alt bant (pembe), kat bandı, saçak altı fistolu (dalgalı) beyaz şerit
     for (cx, cz, sx, sz) in ((0, Z0 - 0.08, 64.4, 0.2), (0, Z1 + 0.08, 64.4, 0.2), (X0 - 0.08, 24, 0.2, 48.4), (X1 + 0.08, 24, 0.2, 48.4)):
-        box(c, TUGLA_K, (cx, 0.5, cz), (sx, 1.0, sz))
+        if cz == Z0 - 0.08:
+            # v0.88: ön alt bant 20 m'lik giriş açıklığından geçmesin (girişte "pembe duvar" kalıyordu)
+            for (q0, q1) in ((X0 - 0.2, -10.0), (10.0, X1 + 0.2)):
+                box(c, TUGLA_K, ((q0 + q1) / 2, 0.5, cz), (q1 - q0, 1.0, sz))
+        else:
+            box(c, TUGLA_K, (cx, 0.5, cz), (sx, 1.0, sz))
         box(c, TAS, (cx, 5.0, cz), (sx + 0.1, 0.22, sz + 0.06))
         box(c, TAS, (cx, TOP - 0.15, cz), (sx + 0.3, 0.35, sz + 0.3), bevel=0.06)
     for x in range(-31, 32, 2):
@@ -1015,7 +1020,7 @@ def tabela_duvar(c):
         box(c, ALTIN, (x, y, -0.052), (sx, sy, 0.008))
     for x in (-0.86, 0.86):
         blob(c, ALTIN, (x, 0.0, -0.056), (0.014, 0.014, 0.006), (0, 0, 0), 1)
-    _kalp(c, -0.72, 0.03, -0.058, 0.06)
+    # v0.88: sol uçtaki kalp kaldırıldı — yazıya çarpıyordu; pano artık yazıya göre Godot'da genişletiliyor
 
 def tabela_asili(c):
     """tavandan asılı çift yüzlü yön tabelası (köken tavan): zincirler + pano (yüzler ±z)"""

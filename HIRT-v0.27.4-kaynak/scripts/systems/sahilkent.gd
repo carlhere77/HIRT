@@ -155,11 +155,11 @@ func _hastane(P: Dictionary) -> void:
 	var h: Array = P["hemsire"]
 	_person("dh_hemsire", "Hemşire Sevim", nl, h[0], h[1], "", ["Sıradaki hasta!", "İlaç saati yaklaşıyor.", "Balmis Hanım her şeyi görür, dikkat."])
 	var r: Array = P["resepsiyon"]
-	var rl: = nl.duplicate()
-	rl["hair"] = "bun" if false else "long"
-	rl["hair_col"] = Color(0.08, 0.06, 0.05)
-	rl["top"] = Color(0.2, 0.45, 0.42)
-	_person("dh_danisma", "Danışma Görevlisi", rl, r[0], r[1], "", ["Danışma, buyurun.", "Ziyaret saatleri 10 ile 18 arası.", "Kayıt için kimlik lütfen."])
+	# v0.88.0: danışmada artık "Memur Bey" oturuyor: lacivert memur üniforması, kısa saç, bıyık
+	var ml: = {"gender": "m", "skin": Color(0.84, 0.66, 0.52), "hair": "short", "hair_col": Color(0.12, 0.1, 0.09),
+		"top": Color(0.2, 0.27, 0.42), "bottom": Color(0.1, 0.12, 0.2), "accent": Color(0.85, 0.7, 0.3), "style": "uniform",
+		"shoes": "dress", "mustache": true, "build": 1.1}
+	_person("dh_danisma", "Memur Bey", ml, r[0], r[1], "", ["Danışma, buyurun.", "Ziyaret saatleri 10 ile 18 arası.", "Kayıt için kimlik lütfen.", "Sıranızı bekleyin efendim."])
 
 func _balmis_talk() -> void:
 	main.hud.show_dialog("Deli Balmis · Deliler Hastanesi'nin sahibi",
@@ -188,6 +188,12 @@ func talk(pid: String) -> void:
 	var ip: IndoorPerson = people.get(pid)
 	if ip:
 		ip.face_player(4.0)
+	if pid == "dh_danisma":
+		main.hud.show_dialog("Memur Bey · Danışma", ["Buyurun, kime bakmıştınız? Balmis Hanım girişte, koğuşlar arka koridorda.", "Ziyaret saatleri 10 ile 18 arası. Yastıklı odalara refakatsiz girmek yasak.", "Kimliğinizi görebilir miyim? ... Tamam, geçebilirsiniz."].pick_random(), [["Sağ olun memur bey", Callable()]])
+		return
+	if pid == "dh_hemsire":
+		main.hud.show_dialog("Hemşire Sevim", ["İlaç saati yaklaşıyor, koridorda koşmak yok.", "Balmis Hanım her şeyi görür, dikkat et.", "Sıradaki hasta! ... Sen değil misin? Peki."].pick_random(), [["Kolay gelsin", Callable()]])
+		return
 	var nm: String = ip.display_name if ip else "Polis"
 	var txt: String
 	if Game.wanted > 0:

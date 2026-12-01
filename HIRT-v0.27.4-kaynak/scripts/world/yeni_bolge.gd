@@ -129,8 +129,13 @@ static func build(w) -> void:
 					var pid: = "%s-%d%s" % [col_letter, j + 1, "" if nx * nz == 1 else "abcd"[a * nz + b]]
 					if DeliHastanesi.ADA.has_point(pr.get_center()):
 						continue   # v0.87.0: bu ada Deliler Hastanesi'nin
-					plots.append({"id": pid, "rect": pr, "merkez": Vector3(pr.get_center().x, 0, pr.get_center().y)})
-					_plot(w, pid, pr, inner, Vector2(xs[i][0], xs[i + 1][0]), Vector2(zs[j][0], zs[j + 1][0]))
+					var xb2: = Vector2(xs[i][0], xs[i + 1][0])
+					var zb2: = Vector2(zs[j][0], zs[j + 1][0])
+					# v0.88.0: arsaların ~%80'i minyatür evler / mahalle parkı ile doldu; kalanı ARSA olarak bekler
+					var dolu: = SahilkentEvler.fill(w, pid, pr, _street_sides(pr, inner, xb2, zb2))
+					plots.append({"id": pid, "rect": pr, "merkez": Vector3(pr.get_center().x, 0, pr.get_center().y), "dolu": dolu})
+					if not dolu:
+						_plot(w, pid, pr, inner, xb2, zb2)
 	w.points["yeni_arsalar"] = plots
 	w.points["yeni_bolge"] = Vector3(890.0, 0, -50.0)
 	w.shop_labels["Sahilkent"] = Vector3(890.0, 0, -50.0)
@@ -197,6 +202,21 @@ static func _sidewalk_ring(w, b: Rect2, pave: Material) -> void:
 	w.box(Vector3(ir.size.x + 0.3, 0.16, 0.15), Vector3(c.x, 0.08, ir.end.y), w.m_stone, false)
 	w.box(Vector3(0.15, 0.16, ir.size.y - 0.15), Vector3(ir.position.x, 0.08, c.y), w.m_stone, false)
 	w.box(Vector3(0.15, 0.16, ir.size.y - 0.15), Vector3(ir.end.x, 0.08, c.y), w.m_stone, false)
+
+## arsanın gerçek bir yola bakan kenarları: [kenar ortası, dışa yön, o kenara bakan evin yaw'ı]
+static func _street_sides(r: Rect2, inner: Rect2, xb: Vector2, zb: Vector2) -> Array:
+	var out: Array = []
+	if absf(r.end.y - inner.end.y) < 0.5 and zb.y < Z1:
+		out.append([Vector3(r.get_center().x, 0, r.end.y), Vector3(0, 0, 1), 0.0])
+	if absf(r.position.y - inner.position.y) < 0.5 and zb.x > Z0:
+		out.append([Vector3(r.get_center().x, 0, r.position.y), Vector3(0, 0, -1), PI])
+	if absf(r.end.x - inner.end.x) < 0.5 and xb.y < X1:
+		out.append([Vector3(r.end.x, 0, r.get_center().y), Vector3(1, 0, 0), PI * 0.5])
+	if absf(r.position.x - inner.position.x) < 0.5 and xb.x > X0:
+		out.append([Vector3(r.position.x, 0, r.get_center().y), Vector3(-1, 0, 0), -PI * 0.5])
+	if out.is_empty():
+		out.append([Vector3(r.get_center().x, 0, r.end.y), Vector3(0, 0, 1), 0.0])
+	return out
 
 ## bir arsa: köşe kazıkları, bölünmüş adada ara sınır kazıkları, en yakın yola bakan ARSA panosu
 static func _plot(w, pid: String, r: Rect2, inner: Rect2, xb: Vector2, zb: Vector2) -> void:
