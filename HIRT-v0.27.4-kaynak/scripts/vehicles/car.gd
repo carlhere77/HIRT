@@ -872,6 +872,11 @@ func _physics_process(delta: float) -> void :
 			throttle = - v.y
 			steer_in = - v.x
 			braking = Input.is_action_pressed("brake")
+			if has_meta("kontrol_bekle"):
+				# v0.86.3: kontrol noktasında sorgulama sürerken araç durur
+				throttle = 0.0
+				steer_in = 0.0
+				braking = true
 			if turbo:
 				if _bov_thr > 0.6 and throttle < 0.1 and absf(speed) > 9.0:
 					Sfx.play("whoosh", -7.0, 2.1)

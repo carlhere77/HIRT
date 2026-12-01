@@ -147,6 +147,7 @@ static func build(w) -> void:
 	w.label("SAHİLKENT →", Vector3(181.5, 3.2, -217.0), 30, Color(1, 0.92, 0.6), 0.0, 8)
 	w.label("Kıyı Eyaleti · kontrol noktası 350 m", Vector3(181.5, 2.75, -217.0), 18, Color(1, 1, 1), 0.0, 4)
 	_checkpoint(w)
+	_checkpoint_sahil_yolu(w)
 	if OS.has_environment("HIRT_BOOT_PROBE") or OS.has_environment("HIRT_SCEN"):
 		print("YENI_BOLGE arsa=%d (%d ms)" % [plots.size(), Time.get_ticks_msec() - t0])
 
@@ -490,3 +491,53 @@ static func _checkpoint(w) -> void:
 		"kulube": Vector3(cx, 0.0, ROAD_Z - 10.6), "arac": [Vector3(cx - 7.0, 0.3, ROAD_Z - 10.2), PI * 0.5],
 		"trafik": [[Vector3(cx + 3.0, 0.12, ROAD_Z + 6.0), PI], [Vector3(cx + 3.0, 0.12, ROAD_Z - 6.0), 0.0]],
 		"nobetci": [Vector3(cx + 0.2, 0.2, ROAD_Z - 10.2), PI * 0.5]}
+
+
+## v0.86.3: birinci giriş — şehrin güney kapısından (x 175–185, z −220) denizli Bağlantı Yolu'na çıkış.
+## Kıyı Eyaleti sınır kontrolü: polis kulübesi, iki yanda bariyer, kasisler, yol kenarı konileri, ekip aracı.
+## Sorgulama (kimlik, nereye gidiyorsun) Sahilkent runtime'ında; iki kontrol noktası da aynı akışı kullanır.
+static func _checkpoint_sahil_yolu(w) -> void:
+	var rx: = 180.0          # yol ortası (x)
+	var bz: = -225.6         # bariyer hattı
+	_sk_put(w, "polis_kulubesi", Vector3(rx - 10.2, 0.0, bz - 3.2), 0.0, 220.0)
+	_col(w, Vector3(2.8, 3.2, 2.6), Vector3(rx - 10.2, 1.6, bz - 3.2))
+	w.label("POLİS", Vector3(rx - 10.2 + 1.62, 2.68, bz - 3.2), 40, Color(1, 1, 1), PI * 0.5, 6).visibility_range_end = 120.0
+	w.label("KIYI EYALETİ SINIR KONTROLÜ", Vector3(rx - 10.2, 2.68, bz - 3.2 + 1.32), 24, Color(1, 1, 1), 0.0, 5).visibility_range_end = 120.0
+	for s in [-1.0, 1.0]:
+		var bp: = Vector3(rx + s * 5.6, 0.0, bz)
+		_sk_put(w, "bariyer", bp, 0.0 if s < 0 else PI, 160.0)
+		_col(w, Vector3(0.5, 1.2, 0.5), bp + Vector3(0, 0.6, 0))
+		_sk_put(w, "kasis", Vector3(rx + s * 2.5, 0.06, bz + 3.3), 0.0, 90.0, false)
+		_sk_put(w, "kasis", Vector3(rx + s * 2.5, 0.06, bz - 8.0), 0.0, 90.0, false)
+	# yol kenarı koni sırası (kulübe tarafı) + orta ada konileri
+	for k in 5:
+		_sk_put(w, "trafik_konisi", Vector3(rx - 5.3, 0.06, bz - 1.5 - k * 1.6), 0.0, 90.0, false)
+		_sk_put(w, "trafik_konisi", Vector3(rx + 5.3, 0.06, bz - 1.5 - k * 1.6), 0.0, 90.0, false)
+	for k in 3:
+		_sk_put(w, "trafik_konisi", Vector3(rx, 0.06, bz + 1.6 - k * 3.0), 0.0, 90.0, false)
+	# uyarı panosu (şehir tarafı, kapının hemen içinde)
+	var wp: = Vector3(rx + 7.6, 0, -214.0)
+	w.cylinder(0.07, 2.6, wp + Vector3(0, 1.3, 0), Tex.color_mat(Color(0.3, 0.3, 0.32), 0.5, 0.6), true)
+	w.box(Vector3(2.2, 1.1, 0.06), wp + Vector3(0, 2.4, 0), Tex.color_mat(Color(0.05, 0.18, 0.5), 0.4), false)
+	w.label("DUR · KİMLİK KONTROLÜ", wp + Vector3(0, 2.55, 0.05), 22, Color(1, 1, 1), 0.0, 4).visibility_range_end = 90.0
+	w.label("Kıyı Eyaleti sınırı · Sahilkent yolu", wp + Vector3(0, 2.2, 0.05), 15, Color(1, 0.9, 0.5), 0.0, 3).visibility_range_end = 70.0
+	var cl: = OmniLight3D.new()
+	cl.position = Vector3(rx - 4.0, 5.0, bz - 2.0)
+	cl.light_color = Color(0.9, 0.95, 1.0)
+	cl.light_energy = 0.0
+	cl.distance_fade_enabled = true
+	cl.distance_fade_begin = 120.0
+	cl.omni_range = 18.0
+	cl.visible = false
+	w.geo_root.add_child(cl)
+	w.night_lights.append(cl)
+	w.points["sahil_yolu_kontrol"] = {
+		"arac": [Vector3(rx + 13.0, 0.3, -243.5), PI * 0.5],
+		"trafik": [[Vector3(rx - 6.4, 0.06, bz - 1.4), PI * 0.5], [Vector3(rx + 6.4, 0.06, bz - 1.4), -PI * 0.5]],
+		"nobetci": [Vector3(rx - 9.0, 0.2, bz - 3.2), PI * 0.5],
+		"alan": Rect2(rx - 6.0, bz - 6.0, 12.0, 9.0)}
+	# Sahilkent kontrol noktasının sorgu alanı
+	var sk: Dictionary = w.points.get("sahilkent_kontrol", {})
+	if not sk.is_empty():
+		var kc: Vector3 = sk["kulube"]
+		sk["alan"] = Rect2(kc.x - 4.0, ROAD_Z - 5.5, 14.0, 11.0)
