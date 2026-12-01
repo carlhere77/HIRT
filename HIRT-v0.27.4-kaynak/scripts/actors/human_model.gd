@@ -2637,16 +2637,18 @@ static func _crawl_arm(a: float, side: float) -> Array:
 	return [Vector3(sx, sy, sz), Vector3(ex, 0, 0)]
 
 func _animate_swim(delta: float, k: float) -> void:
-	var mv: = clampf(swim_speed / 3.0, 0.0, 1.0)
+	var mv: = clampf(swim_speed / 5.0, 0.0, 1.0)
 	_swim_w = move_toward(_swim_w, 1.0 if swim_speed > 0.45 else 0.0, delta * 1.6)
 	var w: = _ease(_swim_w)
 	_swim_in = minf(1.0, _swim_in + delta * 2.5)
-	var rate: = lerpf(0.55, 0.95, mv)          # döngü/sn
+	var rate: = lerpf(0.75, 1.3, mv)           # döngü/sn (v0.86.1: daha seri kulaç)
 	_swim_ph += delta * lerpf(0.7, rate, w)
 	var ar: = fposmod(_swim_ph, 1.0)
 	var al: = fposmod(_swim_ph + 0.5, 1.0)
 	# --- gövde yönü: kalça sabit kalacak şekilde kalçadan döndür
-	var pitch: = lerpf(0.03 + sin(_swim_ph * TAU * 0.7) * 0.025, 1.42 + sin(_swim_ph * TAU * 2.0) * 0.03, w)
+	# v0.86.1: gövde dümdüz tahta gibi yatmasın — baş-omuz suyun üstünde, kalça-bacak aşağıda, ~22° eğimli;
+	# her kulaçta gövde hafifçe dalgalanır (kol suya girerken omuz dalar, itişte yükselir)
+	var pitch: = lerpf(0.03 + sin(_swim_ph * TAU * 0.7) * 0.025, 1.18 + sin(_swim_ph * TAU * 2.0) * 0.045, w)
 	rotation.x = lerpf(rotation.x, pitch, minf(1.0, delta * 6.0))
 	var tread_y: = -0.12 + sin(_swim_ph * TAU * 0.7) * 0.04
 	var prone_y: = 1.2 - 0.93 * cos(rotation.x)

@@ -1,4 +1,4 @@
-# HIRT v0.86.0 — yüzme klipleri (Blender 5.x, HIRT_Rig + IK)
+# HIRT v0.86.1 — yüzme klipleri (Blender 5.x, HIRT_Rig + IK)
 # blender_all.py'deki iskeleti ve pişirme hattını kurar, sonra yalnız yüzme kliplerini tanımlayıp
 # anim_blender/yuzme_klipler.json'a pişirir (oyun bunları assets/anim/klipler.json'a ekler).
 #
@@ -24,15 +24,19 @@ CLIPS.clear()
 
 # --- sağ el yörüngesi (kare, el, dirsek kutbu) — 36 karelik tek döngü
 ARM_R = [
-    (0, (0.15, 1.05, 0.06), (0.55, 0.65, -0.35)),    # giriş: başın önünde uzanmış
-    (5, (0.17, 1.03, 0.22), (0.60, 0.75, -0.20)),    # kayış + yakalama
-    (10, (0.20, 0.86, 0.44), (0.65, 0.80, -0.05)),   # bilek aşağı bastırır, dirsek yüksek
-    (15, (0.10, 0.56, 0.56), (0.62, 0.55, 0.05)),    # derin çekiş: göğsün altı (en derin)
-    (19, (0.11, 0.27, 0.46), (0.58, 0.35, 0.00)),    # karın altı
-    (23, (0.21, -0.07, 0.22), (0.50, 0.15, -0.25)),  # itiş: kalçaya
-    (26, (0.28, -0.10, -0.03), (0.45, 0.15, -0.50)), # çıkış: uyluğun yanından
-    (31, (0.42, 0.34, -0.14), (0.42, 0.55, -0.75)),  # toparlanma: dirsek yukarıda, el suya yakın
-    (36, (0.15, 1.05, 0.06), (0.55, 0.65, -0.35)),
+    # v0.86.1: eğimli gövdeye göre yeniden çizildi — el yörüngesi düz bir daire değil, S şeklinde:
+    # giriş omuz hizasında → öne uzanma → yüksek dirsekle yakalama → göğsün altında orta hatta çekiş →
+    # kalçaya dışa itiş → uyluk yanından çıkış → dirsek suyun üstünde YÜKSEK yay çizerek öne taşınır.
+    (0, (0.20, 1.02, 0.02), (0.55, 0.70, -0.40)),    # giriş: el baş önünde suya girer
+    (4, (0.20, 1.06, 0.14), (0.60, 0.80, -0.25)),    # öne uzanma / kayış
+    (9, (0.26, 0.92, 0.42), (0.70, 0.85, -0.05)),    # yakalama: yüksek dirsek, bilek aşağı
+    (14, (0.06, 0.62, 0.60), (0.70, 0.60, 0.10)),    # derin çekiş: omuzun altı
+    (18, (0.02, 0.35, 0.50), (0.62, 0.40, 0.05)),    # göğüs altında orta hatta (S'nin içi)
+    (22, (0.20, 0.00, 0.30), (0.50, 0.20, -0.20)),   # dışa itiş: kalçaya
+    (25, (0.30, -0.12, 0.00), (0.50, 0.10, -0.50)),  # çıkış: uyluk yanı
+    (28, (0.42, 0.05, -0.28), (0.45, 0.35, -0.95)),  # kaldırma: dirsek gökyüzüne
+    (32, (0.38, 0.55, -0.36), (0.50, 0.75, -0.90)),  # yüksek toparlanma yayı
+    (36, (0.20, 1.02, 0.02), (0.55, 0.70, -0.40)),
 ]
 
 def _arm_at(f, side):
@@ -54,7 +58,7 @@ def crawl_keys():
         hl, pel = _arm_at(f + 18, -1.0)
         ph = 2 * math.pi * f / 36.0
         # gövde yuvarlanması: sağ kol çekerken (kare ~10-23) sağ omuz aşağı (derine)
-        roll = 0.5 * math.sin(ph - 2 * math.pi * 16 / 36.0 + math.pi / 2)
+        roll = 0.72 * math.sin(ph - 2 * math.pi * 16 / 36.0 + math.pi / 2)   # v0.86.1: belirgin omuz dönüşü (~41°)
         # nefes: ilk döngüde sağ kolun toparlanmasında baş sağa döner
         turn = 0.0
         if 23 <= f <= 35:
@@ -62,12 +66,12 @@ def crawl_keys():
         kick = math.sin(ph * 3.0)
         st = {
             "hr": hr, "per": per, "hl": hl, "pel_l": pel,
-            "torso": (-0.02, roll, 0.0),
-            "head": (-0.28, turn, 0.0),
+            "torso": (-0.06 + 0.04 * math.sin(ph * 2.0), roll, 0.0),   # her kulaçta hafif gövde dalgası
+            "head": (-0.5, turn - roll * 0.45, 0.0),                    # baş öne bakar, omuzla dönmez (nefes hariç)
             "pel": (0.0, 0.0, 0.0),
             # ayak çırpma: kalçadan, dizden hafif kırık, ayak bileği uzatılmış (sivri)
-            "fr": (0.10, 0.10 + max(0.0, kick) * 0.06, 0.15 * kick, 0.0, 1.45),
-            "fl": (-0.10, 0.10 + max(0.0, -kick) * 0.06, -0.15 * kick, 0.0, 1.45),
+            "fr": (0.10, 0.10 + max(0.0, kick) * 0.08, 0.21 * kick, 0.0, 1.45),
+            "fl": (-0.10, 0.10 + max(0.0, -kick) * 0.08, -0.21 * kick, 0.0, 1.45),
             "kr": (0.12, 0.5, 0.9), "kl": (-0.12, 0.5, 0.9),
         }
         keys.append((f, st))

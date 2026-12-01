@@ -272,13 +272,13 @@ func _swim(delta: float) -> void:
 	var inp: = Vector2.ZERO if (frozen or down) else get_input_vector()
 	var dir: = Vector3(inp.x, 0, inp.y).rotated(Vector3.UP, cam_yaw)
 	var fast: bool = Input.is_action_pressed("run") and Game.stamina > 1.0 and dir.length() > 0.1
-	var spd: = 3.3 if fast else 1.9
+	var spd: = 5.4 if fast else 3.1   # v0.86.1: yüzme hızlandı (eski 1.9 / 3.3)
 	if fast:
 		Game.use_stamina(9.0 * delta)
 	else:
 		Game.regen_stamina(4.0 * delta)
 	var hv: = Vector3(velocity.x, 0, velocity.z)
-	hv = hv.move_toward(dir * spd, 3.5 * delta)
+	hv = hv.move_toward(dir * spd, 5.5 * delta)
 	velocity.x = hv.x
 	velocity.z = hv.z
 	var t: = fmod(Time.get_ticks_msec() / 1000.0, 3600.0)
