@@ -747,6 +747,7 @@ func _st_district() -> void:
 	PlacesBuilder.build_district_shops(self)
 func _st_yeni() -> void:
 	YeniBolge.build(self)   # v0.83.0: haritanın alanını ikiye katlayan imar alanı (x 570–1190)
+	Sea.build(self)         # v0.84.0: Bağlantı Yolu'nun iki yanı ve bölgenin çevresi deniz
 func _st_interiors() -> void:
 	load("res://scripts/world/shop_interiors.gd").build(self)
 
@@ -783,6 +784,7 @@ func build() -> void :
 	DistrictBuilder.build(self)
 	PlacesBuilder.build_district_shops(self)
 	YeniBolge.build(self)
+	Sea.build(self)
 	load("res://scripts/world/shop_interiors.gd").build(self)   # v0.27.1
 	finalize()
 
@@ -802,7 +804,7 @@ func _blocks() -> Array:
 	return out
 
 ## v0.44.1: zeminde açık bırakılan dikdörtgenler (yeraltı rampası)
-const GROUND_HOLES: = [Rect2(77.05, 9.5, 6.8, 19.8)]
+const GROUND_HOLES: = [Rect2(77.05, 9.5, 6.8, 19.8), Rect2(200.0, -520.0, 120.0, 271.0)]   # v0.84.0: Bağlantı Yolu'nun güneyi deniz
 static func _minus_holes(r: Rect2) -> Array:
 	var out: Array = [r]
 	for h in GROUND_HOLES:

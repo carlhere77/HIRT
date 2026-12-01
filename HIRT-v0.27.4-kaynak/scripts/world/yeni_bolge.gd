@@ -364,35 +364,21 @@ static func _intersections(w) -> void:
 							_put(w, "bollard", c + Vector3(0, 0, sz * (k + 1) * 0.9), 0.0, 60.0)
 
 ## bölge sınırı: alçak briket duvar + görünmez yüksek duvar; batıda bağlantı yolu ağzı açık
+## v0.84.0: bölge ve Bağlantı Yolu artık denizle çevrili (Sea.build: rıhtım, korkuluk, merdiven). Burada yalnız
+## kenar boyunca 6 m'lik sahil yürüyüş yolu ve şehir tarafındaki kapı ağzının kapatılması kalır.
 static func _boundary(w) -> void:
 	var wall: = Tex.pbr("briket", Vector3(1.4, 1.4, 1.4), null, 1.0)
-	var cap: = Tex.color_mat(Color(0.55, 0.55, 0.53), 0.9)
-	var bx0: = X0 - 6.0
-	var bx1: = X1 + 6.0
-	var bz0: = Z0 - 6.0
-	var bz1: = Z1 + 6.0
-	var segs: Array = [
-		[Vector3((bx0 + bx1) * 0.5, 0, bz0), Vector3(bx1 - bx0, 0, 0.3)],
-		[Vector3((bx0 + bx1) * 0.5, 0, bz1), Vector3(bx1 - bx0, 0, 0.3)],
-		[Vector3(bx1, 0, (bz0 + bz1) * 0.5), Vector3(0.3, 0, bz1 - bz0)],
-		[Vector3(bx0, 0, (bz0 - 240.5) * 0.5), Vector3(0.3, 0, -240.5 - bz0)],
-		[Vector3(bx0, 0, (-223.5 + bz1) * 0.5), Vector3(0.3, 0, bz1 - (-223.5))]]
-	for sg in segs:
-		var c: Vector3 = sg[0]
-		var sz: Vector3 = sg[1]
-		w.box(Vector3(sz.x, 1.1, sz.z), c + Vector3(0, 0.55, 0), wall, false)
-		w.box(Vector3(sz.x + 0.1 if sz.x > 1 else 0.4, 0.08, sz.z + 0.1 if sz.z > 1 else 0.4), c + Vector3(0, 1.14, 0), cap, false)
-		_col(w, Vector3(maxf(sz.x, 1.0), 20.0, maxf(sz.z, 1.0)), c + Vector3(0, 10.0, 0))
-	# bağlantı şeridinin iki yanı (x 187…bx0): alçak duvar + görünmez duvar
-	var c2: = Vector3((187.0 + bx0) * 0.5, 0, -248.0)
-	w.box(Vector3(bx0 - 187.0, 1.1, 0.3), c2 + Vector3(0, 0.55, 0), wall, false)
-	_col(w, Vector3(bx0 - 187.0, 20.0, 1.0), c2 + Vector3(0, 10.0, 0))
-	# kuzey yanı: x 400'e kadar mevcut z −220 duvarı; ötesinde yeni duvar
-	var c3: = Vector3((400.0 + bx0) * 0.5, 0, -221.0)
-	w.box(Vector3(bx0 - 400.0, 1.1, 0.3), c3 + Vector3(0, 0.55, 0), wall, false)
-	_col(w, Vector3(bx0 - 400.0, 20.0, 1.0), c3 + Vector3(0, 10.0, 0))
-	# kapı ağzının iki yanı (x 173–187 ile duvar arası güneyde kapalı kalsın)
+	var pave: = Tex.pbr("pavement", Vector3(2, 2, 2), null, 0.9)
+	var gx0: = X0 - 12.0
+	var gx1: = X1 + 12.0
+	var gz0: = Z0 - 12.0
+	var gz1: = Z1 + 12.0
+	w.box(Vector3(gx1 - gx0, 0.02, 6.0), Vector3((gx0 + gx1) * 0.5, 0.01, gz0 + 3.0), pave, false)
+	w.box(Vector3(gx1 - gx0, 0.02, 6.0), Vector3((gx0 + gx1) * 0.5, 0.01, gz1 - 3.0), pave, false)
+	w.box(Vector3(6.0, 0.02, gz1 - gz0 - 12.0), Vector3(gx0 + 3.0, 0.01, (gz0 + gz1) * 0.5), pave, false)
+	w.box(Vector3(6.0, 0.02, gz1 - gz0 - 12.0), Vector3(gx1 - 3.0, 0.01, (gz0 + gz1) * 0.5), pave, false)
+	# kapı ağzının iki yanı (x 173 ve güneyde x 173–200 arası kara kısmı)
 	w.box(Vector3(0.3, 1.1, 27.0), Vector3(173.0, 0.55, -234.5), wall, false)
-	w.box(Vector3(14.0, 1.1, 0.3), Vector3(180.0, 0.55, -248.0), wall, false)
+	w.box(Vector3(27.0, 1.1, 0.3), Vector3(186.5, 0.55, -248.0), wall, false)
 	_col(w, Vector3(1.0, 20.0, 28.0), Vector3(172.5, 10.0, -234.0))
-	_col(w, Vector3(14.0, 20.0, 1.0), Vector3(180.0, 10.0, -248.5))
+	_col(w, Vector3(27.0, 20.0, 1.0), Vector3(186.5, 10.0, -248.5))

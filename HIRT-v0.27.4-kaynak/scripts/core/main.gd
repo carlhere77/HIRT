@@ -57,6 +57,7 @@ var estate_guards: EstateGuards
 var arsa_builds: ArsaBuilds
 var kids: KidsPlay
 var club_houses: ClubHouses
+var sea: Sea
 var school: SchoolLife
 var auction: AuctionHouse
 var concert: Node3D
@@ -265,6 +266,10 @@ func _ready() -> void :
 	club_houses.name = "KulupEvleri"
 	add_child(club_houses)
 	club_houses.setup(self)
+	sea = Sea.new()   # v0.84.0: deniz (su yüzeyi, merdivenler, suya düşen araç)
+	sea.name = "Deniz"
+	add_child(sea)
+	sea.setup(self)
 	school = SchoolLife.new()   # v0.60.0: Çınaraltı İlkokulu
 	school.name = "Okul"
 	add_child(school)
@@ -2642,6 +2647,10 @@ func _on_interact() -> void :
 			kids.club_talk(int(ia.data))
 		"kulup_evi":
 			club_houses.use(ia.data)
+		"deniz_merdiven":
+			player.teleport(ia.data)
+			player.end_swim()
+			Sfx.play("step", -6.0, 0.8)
 		"dovus_hoca":
 			DovusSalonu.coach_talk(self, ia.data)
 		"dovus_raf":

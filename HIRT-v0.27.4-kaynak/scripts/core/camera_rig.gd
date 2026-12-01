@@ -246,6 +246,8 @@ func _cockpit_cam(delta: float) -> void:
 		camera.h_offset = 0.0
 		camera.v_offset = 0.0
 
+var swim_lift: = 0.0   # v0.84.0: yüzerken bakış noktası yukarı
+
 func _process(delta: float) -> void :
 	if _mute_t > 0.0:
 		_mute_t -= delta
@@ -275,7 +277,9 @@ func _process(delta: float) -> void :
 		return
 
 	var tpos: Vector3 = target.get_global_transform_interpolated().origin if target.is_physics_interpolated_and_enabled() else target.global_position
-	var tp: = tpos + Vector3(0, height, 0)
+	var tp: = tpos + Vector3(0, height + swim_lift, 0)
+	if swim_lift > 0.0:
+		pitch = minf(pitch, -0.1)   # v0.84.0: yüzerken kamera su altına inmesin
 	if global_position.distance_to(tp) > 30.0:
 		global_position = tp
 	else:

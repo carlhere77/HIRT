@@ -2536,6 +2536,50 @@ func _update_hand_rigs(delta: float) -> void:
 		if int(rl.get("mid2", -1)) >= 0:
 			_tesbih.global_position = HandRig.bone_world(rl, int(rl["mid2"]))
 
+# ------------------------------------------------------------------ v0.84.0: yüzme (serbest stil kulaç / su üstünde durma)
+var swimming: = false
+var swim_speed: = 0.0
+var _swim_ph: = 0.0
+
+func _animate_swim(delta: float, k: float) -> void:
+	var mv: = clampf(swim_speed / 3.0, 0.0, 1.0)
+	rotation.x = lerpf(rotation.x, lerpf(0.28, 1.36, mv), minf(1.0, delta * 4.0))
+	position.y = lerpf(position.y, lerpf(0.0, 1.05, mv), minf(1.0, delta * 4.0))
+	_swim_ph += delta * lerpf(2.0, 5.2, mv)
+	var a: = fposmod(_swim_ph, TAU)
+	if mv > 0.12:
+		# kollar: sürekli dairesel kulaç (biri öne uzanırken diğeri gövdenin altından çeker)
+		_sh_r.rotation = Vector3(-a, 0.0, 0.14)
+		_sh_l.rotation = Vector3(-fposmod(a + PI, TAU), 0.0, -0.14)
+		_el_r.rotation = Vector3(-0.25 - 0.9 * maxf(0.0, sin(a)), 0, 0)
+		_el_l.rotation = Vector3(-0.25 - 0.9 * maxf(0.0, sin(a + PI)), 0, 0)
+		var kick: = sin(_swim_ph * 2.0) * 0.38
+		_approach(_hip_l, Vector3(kick - 0.05, 0, 0), k)
+		_approach(_hip_r, Vector3(-kick - 0.05, 0, 0), k)
+		_approach(_kn_l, Vector3(0.18 + maxf(0.0, kick) * 0.4, 0, 0), k)
+		_approach(_kn_r, Vector3(0.18 + maxf(0.0, -kick) * 0.4, 0, 0), k)
+		if _torso:
+			_torso.rotation.y = lerpf(_torso.rotation.y, sin(a) * 0.3, k)
+		if _head:
+			_head.rotation.x = lerpf(_head.rotation.x, -0.6, k)
+			_head.rotation.y = lerpf(_head.rotation.y, sin(a) * 0.25, k)
+	else:
+		# su üstünde durma: kollar yanlarda sallanır, bacaklar bisiklet çevirir
+		var sc: = sin(_swim_ph * 1.6)
+		_approach(_sh_r, Vector3(-0.55, 0.0, 0.75 + sc * 0.35), k)
+		_approach(_sh_l, Vector3(-0.55, 0.0, -0.75 - sc * 0.35), k)
+		_approach(_el_r, Vector3(-0.5, 0, 0), k)
+		_approach(_el_l, Vector3(-0.5, 0, 0), k)
+		_approach(_hip_l, Vector3(-0.35 + sin(_swim_ph) * 0.35, 0, 0), k)
+		_approach(_hip_r, Vector3(-0.35 - sin(_swim_ph) * 0.35, 0, 0), k)
+		_approach(_kn_l, Vector3(0.6 + cos(_swim_ph) * 0.3, 0, 0), k)
+		_approach(_kn_r, Vector3(0.6 - cos(_swim_ph) * 0.3, 0, 0), k)
+		if _torso:
+			_torso.rotation.y = lerpf(_torso.rotation.y, 0.0, k)
+		if _head:
+			_head.rotation.x = lerpf(_head.rotation.x, -0.15, k)
+			_head.rotation.y = lerpf(_head.rotation.y, 0.0, k)
+
 func animate(speed: float, delta: float, airborne: bool = false) -> void :
 	if _hip_l == null:
 		return
@@ -2546,6 +2590,9 @@ func animate(speed: float, delta: float, airborne: bool = false) -> void :
 	var k: = minf(1.0, delta * 14.0)
 	_animate_face(delta)
 	_update_hands(delta)
+	if swimming:
+		_animate_swim(delta, k)
+		return
 	if pose == "bed":
 
 		rotation.x = lerpf(rotation.x, - PI * 0.5, minf(1.0, delta * 7.0))

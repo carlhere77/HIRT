@@ -119,6 +119,52 @@ static func crest(club: Dictionary, c: Vector3, y: float, px: float) -> void:
 	sp.visibility_range_end = 60.0
 	_w.geo_root.add_child(sp)
 
+static func _cbox(size: Vector3, c: Vector3, pitch: float = 0.0) -> void:
+	var cs: = CollisionShape3D.new()
+	var bs: = BoxShape3D.new()
+	bs.size = size
+	cs.shape = bs
+	cs.transform = Transform3D(Basis(Vector3.UP, _w.fyaw(_yaw)) * Basis(Vector3.RIGHT, pitch), _w.fp(L(c)))
+	_w._static_body.add_child(cs)
+
+## v0.84.0: bina çarpışması sade kutularla (eski üçgen örgü kapı pervazlarında, zemin kaplaması eklerinde ve
+## koridor şeritlerinde takılıyordu): tek parça zemin (y 0,2), giriş sahanlığı + rampa, duvarlar yalnız kapı boşluklu.
+static func _shell_collision() -> void:
+	const WT: = 0.24
+	const IT: = 0.12
+	const TOP: = 3.5
+	# tek parça zemin: ev + giriş sahanlığı (pürüzsüz, ek yeri yok)
+	_cbox(Vector3(2 * HW + 0.6, 0.2, 2 * HD + 0.6 + 0.9), Vector3(0, 0.1, 0.45))
+	# rampa: sahanlık ucundan (z HD+1,2, y 0,2) yere (z HD+3,25, y 0)
+	var ang: = atan2(0.2, 2.05)
+	_cbox(Vector3(3.5, 0.2, 2.1), Vector3(0, 0.1 - 0.1 / cos(ang), HD + 2.22), ang)
+	# dış duvarlar (pencereler geçilmez; yalnız ön kapı boşluğu x −0,75…0,75)
+	_cbox(Vector3(HW - 0.75 + WT * 0.5, TOP, WT), Vector3(-(0.75 + HW + WT * 0.5) * 0.5, TOP * 0.5, HD))
+	_cbox(Vector3(HW - 0.75 + WT * 0.5, TOP, WT), Vector3((0.75 + HW + WT * 0.5) * 0.5, TOP * 0.5, HD))
+	_cbox(Vector3(2 * HW + WT, TOP, WT), Vector3(0, TOP * 0.5, -HD))
+	_cbox(Vector3(WT, TOP, 2 * HD), Vector3(-HW, TOP * 0.5, 0))
+	_cbox(Vector3(WT, TOP, 2 * HD), Vector3(HW, TOP * 0.5, 0))
+	# iç duvarlar: kapı boşlukları 1,0 m (pervazın iç yüzü ile aynı)
+	var walls: = [["z", -CW, -HD, HD, [3.0, -3.5]], ["z", CW, -HD, HD, [3.0, -4.6, -1.4]],
+		["x", 0.0, -HW, -CW, []], ["x", 0.0, CW, HW, []], ["x", -3.0, CW, HW, []]]
+	for wl in walls:
+		var holes: Array = (wl[4] as Array).duplicate()
+		holes.sort()
+		var a0: float = wl[2]
+		for hc in holes:
+			var e: float = float(hc) - 0.5
+			if e > a0 + 0.02:
+				_wseg(wl[0], wl[1], a0, e, IT)
+			a0 = float(hc) + 0.5
+		if float(wl[3]) > a0 + 0.02:
+			_wseg(wl[0], wl[1], a0, wl[3], IT)
+
+static func _wseg(axis: String, fixed: float, a0: float, a1: float, t: float) -> void:
+	if axis == "z":
+		_cbox(Vector3(t, 3.1, a1 - a0), Vector3(fixed, 0.2 + 1.55, (a0 + a1) * 0.5))
+	else:
+		_cbox(Vector3(a1 - a0, 3.1, t), Vector3((a0 + a1) * 0.5, 0.2 + 1.55, fixed))
+
 static func build(w, ci: int, o: Vector3, yaw: float) -> void:
 	_w = w
 	_o = o
@@ -132,10 +178,7 @@ static func build(w, ci: int, o: Vector3, yaw: float) -> void:
 	if shell == null:
 		push_warning("kulüp evi modeli bulunamadı")
 		return
-	var cs: = CollisionShape3D.new()
-	cs.shape = (shell.mesh as ArrayMesh).create_trimesh_shape()
-	cs.transform = Transform3D(Basis(Vector3.UP, _w.fyaw(_yaw)), _w.fp(_o))
-	_w._static_body.add_child(cs)
+	_shell_collision()
 	# tabela (saçak alnı) ve armalar
 	lbl("%s KULÜP EVİ" % club["kisa"], Vector3(0, 2.84, HD + 2.27), 30, Color(1, 1, 1), 0.0, 8).visibility_range_end = 90.0
 	lbl("Kuruluş %d" % club["kurulus"], Vector3(0, 2.52, HD + 2.28), 14, kc2, 0.0, 4).visibility_range_end = 60.0

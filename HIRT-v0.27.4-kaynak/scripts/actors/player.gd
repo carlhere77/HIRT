@@ -162,6 +162,12 @@ func _physics_process(delta: float) -> void :
 		velocity = Vector3.ZERO
 		main.gym.physics(delta)
 		return
+	# v0.84.0: denizde yüzme
+	if Sea.in_water(global_position) or (swimming and global_position.y < Sea.Y - 0.95 and global_position.x > Sea.MIN_X - 1.0):
+		_swim(delta)
+		return
+	elif swimming:
+		end_swim()
 	if not is_on_floor():
 		velocity.y -= gravity * delta
 	_dodge_t = maxf(0.0, _dodge_t - delta)
@@ -242,6 +248,64 @@ func _physics_process(delta: float) -> void :
 	if global_position.y < -10.0:
 		global_position = Vector3(global_position.x, 2, global_position.z)
 		velocity = Vector3.ZERO
+
+# ------------------------------------------------------------------ v0.84.0: yüzme
+var swimming: = false
+var _swim_hint: = false
+
+func _swim(delta: float) -> void:
+	if not swimming:
+		swimming = true
+		blocking = false
+		set_crouch(false)
+		if Game.equipped != "":
+			Game.equip("")
+		Sfx.play_at("impact", global_position, get_parent(), -4.0, 0.45)
+		velocity.y *= 0.25
+		if not _swim_hint and main:
+			_swim_hint = true
+			main.hud.show_notify("Yüzüyorsun · Shift: hızlı kulaç · kıyıya merdivenden ya da kumsaldan çık")
+	var inp: = Vector2.ZERO if (frozen or down) else get_input_vector()
+	var dir: = Vector3(inp.x, 0, inp.y).rotated(Vector3.UP, cam_yaw)
+	var fast: bool = Input.is_action_pressed("run") and Game.stamina > 1.0 and dir.length() > 0.1
+	var spd: = 3.3 if fast else 1.9
+	if fast:
+		Game.use_stamina(9.0 * delta)
+	else:
+		Game.regen_stamina(4.0 * delta)
+	var hv: = Vector3(velocity.x, 0, velocity.z)
+	hv = hv.move_toward(dir * spd, 3.5 * delta)
+	velocity.x = hv.x
+	velocity.z = hv.z
+	var t: = fmod(Time.get_ticks_msec() / 1000.0, 3600.0)
+	var ty: = Sea.Y - 1.32 + Sea.wave_h(global_position.x, global_position.z, t) * 0.8
+	velocity.y = lerpf(velocity.y, clampf((ty - global_position.y) * 3.0, -4.0, 3.0), minf(1.0, delta * 6.0))
+	move_and_slide()
+	if hv.length() > 0.2:
+		model.rotation.y = lerp_angle(model.rotation.y, atan2(hv.x, hv.z), minf(1.0, delta * 5.0))
+	var mv: = clampf(hv.length() / 3.0, 0.0, 1.0)
+	model.swimming = true
+	model.swim_speed = hv.length()
+	var fwd: = Vector3(sin(model.rotation.y), 0, cos(model.rotation.y))
+	var off: = -fwd * 0.75 * mv
+	model.position.x = lerpf(model.position.x, off.x, minf(1.0, delta * 5.0))
+	model.position.z = lerpf(model.position.z, off.z, minf(1.0, delta * 5.0))
+	model.animate(0.0, delta)
+	if main and main.get("cam"):
+		main.cam.swim_lift = 1.0
+	_step_d += hv.length() * delta
+	if _step_d > 1.6:
+		_step_d = 0.0
+		Sfx.play_at("impact", global_position + fwd, get_parent(), -18.0, randf_range(0.35, 0.5))
+
+func end_swim() -> void:
+	swimming = false
+	if model:
+		model.swimming = false
+		model.rotation.x = 0.0
+		model.position = Vector3.ZERO
+	if main and main.get("cam"):
+		main.cam.swim_lift = 0.0
 
 func nearest_interactable() -> Interactable:
 	if vehicle != null or detector == null:
