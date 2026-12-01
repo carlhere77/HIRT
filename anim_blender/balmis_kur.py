@@ -77,14 +77,14 @@ def sac():
     c = coll_new("sac")
     cen = Vector((0.0, 0.125, -0.008))
     RX, RY, RZ = 0.1, 0.112, 0.112
-    na, ne = 48, 18
+    na, ne = 56, 30
     vs = []; keep = []
     def emin(a_deg):
         a = abs(a_deg)
         if a < 55:
-            return 33.0
+            return 18.0 + 6.0 * (a / 55.0)               # alın saç çizgisi (yumuşak kavis)
         if a < 105:
-            return 33.0 - (a - 55) / 50.0 * 75.0       # şakaklar → kulakları örter
+            return 24.0 - (a - 55) / 50.0 * 66.0       # şakaklar → kulakları örter
         return -42.0 - (a - 105) / 75.0 * 18.0          # ense
     for j in range(ne + 1):
         e = math.radians(90 - j * (90 + 62) / ne)
@@ -93,7 +93,7 @@ def sac():
             a = math.radians(-180 + i * 360 / na)
             fx, fz = math.sin(a), math.cos(a)
             # yan ayrık: sağda (x>0) hafif çukur, solda kabarık hacim
-            th = 0.016 + 0.01 * max(0.0, -fx) * max(0.0, math.sin(e)) + random.uniform(-0.001, 0.002)
+            th = 0.022 + 0.012 * max(0.0, -fx) * max(0.0, math.sin(e)) + 0.006 * max(0.0, math.sin(e)) + random.uniform(-0.001, 0.002)
             if abs(math.degrees(a) - 18) < 7 and math.degrees(e) > 40:
                 th -= 0.006
             p = Vector((fx * math.cos(e) * (RX + th), math.sin(e) * (RY + th), fz * math.cos(e) * (RZ + th))) + cen
@@ -120,7 +120,7 @@ def sac():
         v = j / nv
         y = 0.1 - 0.56 * v
         half = math.radians(96 - 30 * v)                 # aşağı indikçe daralır, omuzların arkasında kalır
-        rr = 0.118 + 0.035 * min(1.0, v * 3.0)           # ense → omuz arkası açılır
+        rr = 0.126 + 0.05 * min(1.0, v * 3.0)            # ense → omuz arkası açılır (hacimli)
         for i in range(nu + 1):
             u = -1 + 2 * i / nu
             a = math.pi + u * half                       # π = tam arka
@@ -176,12 +176,6 @@ def sac():
     # sol yanda kulak arkasına atılmış kısa perçem
     pts = [(-0.098, 0.12, 0.02), (-0.108, 0.06, -0.03), (-0.105, -0.02, -0.07), (-0.1, -0.1, -0.1)]
     ribbon(c, SAC_B, pts, 0.06, 0.03, 0.02, (-1, 0, 0), -0.3)
-    # yana taranmış kâkül: sağ ayrıktan alnın üstünden sol şakağa — gözün üstünde kalır
-    for k in range(4):
-        dy = k * 0.007
-        pts = [(0.036 - k * 0.004, 0.236 - dy * 0.4, 0.05 + k * 0.004), (0.008, 0.222 - dy, 0.097), (-0.035, 0.204 - dy, 0.103),
-               (-0.072, 0.185 - dy, 0.086), (-0.096, 0.165 - dy, 0.05)]
-        ribbon(c, SAC_B, pts, 0.026, 0.01, 0.007, (0, 0.3, 1), 0.2)
     export(c, "balmis_sac")
 
 def makyaj():
@@ -332,8 +326,10 @@ PUPIL = M("pupil", (0.01, 0.01, 0.01), 0.1)
 PARLAMA = M("parlama", (1.0, 1.0, 1.0), 0.0, emit=3.0)
 BURUN_D = M("burun_delik", (0.35, 0.18, 0.15), 0.8)
 
-HC = Vector((0.0, 0.126, 0.0))
-HR = (0.087, 0.106, 0.098)
+HC = Vector((0.0, 0.124, 0.0))
+HR = (0.09, 0.104, 0.097)
+EY, EX = 0.133, 0.034          # göz hizası ve aralığı
+ALLIK = M("allik", (0.95, 0.35, 0.4), 0.6, alpha=0.22)
 
 def face_z(x, y):
     """yüz yüzeyinin ön z'si (kafa elipsoidi + çene daralması)"""
@@ -341,17 +337,17 @@ def face_z(x, y):
     return HR[2] * math.sqrt(max(k, 0.0)) * _chin_z(y)
 
 def _jaw(y):
-    if y > 0.1:
+    if y > 0.095:
         return 1.0
-    t = min(1.0, (0.1 - y) / 0.09)
-    return 1.0 - 0.4 * (t * t * (3 - 2 * t))
+    t = min(1.0, (0.095 - y) / 0.085)
+    return 1.0 - 0.34 * (t * t * (3 - 2 * t))
 
 def _chin_z(y):
-    return 1.0 + (0.06 * max(0.0, (0.06 - y) / 0.05) if y < 0.06 else 0.0)
+    return 1.0 + (0.04 * max(0.0, (0.055 - y) / 0.045) if y < 0.055 else 0.0)
 
 def bas():
     c = coll_new("bas")
-    # kafa + yüz: yoğun UV küre, oval yüz, sivri zarif çene, elmacık kemikleri, göz çukurları, alın
+    # v0.87.2: yumuşak kalp yüz — dolgun elmacık, küçük zarif çene, iri badem gözler, küçük kalkık burun, dolgun dudak
     nu, nv = 56, 40
     vs = []
     for j in range(nv + 1):
@@ -365,7 +361,6 @@ def bas():
             x *= _jaw(yy)
             if z > 0:
                 z *= _chin_z(yy)
-            # çene altı: boyna doğru geriye
             if yy < 0.04:
                 z -= (0.04 - yy) * 0.25
             def g(cx, cy, cz, sg, amp):
@@ -374,11 +369,10 @@ def bas():
             n = Vector((x / HR[0], y / HR[1], z / HR[2])).normalized()
             dd = 0.0
             for sx in (-1, 1):
-                dd += g(sx * 0.052, 0.108, 0.07, 0.018, 0.0055)       # elmacık
-                dd -= g(sx * 0.035, 0.136, 0.088, 0.012, 0.0065)      # göz çukuru
-                dd += g(sx * 0.034, 0.156, 0.09, 0.013, 0.0022)       # kaş kemeri (hafif)
-                dd -= g(sx * 0.05, 0.075, 0.07, 0.016, 0.0035)        # yanak çukuru (zarif)
-            dd += g(0.0, 0.03, 0.08, 0.012, 0.003)                    # çene ucu
+                dd += g(sx * 0.048, 0.104, 0.072, 0.022, 0.006)       # dolgun elmacık
+                dd -= g(sx * EX, EY, 0.087, 0.013, 0.004)             # hafif göz çukuru
+                dd += g(sx * 0.033, EY + 0.02, 0.09, 0.014, 0.0015)   # yumuşak kaş kemeri
+            dd += g(0.0, 0.034, 0.08, 0.012, 0.0022)                  # küçük yuvarlak çene ucu
             vs.append(Vector((x, yy, z)) + n * dd)
     faces = []
     for j in range(nv):
@@ -389,16 +383,16 @@ def bas():
     md = o.modifiers.new("ss", 'SUBSURF'); md.levels = 1
     for p_ in o.data.polygons:
         p_.use_smooth = True
-    # burun: ince köprü, kalkık zarif uç (kesitlerle loft)
-    secs = [(0.152, 0.0055, 0.002), (0.14, 0.006, 0.0055), (0.127, 0.0065, 0.0095), (0.114, 0.0075, 0.0145),
-            (0.104, 0.0095, 0.0185), (0.097, 0.0108, 0.0178), (0.092, 0.0095, 0.012), (0.089, 0.0075, 0.004)]
+    # küçük, kalkık uçlu burun (kesitlerle loft)
+    secs = [(0.124, 0.0032, 0.0008), (0.117, 0.0036, 0.0034), (0.11, 0.0044, 0.0068),
+            (0.102, 0.0072, 0.0112), (0.096, 0.0086, 0.0118), (0.092, 0.0078, 0.0082), (0.0895, 0.0062, 0.0028)]
     m = 12
     nvs = []
     for (y, w, pz) in secs:
         z0 = face_z(0.0, y) - 0.004
         for k in range(m + 1):
             t = -math.pi / 2 + math.pi * k / m
-            nvs.append(G(math.sin(t) * w, y + (0.0015 * math.cos(t) if y < 0.1 else 0.0), z0 + 0.004 + pz * math.cos(t) ** 0.7))
+            nvs.append(G(math.sin(t) * w, y + (0.0012 * math.cos(t) if y < 0.1 else 0.0), z0 + 0.004 + pz * math.cos(t) ** 0.7))
     nf = []
     for a_ in range(len(secs) - 1):
         for k in range(m):
@@ -408,55 +402,66 @@ def bas():
     for p_ in no.data.polygons:
         p_.use_smooth = True
     for sx in (-1, 1):
-        blob(c, TEN, (sx * 0.0105, 0.0935, face_z(0.0105, 0.0935) + 0.004), (0.0065, 0.0055, 0.0065), (0, 0, 0), 2)
-        blob(c, BURUN_D, (sx * 0.0052, 0.0893, face_z(0.0, 0.09) + 0.0115), (0.0028, 0.0012, 0.0028), (0, 0, 0), 1)
-    # dudaklar: dolgun, kalp yayı belirgin
-    zl = face_z(0.0, 0.064)
+        blob(c, TEN, (sx * 0.0088, 0.0935, face_z(0.0088, 0.0935) + 0.0035), (0.0055, 0.0045, 0.0055), (0, 0, 0), 2)
+        blob(c, BURUN_D, (sx * 0.0046, 0.0898, face_z(0.0, 0.09) + 0.009), (0.0022, 0.001, 0.0022), (0, 0, 0), 1)
+    # dudaklar: dolgun, belirgin kalp yayı, gül kurusu
+    zl = face_z(0.0, 0.062)
     for sx in (-1, 1):
-        blob(c, DUDAK, (sx * 0.0068, 0.0668, zl + 0.0015), (0.0105, 0.0042, 0.0062), (0.0, 0.0, -sx * 0.18), 2)
-        blob(c, DUDAK, (sx * 0.0145, 0.0652, zl - 0.002), (0.0075, 0.003, 0.005), (0.0, 0.0, -sx * 0.35), 2)
-    blob(c, DUDAK, (0.0, 0.0575, zl + 0.0005), (0.0165, 0.0058, 0.0072), (0.15, 0.0, 0.0), 2)
-    box(c, M("agiz_ici", (0.25, 0.05, 0.06), 0.6), (0.0, 0.0622, zl - 0.0005), (0.03, 0.0018, 0.006))
-    # gözler: badem göz, ela-yeşil iris, parlama; üst ve alt göz kapağı
+        blob(c, DUDAK, (sx * 0.0062, 0.0655, zl + 0.0016), (0.0098, 0.0042, 0.0062), (0.0, 0.0, -sx * 0.2), 2)
+        blob(c, DUDAK, (sx * 0.0135, 0.064, zl - 0.0018), (0.0068, 0.0027, 0.0048), (0.0, 0.0, -sx * 0.38), 2)
+    blob(c, DUDAK, (0.0, 0.0567, zl + 0.0008), (0.0158, 0.0064, 0.0074), (0.15, 0.0, 0.0), 2)
+    box(c, M("agiz_ici", (0.25, 0.05, 0.06), 0.6), (0.0, 0.0612, zl - 0.0005), (0.028, 0.0016, 0.006))
+    # allık (saydam pembe, elmacıkta)
     for sx in (-1, 1):
-        ex = sx * 0.0355
-        ez = face_z(ex, 0.136) - 0.0085
-        blob(c, GOZ_B, (ex, 0.136, ez), (0.0138, 0.0084, 0.0094), (0, sx * 0.12, sx * -0.06), 2)
-        cyl(c, IRIS, (ex - sx * 0.0005, 0.1358, ez + 0.0086), 0.0064, 0.0016, 20, axis='Z')
-        cyl(c, PUPIL, (ex - sx * 0.0005, 0.1358, ez + 0.0095), 0.0029, 0.0006, 14, axis='Z')
-        blob(c, PARLAMA, (ex - sx * 0.0005 + 0.0018, 0.1378, ez + 0.0099), (0.0011, 0.0011, 0.0004), (0, 0, 0), 1)
-        blob(c, TEN, (ex, 0.1415, ez + 0.0018), (0.0142, 0.0052, 0.0098), (0.25, sx * 0.12, sx * -0.12), 2)    # üst kapak
-        blob(c, TEN, (ex, 0.1302, ez + 0.0008), (0.0128, 0.0028, 0.0088), (-0.2, sx * 0.12, sx * 0.05), 2)     # alt kapak
-    # makyaj yüzün kendi yüzeyine oturur: eyeliner (kuyruklu), kirpikler, kemerli kaşlar
+        blob(c, ALLIK, (sx * 0.05, 0.105, face_z(0.05, 0.105) + 0.0035), (0.014, 0.009, 0.004), (0, sx * 0.55, 0), 2)
+    # iri badem gözler: ela-yeşil iris, iki parlama, ince kapaklar (göz açık kalır)
     for sx in (-1, 1):
-        ex = sx * 0.0355
-        ez = face_z(ex, 0.136) - 0.0085
+        ex = sx * EX
+        ez = face_z(ex, EY) - 0.0088
+        blob(c, GOZ_B, (ex, EY, ez), (0.0158, 0.0098, 0.0098), (0, sx * 0.14, sx * -0.07), 2)
+        cyl(c, IRIS, (ex - sx * 0.0008, EY - 0.0004, ez + 0.0088), 0.0078, 0.0016, 24, axis='Z')
+        cyl(c, M("iris_koyu", (0.12, 0.16, 0.06), 0.2), (ex - sx * 0.0008, EY - 0.0004, ez + 0.0084), 0.0084, 0.0012, 24, axis='Z')
+        cyl(c, PUPIL, (ex - sx * 0.0008, EY - 0.0004, ez + 0.0097), 0.0036, 0.0006, 16, axis='Z')
+        blob(c, PARLAMA, (ex - sx * 0.0008 + 0.0026, EY + 0.0026, ez + 0.0102), (0.0016, 0.0016, 0.0005), (0, 0, 0), 1)
+        blob(c, PARLAMA, (ex - sx * 0.0008 - 0.0022, EY - 0.0028, ez + 0.0101), (0.0008, 0.0008, 0.0004), (0, 0, 0), 1)
+        blob(c, TEN, (ex, EY + 0.0088, ez + 0.0016), (0.0168, 0.0036, 0.0102), (0.3, sx * 0.14, sx * -0.12), 2)   # üst kapak (ince)
+        blob(c, TEN, (ex, EY - 0.0094, ez + 0.0006), (0.0152, 0.0022, 0.0092), (-0.2, sx * 0.14, sx * 0.05), 2)   # alt kapak
+    # makyaj: kuyruklu eyeliner, uzun kıvrık kirpikler, yumuşak kemerli kaş
+    for sx in (-1, 1):
+        ex = sx * EX
+        ez = face_z(ex, EY) - 0.0088
         def lidz(x):
-            u = (x - ex) / 0.0135
-            return ez + 0.0094 * math.sqrt(max(0.0, 1 - u * u)) + 0.0022
+            u = (x - ex) / 0.0158
+            return ez + 0.0098 * math.sqrt(max(0.0, 1 - u * u)) + 0.0024
         pts = []
-        for k in range(8):
-            t = k / 7.0
-            x = ex + sx * (-0.0135 + t * 0.027)
-            pts.append((x, 0.1408 + 0.0032 * math.sin(t * math.pi), lidz(x)))
-        pts.append((ex + sx * 0.0185, 0.1448, ez + 0.0035))
-        ribbon(c, KIRPIK, pts, 0.0026, 0.0012, 0.0016, (0, 0, 1))
-        for k in range(11):
-            t = (k + 0.5) / 11.0
-            x = ex + sx * (-0.012 + t * 0.026)
-            y = 0.1412 + 0.0032 * math.sin(t * math.pi)
+        for k in range(9):
+            t = k / 8.0
+            x = ex + sx * (-0.0158 + t * 0.0316)
+            pts.append((x, EY + 0.0078 + 0.0034 * math.sin(t * math.pi), lidz(x)))
+        pts.append((ex + sx * 0.0215, EY + 0.0128, ez + 0.0035))
+        ribbon(c, KIRPIK, pts, 0.0032, 0.0014, 0.0018, (0, 0, 1))
+        for k in range(14):
+            t = (k + 0.5) / 14.0
+            x = ex + sx * (-0.014 + t * 0.031)
+            y = EY + 0.0082 + 0.0034 * math.sin(t * math.pi)
             z = lidz(x)
-            L = 0.004 + 0.003 * t
-            ribbon(c, KIRPIK, [(x, y, z), (x + sx * 0.0012 * t, y + L * 0.6, z + L * 0.7), (x + sx * 0.0025 * t, y + L, z + L * 0.55)], 0.0013, 0.0004, 0.0006, (0, 0, 1))
+            L = 0.0055 + 0.0045 * t
+            ribbon(c, KIRPIK, [(x, y, z), (x + sx * 0.0015 * t, y + L * 0.55, z + L * 0.75), (x + sx * 0.003 * t, y + L, z + L * 0.6)], 0.0017, 0.0005, 0.0007, (0, 0, 1))
+        for k in range(6):
+            t = (k + 0.5) / 6.0
+            x = ex + sx * (-0.008 + t * 0.022)
+            y = EY - 0.0096
+            z = face_z(x, y) - 0.0072 + 0.0098 * math.sqrt(max(0.0, 1 - ((x - ex) / 0.0152) ** 2))
+            ribbon(c, KIRPIK, [(x, y, z), (x + sx * 0.001, y - 0.0025, z + 0.002)], 0.001, 0.0004, 0.0005, (0, 0, 1))
         bp = []
         for k in range(7):
             t = k / 6.0
-            x = sx * (0.015 + t * 0.034)
-            y = 0.1515 + 0.0065 * math.sin(min(1.0, t * 1.25) * math.pi * 0.85) - 0.004 * t * t
-            bp.append((x, y, face_z(x, y) + 0.0012))
-        ribbon(c, KAS, bp, 0.0052, 0.0018, 0.0016, (0, 0, 1))
+            x = sx * (0.014 + t * 0.034)
+            y = EY + 0.0185 + 0.0055 * math.sin(min(1.0, t * 1.2) * math.pi * 0.85) - 0.0035 * t * t
+            bp.append((x, y, face_z(x, y) + 0.0011))
+        ribbon(c, KAS, bp, 0.0042, 0.0015, 0.0014, (0, 0, 1))
     # boyun (gövdenin boyun silindirini örter, çene altına kaynaşır)
-    lathe(c, TEN, [(0.043, -0.05), (0.042, 0.0), (0.041, 0.03), (0.036, 0.06), (0.0, 0.07)], 24, None, 1.0, 0.95, (0, 0, -0.008))
+    lathe(c, TEN, [(0.036, -0.06), (0.035, 0.0), (0.036, 0.03), (0.04, 0.05), (0.03, 0.07), (0.0, 0.075)], 24, None, 1.0, 0.92, (0, 0, -0.01))
     # kulaklar (saçın altında kalır, küpe yeri)
     for sx in (-1, 1):
         blob(c, TEN, (sx * 0.083, 0.112, -0.004), (0.008, 0.021, 0.013), (0, sx * 0.3, 0), 2)

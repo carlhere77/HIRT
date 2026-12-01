@@ -139,7 +139,7 @@ func _hold(on: bool) -> void:
 	pl.frozen = on
 
 # ------------------------------------------------------------------ v0.87.0: Deliler Hastanesi
-const BALMIS_LOOK: = {"gender": "f", "skin": Color(0.93, 0.79, 0.68), "hair": "balmis", "hair_col": Color(0.02, 0.018, 0.022),
+const BALMIS_LOOK: = {"gender": "f", "skin": Color(0.95, 0.77, 0.66), "bas_y": 0.598, "neck": 0.78, "hair": "balmis", "hair_col": Color(0.02, 0.018, 0.022),
 	"top": Color(0.5, 0.05, 0.11), "bottom": Color(0.05, 0.05, 0.06), "style": "shirt", "skirt": false, "shoes": "none",
 	"balmis": true, "ozel_bas": "res://assets/models/balmis/balmis_bas.glb", "height": 1.03, "build": 0.95, "nose": 0.72, "lip_col": Color(0.72, 0.05, 0.13), "skinny": true}
 const BALMIS_LINES: = ["Hoş geldin! Deliler Hastanesi'ne... kendi isteğinle mi geldin?", "Burada herkes biraz deli, ben biraz daha fazla.",

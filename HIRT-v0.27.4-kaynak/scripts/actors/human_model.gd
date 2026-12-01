@@ -1426,7 +1426,7 @@ func _build() -> void :
 	if look.get("balmis", false):
 		_balmis_kiyafet(b)
 	_head = Node3D.new()
-	_head.position = Vector3(0, 0.615, 0)
+	_head.position = Vector3(0, float(look.get("bas_y", 0.615)), 0)
 	_head.scale = Vector3.ONE * (1.32 if look.get("child", false) else 1.08)
 	_torso.add_child(_head)
 	if false and look.get("portrait_sanayi", false):
@@ -1656,7 +1656,9 @@ func _build() -> void :
 				_add(_head, _cyl(0.1, 0.13, 0.12, 14), Vector3(0, -0.01, -0.02), m_acc, Vector3.ZERO, Vector3(1, 1, 0.9))
 			"balmis":
 				# v0.87.0: Deli Balmis'in gür, parlak siyah uzun saçı (Blender: balmis_sac.glb)
-				_add_glb(_head, "res://assets/models/balmis/balmis_sac.glb", Vector3.ZERO, Vector3.ZERO, {"sac": _mat("hair_b", look["hair_col"], "hair")})
+				var hb: StandardMaterial3D = _mat("hair_b", look["hair_col"], "hair").duplicate()
+				hb.cull_mode = BaseMaterial3D.CULL_DISABLED   # ince saç kabukları iki yüzden görünsün
+				_add_glb(_head, "res://assets/models/balmis/balmis_sac.glb", Vector3.ZERO, Vector3.ZERO, {"sac": hb})
 			"cakal_bere":
 				# v0.86.0: örgü bere + altından taşan dağınık saç (Blender: cakal_bere.glb); hafif geriye yatık giyilir
 				var bc: Color = look.get("bere_col", Color(0.17, 0.24, 0.13))
