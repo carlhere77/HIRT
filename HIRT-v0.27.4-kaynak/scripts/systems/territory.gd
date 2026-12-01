@@ -526,12 +526,12 @@ const CAKAL_GREENS: = [Color(0.16, 0.26, 0.12), Color(0.22, 0.32, 0.14), Color(0
 static func cakal_look() -> Dictionary:
 	var g: Color = CAKAL_GREENS[randi() % CAKAL_GREENS.size()]
 	var g2: Color = CAKAL_GREENS[randi() % CAKAL_GREENS.size()]
-	return {"top": g, "bottom": g2.darkened(0.45), "hair_col": [Color(0.06, 0.05, 0.04), Color(0.12, 0.08, 0.05), Color(0.09, 0.07, 0.06)][randi() % 3],
+	return {"top": g, "bottom": [Color(0.16, 0.17, 0.12), Color(0.2, 0.19, 0.14), Color(0.12, 0.14, 0.11)][randi() % 3], "hair_col": [Color(0.06, 0.05, 0.04), Color(0.12, 0.08, 0.05), Color(0.09, 0.07, 0.06)][randi() % 3],
 		"skin": [Color(0.84, 0.64, 0.48), Color(0.74, 0.55, 0.4), Color(0.9, 0.73, 0.58)][randi() % 3],
 		"gender": "m", "hair": "cakal_bere", "bere_col": g.darkened(randf_range(0.1, 0.35)), "beard_full": true, "beard": true,
 		"angry": true, "atki": true, "atki_col": g2.lightened(randf_range(0.05, 0.2)),
-		"style": ["puffer", "hoodie", "coat"][randi() % 3], "skinny": false,
-		"shoes": "boot" if randf() < 0.6 else "sneaker", "shoe_col": Color(0.1, 0.09, 0.07),
+		"style": "hoodie", "skinny": false, "cakal_kiyafet": true,
+		"shoes": "boot", "shoe_col": Color(0.1, 0.09, 0.07),
 		"accent": g.darkened(0.3), "nose": randf_range(1.1, 1.45), "build": randf_range(1.0, 1.25)}
 
 func _kurt_look() -> Dictionary:

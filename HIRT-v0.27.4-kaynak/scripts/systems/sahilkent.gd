@@ -19,6 +19,7 @@ func setup(m: Node) -> void:
 	main = m
 	_kur("sk", "Sahilkent Kontrol Noktası", main.world.points.get("sahilkent_kontrol", {}))
 	_kur("sy", "Sahil Yolu Sınır Kontrolü", main.world.points.get("sahil_yolu_kontrol", {}))
+	_hastane(main.world.points.get("deli_hastanesi", {}))
 
 func _kur(pre: String, ad: String, P: Dictionary) -> void:
 	if P.is_empty():
@@ -137,8 +138,53 @@ func _hold(on: bool) -> void:
 			pl.vehicle.remove_meta("kontrol_bekle")
 	pl.frozen = on
 
+# ------------------------------------------------------------------ v0.87.0: Deliler Hastanesi
+const BALMIS_LOOK: = {"gender": "f", "skin": Color(0.93, 0.79, 0.68), "hair": "balmis", "hair_col": Color(0.02, 0.018, 0.022),
+	"top": Color(0.5, 0.05, 0.11), "bottom": Color(0.05, 0.05, 0.06), "style": "shirt", "skirt": false, "shoes": "none",
+	"balmis": true, "ozel_bas": "res://assets/models/balmis/balmis_bas.glb", "height": 1.03, "build": 0.95, "nose": 0.72, "lip_col": Color(0.72, 0.05, 0.13), "skinny": true}
+const BALMIS_LINES: = ["Hoş geldin! Deliler Hastanesi'ne... kendi isteğinle mi geldin?", "Burada herkes biraz deli, ben biraz daha fazla.",
+	"Yastıklı odalar yeni yenilendi, bir bak istersen.", "Saat kulesi hep beşi gösterir; burada zaman bizim keyfimize göre.",
+	"Kimse bana 'deli' diyemez... Deli Balmis hariç!"]
+func _hastane(P: Dictionary) -> void:
+	if P.is_empty():
+		return
+	var b: Array = P["balmis"]
+	_person("balmis", "Deli Balmis", BALMIS_LOOK.duplicate(), b[0], b[1], "", BALMIS_LINES)
+	var nl: = {"gender": "f", "skin": Color(0.86, 0.68, 0.55), "hair": "long", "hair_col": Color(0.3, 0.18, 0.1),
+		"top": Color(0.93, 0.95, 0.96), "bottom": Color(0.93, 0.95, 0.96), "style": "uniform", "shoes": "sneaker"}
+	var h: Array = P["hemsire"]
+	_person("dh_hemsire", "Hemşire Sevim", nl, h[0], h[1], "", ["Sıradaki hasta!", "İlaç saati yaklaşıyor.", "Balmis Hanım her şeyi görür, dikkat."])
+	var r: Array = P["resepsiyon"]
+	var rl: = nl.duplicate()
+	rl["hair"] = "bun" if false else "long"
+	rl["hair_col"] = Color(0.08, 0.06, 0.05)
+	rl["top"] = Color(0.2, 0.45, 0.42)
+	_person("dh_danisma", "Danışma Görevlisi", rl, r[0], r[1], "", ["Danışma, buyurun.", "Ziyaret saatleri 10 ile 18 arası.", "Kayıt için kimlik lütfen."])
+
+func _balmis_talk() -> void:
+	main.hud.show_dialog("Deli Balmis · Deliler Hastanesi'nin sahibi",
+		"Ben Deli Balmis. Bu hastane benim: üç kat, saat kulesi, koğuşlar, yastıklı odalar... hepsini ben kurdum. Kapım herkese açık — çıkışı bulabilen herkese!",
+		[["Hastaneyi gezebilir miyim?", func(): main.hud.show_dialog("Deli Balmis", "Tabii! Danışmanın arkasındaki koridordan koğuşlara, salona ve terapiye geçersin. Yastıklı odalarda bağırmak serbest, piyanoya dokunmak yasak.", [["Teşekkürler", Callable()]])],
+		["Neden herkes sana 'Deli' diyor?", func(): main.hud.show_dialog("Deli Balmis", "Bir deliler hastanesini akıllı biri mi açar sanıyordun? Bu şehirde aklı başında olan sokakta kalıyor, deliler sarayda!", [["Haklısın", Callable()]])],
+		["Biraz dinlenmem lazım (₺150)", _balmis_tedavi],
+		["Görüşürüz", Callable()]])
+
+func _balmis_tedavi() -> void:
+	if Game.money < 150:
+		main.hud.show_dialog("Deli Balmis", "Paran yok mu? Deli değilsin, sadece züğürtsün. O ayrı servis!", [["Peki", Callable()]])
+		return
+	Game.spend(150, "Deliler Hastanesi · dinlenme")
+	Game.health = 100.0
+	main.hud.show_dialog("Deli Balmis", "Bir papatya çayı, biraz piyano, sessiz bir oda... Yeni gibisin. Aklını da buraya bırakmadın umarım!", [["Sağ ol Balmis", Callable()]])
+
 ## main → "indoor" etkileşimi
 func talk(pid: String) -> void:
+	if pid == "balmis":
+		var ib: IndoorPerson = people.get(pid)
+		if ib:
+			ib.face_player(5.0)
+		_balmis_talk()
+		return
 	var ip: IndoorPerson = people.get(pid)
 	if ip:
 		ip.face_player(4.0)

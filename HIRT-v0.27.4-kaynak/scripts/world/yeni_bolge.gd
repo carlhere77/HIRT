@@ -127,6 +127,8 @@ static func build(w) -> void:
 				for b in nz:
 					var pr: = Rect2(inner.position.x + inner.size.x * a / nx, inner.position.y + inner.size.y * b / nz, inner.size.x / nx, inner.size.y / nz)
 					var pid: = "%s-%d%s" % [col_letter, j + 1, "" if nx * nz == 1 else "abcd"[a * nz + b]]
+					if DeliHastanesi.ADA.has_point(pr.get_center()):
+						continue   # v0.87.0: bu ada Deliler Hastanesi'nin
 					plots.append({"id": pid, "rect": pr, "merkez": Vector3(pr.get_center().x, 0, pr.get_center().y)})
 					_plot(w, pid, pr, inner, Vector2(xs[i][0], xs[i + 1][0]), Vector2(zs[j][0], zs[j + 1][0]))
 	w.points["yeni_arsalar"] = plots
@@ -148,6 +150,7 @@ static func build(w) -> void:
 	w.label("Kıyı Eyaleti · kontrol noktası 350 m", Vector3(181.5, 2.75, -217.0), 18, Color(1, 1, 1), 0.0, 4)
 	_checkpoint(w)
 	_checkpoint_sahil_yolu(w)
+	DeliHastanesi.build(w)
 	if OS.has_environment("HIRT_BOOT_PROBE") or OS.has_environment("HIRT_SCEN"):
 		print("YENI_BOLGE arsa=%d (%d ms)" % [plots.size(), Time.get_ticks_msec() - t0])
 

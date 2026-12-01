@@ -837,9 +837,53 @@ static func _stubble_tex() -> Texture2D:
 	return t
 
 
+## v0.87.0: Çakallar'ın Blender'da modellenen kıyafeti — parka, kollar, kargo pantolon, askeri bot (anim_blender/cakal2_kur.py)
+func _cakal_kiyafet(b: float) -> void:
+	var D: = "res://assets/models/cakal/"
+	var pc: Color = look["top"]
+	var bc: Color = look["bottom"]
+	var mp: = {"parka": _mat("parka", pc, "cloth"), "parka_koyu": _mat("parka_k", pc.darkened(0.32), "cloth"),
+		"fermuar": _mat("metal", Color(0.75, 0.75, 0.78), "metal"), "kurk": _mat("kurk", Color(0.42, 0.37, 0.3), "hair")}
+	var mt: = {"pantolon": _mat("pant", bc, "denim"), "pantolon_koyu": _mat("pant_k", bc.darkened(0.3), "denim"),
+		"fermuar": mp["fermuar"]}
+	var mb: = {"bot": _mat("bot", Color(0.16, 0.11, 0.07), "gloss"), "bot_taban": _mat("bot_taban", Color(0.05, 0.05, 0.05)),
+		"bagcik": _mat("bagcik", Color(0.08, 0.07, 0.06)), "fermuar": mp["fermuar"], "pantolon_koyu": mt["pantolon_koyu"]}
+	var sb: = Vector3(b, 1.0, b)
+	_add_glb(_torso, D + "cakal_parka.glb", Vector3.ZERO, Vector3.ZERO, mp, sb)
+	for sh in [_sh_l, _sh_r]:
+		_add_glb(sh, D + "cakal_kol_ust.glb", Vector3.ZERO, Vector3.ZERO, mp, sb)
+	for el in [_el_l, _el_r]:
+		_add_glb(el, D + "cakal_kol_alt.glb", Vector3.ZERO, Vector3.ZERO, mp, sb)
+	_add_glb(_hip_l, D + "cakal_uyluk_l.glb", Vector3.ZERO, Vector3.ZERO, mt, sb)
+	_add_glb(_hip_r, D + "cakal_uyluk_r.glb", Vector3.ZERO, Vector3.ZERO, mt, sb)
+	for kn in [_kn_l, _kn_r]:
+		_add_glb(kn, D + "cakal_baldir.glb", Vector3.ZERO, Vector3.ZERO, mt, sb)
+	if _an_l:
+		_add_glb(_an_l, D + "cakal_bot_l.glb", Vector3.ZERO, Vector3.ZERO, mb)
+	if _an_r:
+		_add_glb(_an_r, D + "cakal_bot_r.glb", Vector3.ZERO, Vector3.ZERO, mb)
+
+## v0.87.0: Deli Balmis'in kıyafeti — diz boyu beyaz palto (altın düğme, kemer, steteskop), kollar, rugan topuklu bot
+func _balmis_kiyafet(b: float) -> void:
+	var D: = "res://assets/models/balmis/"
+	var mp: = {"palto": _mat("palto", Color(0.95, 0.94, 0.92), "cloth"), "palto_koyu": _mat("palto_k", Color(0.82, 0.8, 0.77), "cloth"),
+		"altin": _mat("gold", Color(0.95, 0.75, 0.25), "metal"), "stetoskop": _mat("stet", Color(0.08, 0.08, 0.09), "gloss")}
+	var mc: = {"rugan": _mat("rugan", Color(0.03, 0.03, 0.035), "gloss"), "taban": _mat("taban_k", Color(0.6, 0.04, 0.06), "gloss"),
+		"altin": mp["altin"]}
+	var sb: = Vector3(b, 1.0, b)
+	_add_glb(_torso, D + "balmis_palto.glb", Vector3.ZERO, Vector3.ZERO, mp, sb)
+	for sh in [_sh_l, _sh_r]:
+		_add_glb(sh, D + "balmis_kol_ust.glb", Vector3.ZERO, Vector3.ZERO, mp, sb)
+	for el in [_el_l, _el_r]:
+		_add_glb(el, D + "balmis_kol_alt.glb", Vector3.ZERO, Vector3.ZERO, mp, sb)
+	if _an_l:
+		_add_glb(_an_l, D + "balmis_cizme_l.glb", Vector3.ZERO, Vector3.ZERO, mc)
+	if _an_r:
+		_add_glb(_an_r, D + "balmis_cizme_r.glb", Vector3.ZERO, Vector3.ZERO, mc)
+
 ## v0.86.0: Blender glb parçasını (aksesuar) yüzey yüzey eklem pivotuna ekler; malzemeler ada göre eşlenir
 static var _glb_parts: Dictionary = {}
-func _add_glb(pivot: Node3D, path: String, pos: Vector3, rot: Vector3, matmap: Dictionary) -> void:
+func _add_glb(pivot: Node3D, path: String, pos: Vector3, rot: Vector3, matmap: Dictionary, scl: Vector3 = Vector3.ONE) -> void:
 	if not _glb_parts.has(path):
 		var parts: Array = []
 		var am: ArrayMesh = ShopInteriors.glb_mesh(path) if ResourceLoader.exists(path) else null
@@ -854,7 +898,7 @@ func _add_glb(pivot: Node3D, path: String, pos: Vector3, rot: Vector3, matmap: D
 		var mat: Material = matmap.get(pt[1], pt[2])
 		if mat == null:
 			continue
-		_add(pivot, pt[0], pos, mat, rot)
+		_add(pivot, pt[0], pos, mat, rot, scl)
 
 func _add(pivot: Node3D, mesh: Mesh, pos: Vector3, mat: Material, rot: Vector3 = Vector3.ZERO, scl: Vector3 = Vector3.ONE, detail: bool = false) -> void :
 	if not _buf.has(pivot):
@@ -1104,7 +1148,7 @@ func _build() -> void :
 			for li in 3:
 				_add(an, _box(Vector3(0.05, 0.005, 0.008)), Vector3(0, 0.024 - li * 0.012, 0.05 + li * 0.022), m_white, Vector3(-0.35, 0, 0), Vector3.ONE, true)
 			_add(an, _box(Vector3(0.1, 0.04, 0.04)), Vector3(0, 0.0, -0.075), m_shoe)
-		else:
+		elif look["shoes"] != "none":
 			_add(an, _box(Vector3(0.096, 0.02, 0.262)), Vector3(0, -0.052, 0.04), _mat("sole", Color(0.08, 0.06, 0.05)))
 			_add(an, _box(Vector3(0.09, 0.06, 0.2)), Vector3(0, -0.015, 0.025), m_dark)
 			_add(an, _sph(0.045, -1, 12, 6), Vector3(0, -0.022, 0.125), m_dark, Vector3.ZERO, Vector3(1.0, 0.7, 1.25))
@@ -1377,6 +1421,10 @@ func _build() -> void :
 		_add(_el_l, _box(Vector3(0.5, 0.85, 0.02)), Vector3(0.05, -0.2, 0.1), m_sh, Vector3(0, 0.25, 0))
 		_add(_el_l, _box(Vector3(0.3, 0.06, 0.022)), Vector3(0.05, 0.0, 0.11), m_dark, Vector3(0, 0.25, 0), Vector3.ONE, true)
 
+	if look.get("cakal_kiyafet", false):
+		_cakal_kiyafet(b)
+	if look.get("balmis", false):
+		_balmis_kiyafet(b)
 	_head = Node3D.new()
 	_head.position = Vector3(0, 0.615, 0)
 	_head.scale = Vector3.ONE * (1.32 if look.get("child", false) else 1.08)
@@ -1384,66 +1432,79 @@ func _build() -> void :
 	if false and look.get("portrait_sanayi", false):
 		_build_uzi_head()
 	else:
-		var nose: float = look["nose"]
-		_add(_head, _sph(0.105, 0.25, 16, 10), Vector3(0, 0.12, 0), m_skin, Vector3.ZERO, Vector3(0.88, 1.0, 0.98))
-		_add(_head, _sph(0.085, -1, 14, 8), Vector3(0, 0.05, 0.025), m_skin, Vector3.ZERO, Vector3(0.86, 0.72, 0.92))
-		_add(_head, _sph(0.03), Vector3(-0.093, 0.115, -0.005), m_skin, Vector3.ZERO, Vector3(0.45, 1.0, 0.7))
-		_add(_head, _sph(0.03), Vector3(0.093, 0.115, -0.005), m_skin, Vector3.ZERO, Vector3(0.45, 1.0, 0.7))
+		var ozel_bas: String = look.get("ozel_bas", "")
+		if ozel_bas != "":
+			# v0.87.0: özel karakter yüzü (Blender) — ortak yüz tipinin yerine (ör. Deli Balmis)
+			_add_glb(_head, ozel_bas, Vector3.ZERO, Vector3.ZERO, {"ten": m_skin,
+				"dudak": _mat("lip_r", look.get("lip_col", Color(0.72, 0.08, 0.16)), "gloss"), "goz_beyaz": _mat("eyew2", Color(0.96, 0.95, 0.93), "eye"),
+				"iris": _mat("iris2", look.get("iris_col", Color(0.36, 0.48, 0.24)), "eye"), "pupil": _mat("pupil", Color(0.01, 0.01, 0.01), "eye"),
+				"parlama": _mat("parlama", Color(1, 1, 1), "eye"), "burun_delik": _mat("nostril", (look["skin"] as Color).darkened(0.45), "skin"),
+				"agiz_ici": _mat("mouth", Color(0.16, 0.04, 0.04)), "kirpik": _mat("kirpik", Color(0.01, 0.01, 0.012)),
+				"kas": _mat("kas", Color(0.03, 0.025, 0.025), "hair")})
+		else:
+			var nose: float = look["nose"]
+			_add(_head, _sph(0.105, 0.25, 16, 10), Vector3(0, 0.12, 0), m_skin, Vector3.ZERO, Vector3(0.88, 1.0, 0.98))
+			_add(_head, _sph(0.085, -1, 14, 8), Vector3(0, 0.05, 0.025), m_skin, Vector3.ZERO, Vector3(0.86, 0.72, 0.92))
+			_add(_head, _sph(0.03), Vector3(-0.093, 0.115, -0.005), m_skin, Vector3.ZERO, Vector3(0.45, 1.0, 0.7))
+			_add(_head, _sph(0.03), Vector3(0.093, 0.115, -0.005), m_skin, Vector3.ZERO, Vector3(0.45, 1.0, 0.7))
 
 
 
-		_add(_head, _cyl(0.01, 0.017 * nose, 0.07 * nose, 10), Vector3(0, 0.118, 0.096 + 0.014 * nose), m_skin, Vector3(-0.5, 0, 0), Vector3(0.9, 1, 1))
-		_add(_head, _sph(0.0155 * nose, -1, 10, 6), Vector3(0, 0.086, 0.104 + 0.02 * nose), m_skin, Vector3.ZERO, Vector3(1.0, 0.85, 1.0))
-		_add(_head, _sph(0.0105, -1, 8, 5), Vector3(-0.016, 0.084, 0.097 + 0.012 * nose), m_skin)
-		_add(_head, _sph(0.0105, -1, 8, 5), Vector3(0.016, 0.084, 0.097 + 0.012 * nose), m_skin)
+			_add(_head, _cyl(0.01, 0.017 * nose, 0.07 * nose, 10), Vector3(0, 0.118, 0.096 + 0.014 * nose), m_skin, Vector3(-0.5, 0, 0), Vector3(0.9, 1, 1))
+			_add(_head, _sph(0.0155 * nose, -1, 10, 6), Vector3(0, 0.086, 0.104 + 0.02 * nose), m_skin, Vector3.ZERO, Vector3(1.0, 0.85, 1.0))
+			_add(_head, _sph(0.0105, -1, 8, 5), Vector3(-0.016, 0.084, 0.097 + 0.012 * nose), m_skin)
+			_add(_head, _sph(0.0105, -1, 8, 5), Vector3(0.016, 0.084, 0.097 + 0.012 * nose), m_skin)
 
-		var m_eyew: = _mat("eyew", Color(0.86, 0.84, 0.8), "eye")
-		var ih: = absi(hash(str(look["skin"]) + str(look["hair_col"]) + str(look["top"])))
-		var m_iris: = _mat("iris", IRIS[ih % IRIS.size()], "eye")
-		var m_pupil: = _mat("pupil", Color(0.01, 0.01, 0.01), "eye")
-		for sx in [-0.036, 0.036]:
-			_add(_head, _sph(0.014, -1, 12, 8), Vector3(sx, 0.135, 0.086), m_eyew, Vector3.ZERO, Vector3(1.2, 0.72, 0.62), true)
-			_add(_head, _sph(0.0074, -1, 12, 6), Vector3(sx, 0.1345, 0.0935), m_iris, Vector3.ZERO, Vector3(1, 1, 0.45), true)
-			_add(_head, _sph(0.0034, -1, 8, 5), Vector3(sx, 0.1345, 0.097), m_pupil, Vector3.ZERO, Vector3(1, 1, 0.5), true)
+			var m_eyew: = _mat("eyew", Color(0.86, 0.84, 0.8), "eye")
+			var ih: = absi(hash(str(look["skin"]) + str(look["hair_col"]) + str(look["top"])))
+			var m_iris: = _mat("iris", IRIS[ih % IRIS.size()], "eye")
+			var m_pupil: = _mat("pupil", Color(0.01, 0.01, 0.01), "eye")
+			for sx in [-0.036, 0.036]:
+				_add(_head, _sph(0.014, -1, 12, 8), Vector3(sx, 0.135, 0.086), m_eyew, Vector3.ZERO, Vector3(1.2, 0.72, 0.62), true)
+				_add(_head, _sph(0.0074, -1, 12, 6), Vector3(sx, 0.1345, 0.0935), m_iris, Vector3.ZERO, Vector3(1, 1, 0.45), true)
+				_add(_head, _sph(0.0034, -1, 8, 5), Vector3(sx, 0.1345, 0.097), m_pupil, Vector3.ZERO, Vector3(1, 1, 0.5), true)
 
-			_add(_head, _sph(0.0155, -1, 12, 6), Vector3(sx, 0.1255, 0.0855), m_skin, Vector3.ZERO, Vector3(1.2, 0.45, 0.7), true)
+				_add(_head, _sph(0.0155, -1, 12, 6), Vector3(sx, 0.1255, 0.0855), m_skin, Vector3.ZERO, Vector3(1.2, 0.45, 0.7), true)
 
-			var lid: = Node3D.new()
-			lid.position = Vector3(sx, 0.1485, 0.088)
-			lid.scale = Vector3(1, 0.42, 1)
-			_head.add_child(lid)
-			_add(lid, _sph(0.0172, -1, 12, 6), Vector3(0, -0.0125, 0.001), m_skin, Vector3.ZERO, Vector3(1.22, 0.95, 0.72), true)
-			_lids.append(lid)
-			var sgn: = -1.0 if sx < 0 else 1.0
+				var lid: = Node3D.new()
+				lid.position = Vector3(sx, 0.1485, 0.088)
+				lid.scale = Vector3(1, 0.42, 1)
+				_head.add_child(lid)
+				_add(lid, _sph(0.0172, -1, 12, 6), Vector3(0, -0.0125, 0.001), m_skin, Vector3.ZERO, Vector3(1.22, 0.95, 0.72), true)
+				_lids.append(lid)
+				var sgn: = -1.0 if sx < 0 else 1.0
+				if look.get("angry", false):
+					# v0.86.0 sinirli yüz: kaşlar içte aşağı çekik (V), kalın ve gür
+					_add(_head, _sph(0.013, -1, 10, 6), Vector3(sx - sgn * 0.009, 0.1495, 0.094), m_hair, Vector3(0, 0, sgn * 0.42), Vector3(1.55, 0.42, 0.55), true)
+					_add(_head, _sph(0.011, -1, 10, 6), Vector3(sx + sgn * 0.011, 0.1545, 0.0905), m_hair, Vector3(0, 0, sgn * 0.12), Vector3(1.45, 0.36, 0.5), true)
+				else:
+					_add(_head, _sph(0.012, -1, 10, 6), Vector3(sx - sgn * 0.008, 0.1535, 0.0925), m_hair, Vector3(0, 0, sgn * -0.1), Vector3(1.5, 0.3, 0.5), true)
+					_add(_head, _sph(0.01, -1, 10, 6), Vector3(sx + sgn * 0.011, 0.151, 0.0895), m_hair, Vector3(0, 0, sgn * -0.28), Vector3(1.45, 0.26, 0.45), true)
 			if look.get("angry", false):
-				# v0.86.0 sinirli yüz: kaşlar içte aşağı çekik (V), kalın ve gür
-				_add(_head, _sph(0.013, -1, 10, 6), Vector3(sx - sgn * 0.009, 0.1495, 0.094), m_hair, Vector3(0, 0, sgn * 0.42), Vector3(1.55, 0.42, 0.55), true)
-				_add(_head, _sph(0.011, -1, 10, 6), Vector3(sx + sgn * 0.011, 0.1545, 0.0905), m_hair, Vector3(0, 0, sgn * 0.12), Vector3(1.45, 0.36, 0.5), true)
-			else:
-				_add(_head, _sph(0.012, -1, 10, 6), Vector3(sx - sgn * 0.008, 0.1535, 0.0925), m_hair, Vector3(0, 0, sgn * -0.1), Vector3(1.5, 0.3, 0.5), true)
-				_add(_head, _sph(0.01, -1, 10, 6), Vector3(sx + sgn * 0.011, 0.151, 0.0895), m_hair, Vector3(0, 0, sgn * -0.28), Vector3(1.45, 0.26, 0.45), true)
-		if look.get("angry", false):
-			# kaş arası çatık çizgiler + aşağı kıvrık ağız kenarları
-			var m_crease: = _mat("crease", (look["skin"] as Color).darkened(0.32), "skin")
-			for gx in [-0.006, 0.006]:
-				_add(_head, _box(Vector3(0.0022, 0.016, 0.002)), Vector3(gx, 0.152, 0.1005), m_crease, Vector3(0, 0, gx * 30.0), Vector3.ONE, true)
-			for mx in [-1.0, 1.0]:
-				_add(_head, _box(Vector3(0.008, 0.0022, 0.002)), Vector3(mx * 0.019, 0.0545, 0.0935), m_crease, Vector3(0, 0, mx * 0.55), Vector3.ONE, true)
-			_lid_rest = 0.56
-		var m_lip: = _mat("lip", (look["skin"] as Color).darkened(0.18).lerp(Color(0.62, 0.32, 0.3), 0.18), "skin")
-		_add(_head, _sph(0.011, -1, 12, 6), Vector3(0, 0.0625, 0.0955), m_lip, Vector3.ZERO, Vector3(2.0, 0.3, 0.5), true)
-		_add(_head, _box(Vector3(0.032, 0.011, 0.004)), Vector3(0, 0.0575, 0.094), _mat("mouth", Color(0.16, 0.04, 0.04)), Vector3.ZERO, Vector3.ONE, true)
-		_jaw = Node3D.new()
-		_jaw.position = Vector3(0, 0.056, 0.097)
-		_head.add_child(_jaw)
-		_add(_jaw, _sph(0.0105, -1, 12, 6), Vector3(0, 0.0005, -0.0015), m_lip, Vector3.ZERO, Vector3(1.8, 0.4, 0.55), true)
+				# kaş arası çatık çizgiler + aşağı kıvrık ağız kenarları
+				var m_crease: = _mat("crease", (look["skin"] as Color).darkened(0.32), "skin")
+				for gx in [-0.006, 0.006]:
+					_add(_head, _box(Vector3(0.0022, 0.016, 0.002)), Vector3(gx, 0.152, 0.1005), m_crease, Vector3(0, 0, gx * 30.0), Vector3.ONE, true)
+				for mx in [-1.0, 1.0]:
+					_add(_head, _box(Vector3(0.008, 0.0022, 0.002)), Vector3(mx * 0.019, 0.0545, 0.0935), m_crease, Vector3(0, 0, mx * 0.55), Vector3.ONE, true)
+				_lid_rest = 0.56
+			var m_lip: = _mat("lip", (look["skin"] as Color).darkened(0.18).lerp(Color(0.62, 0.32, 0.3), 0.18), "skin")
+			if look.has("lip_col"):
+				m_lip = _mat("lip_r", look["lip_col"], "gloss")
+			_add(_head, _sph(0.011, -1, 12, 6), Vector3(0, 0.0625, 0.0955), m_lip, Vector3.ZERO, Vector3(2.0, 0.3, 0.5), true)
+			_add(_head, _box(Vector3(0.032, 0.011, 0.004)), Vector3(0, 0.0575, 0.094), _mat("mouth", Color(0.16, 0.04, 0.04)), Vector3.ZERO, Vector3.ONE, true)
+			_jaw = Node3D.new()
+			_jaw.position = Vector3(0, 0.056, 0.097)
+			_head.add_child(_jaw)
+			_add(_jaw, _sph(0.0105, -1, 12, 6), Vector3(0, 0.0005, -0.0015), m_lip, Vector3.ZERO, Vector3(1.8, 0.4, 0.55), true)
 		if look["mole"]:
 			_add(_head, _sph(0.0065, -1, 6, 4), Vector3(-0.04, 0.098, 0.092), m_dark, Vector3.ZERO, Vector3.ONE, true)
 
 		if look.get("beard_full", false):
 			# v0.86.0: Blender'da modellenen gür, dağınık sakal + bıyık (anim_blender/v086_kur.py → cakal_sakal.glb)
-			_add(_head, _sph(0.086, -1, 12, 8), Vector3(0, 0.048, 0.03), m_hair, Vector3.ZERO, Vector3(0.86, 0.7, 0.9))
-			_add_glb(_head, "res://assets/models/cakal/cakal_sakal.glb", Vector3.ZERO, Vector3.ZERO, {"sac": m_hair})
+			# v0.87.0: çene hattını saran sakal kabuğu + sarkan tutamlar + bıyık (cakal_sakal2.glb)
+			_add(_head, _sph(0.084, -1, 12, 8), Vector3(0, 0.046, 0.028), m_hair, Vector3.ZERO, Vector3(0.85, 0.7, 0.9))
+			_add_glb(_head, "res://assets/models/cakal/cakal_sakal2.glb", Vector3.ZERO, Vector3.ZERO, {"sac": m_hair})
 		elif look["beard"]:
 			_add(_head, _sph(0.089, -1, 14, 8), Vector3(0, 0.045, 0.03), m_hair, Vector3.ZERO, Vector3(0.88, 0.72, 0.93))
 			_add(_head, _box(Vector3(0.06, 0.014, 0.016)), Vector3(0, 0.07, 0.102), m_hair, Vector3.ZERO, Vector3.ONE, true)
@@ -1462,8 +1523,10 @@ func _build() -> void :
 		if look.get("atki", false) and _torso:
 			# v0.86.0: boyna iki tur sarılı atkı/eşarf (cakal_atki.glb)
 			var ac: Color = look.get("atki_col", Color(0.2, 0.33, 0.17))
-			_add_glb(_torso, "res://assets/models/cakal/cakal_atki.glb", Vector3.ZERO, Vector3.ZERO,
-				{"atki": _mat("atki", ac, "cloth"), "atki_bant": _mat("atki_bant", ac.darkened(0.35), "cloth")})
+			var parka: bool = look.get("cakal_kiyafet", false)
+			_add_glb(_torso, "res://assets/models/cakal/cakal_atki.glb", Vector3(0, 0.045, 0.006) if parka else Vector3.ZERO, Vector3.ZERO,
+				{"atki": _mat("atki", ac, "cloth"), "atki_bant": _mat("atki_bant", ac.darkened(0.35), "cloth")},
+				Vector3(1.38, 1.0, 1.38) if parka else Vector3.ONE)
 		if look.get("mask", false):
 			# v0.27.9: kar maskesi (balaklava) — yalnız göz bandı açık
 			var m_mask: = _mat("mask", Color(0.035, 0.035, 0.04), "cloth")
@@ -1508,6 +1571,15 @@ func _build() -> void :
 				_add(_head, _box(Vector3(0.036, 0.024 if gl == "sun" else 0.022, 0.006)), Vector3(sgn * 0.036, 0.135, 0.1), lens, Vector3.ZERO, Vector3.ONE, true)
 				_add(_head, _box(Vector3(0.004, 0.004, 0.09)), Vector3(sgn * 0.058, 0.14, 0.055), frame, Vector3.ZERO, Vector3.ONE, true)
 			_add(_head, _box(Vector3(0.02, 0.004, 0.004)), Vector3(0, 0.14, 0.102), frame, Vector3.ZERO, Vector3.ONE, true)
+		if look.get("balmis", false):
+			# v0.87.0: Deli Balmis — kirpik, kuyruklu eyeliner, kemerli kaş (Blender), altın damla küpeler, allık
+			if look.get("ozel_bas", "") == "":
+				_add_glb(_head, "res://assets/models/balmis/balmis_makyaj.glb", Vector3.ZERO, Vector3.ZERO,
+					{"kirpik": _mat("kirpik", Color(0.01, 0.01, 0.012)), "kas": _mat("kas", Color(0.03, 0.025, 0.025), "hair")})
+			var m_gold2: = _mat("gold", Color(0.95, 0.75, 0.25), "metal")
+			for sgn in [-1.0, 1.0]:
+				_add(_head, _sph(0.006, -1, 6, 4), Vector3(sgn * 0.097, 0.086, 0.0), m_gold2, Vector3.ZERO, Vector3.ONE, true)
+				_add(_head, _sph(0.009, -1, 8, 6), Vector3(sgn * 0.098, 0.064, 0.0), m_gold2, Vector3.ZERO, Vector3(0.8, 1.6, 0.8), true)
 		if look.get("earring", false):
 			_add(_head, _sph(0.007, -1, 6, 4), Vector3(-0.097, 0.088, 0.0), _mat("gold", Color(0.95, 0.75, 0.25), "metal"), Vector3.ZERO, Vector3.ONE, true)
 		match str(look["hair"]):
@@ -1582,6 +1654,9 @@ func _build() -> void :
 			"scarf":
 				_add(_head, _sph(0.13, 0.29, 16, 9), Vector3(0, 0.12, -0.045), m_acc)
 				_add(_head, _cyl(0.1, 0.13, 0.12, 14), Vector3(0, -0.01, -0.02), m_acc, Vector3.ZERO, Vector3(1, 1, 0.9))
+			"balmis":
+				# v0.87.0: Deli Balmis'in gür, parlak siyah uzun saçı (Blender: balmis_sac.glb)
+				_add_glb(_head, "res://assets/models/balmis/balmis_sac.glb", Vector3.ZERO, Vector3.ZERO, {"sac": _mat("hair_b", look["hair_col"], "hair")})
 			"cakal_bere":
 				# v0.86.0: örgü bere + altından taşan dağınık saç (Blender: cakal_bere.glb); hafif geriye yatık giyilir
 				var bc: Color = look.get("bere_col", Color(0.17, 0.24, 0.13))
