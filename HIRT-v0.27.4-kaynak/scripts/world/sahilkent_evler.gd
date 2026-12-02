@@ -94,6 +94,7 @@ static func fill(w, pid: String, r: Rect2, sides: Array) -> bool:
 	w.box(Vector3(g.size.x, 0.03, g.size.y), Vector3(g.get_center().x, 0.015, g.get_center().y), w.m_grass, false)
 	if roll < 0.3:
 		_park(w, r, rng)
+		_hm(w, "park").append(r)
 		return true
 	var houses: Array = []
 	for k in _info:
@@ -127,6 +128,7 @@ static func fill(w, pid: String, r: Rect2, sides: Array) -> bool:
 			var fr: = _foot(nm, p, yaw, 1.2)
 			if _ok(_foot(nm, p, yaw, 0.2), plot, used):
 				used.append(fr)
+				_hm(w, "evler").append(_foot(nm, p, yaw, 0.0))
 				_put(w, nm, p, yaw, 260.0, true)
 				var inf: Dictionary = _info[nm]
 				var core: = Vector3(float(inf["W"]), float(inf["H"]), float(inf["D"]))
@@ -140,7 +142,9 @@ static func fill(w, pid: String, r: Rect2, sides: Array) -> bool:
 				s += 2.0
 	if count == 0:
 		_park(w, r, rng)
+		_hm(w, "park").append(r)
 		return true
+	_hm(w, "dolu").append(r)
 	# --- çit (yola bakan kenarlarda, kapı önlerinde 1,4 m boşluk) + taş yol + posta kutusu
 	for si in mini(sides.size(), 2):
 		var sd: Array = sides[si]
@@ -195,6 +199,13 @@ static func fill(w, pid: String, r: Rect2, sides: Array) -> bool:
 	# --- arka bahçe: ağaçlar, çalılar, salıncak / çardak
 	_garden(w, r, plot, used, rng, 10 + rng.randi() % 6)
 	return true
+
+## harita verisi (YeniBolge.build kurar); yoksa boş dizi
+static func _hm(w, k: String) -> Array:
+	var d: Dictionary = w.points.get("sk_harita", {})
+	if not d.has(k):
+		d[k] = []
+	return d[k]
 
 static func _fence_col(w, base: Vector3, t: Vector3, a: float, b: float, yaw: float) -> void:
 	var c: = base + t * ((a + b) * 0.5)

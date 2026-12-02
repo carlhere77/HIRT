@@ -63,6 +63,17 @@ static func _near_cross_z(z: float, margin: float) -> bool:
 
 static func build(w) -> void:
 	var t0: = Time.get_ticks_msec()
+	# v0.88.2: haritada Sahilkent: zemin, arsalar (ev / park / boş), ev oturumları, hastane, sokak adları, geçiş noktaları
+	var sk: = []
+	for r in XR:
+		sk.append([str(r[2]), true, float(r[0]), float(r[1])])
+	for r in ZR:
+		sk.append([str(r[2]), false, float(r[0]), float(r[1])])
+	w.points["sk_harita"] = {"zemin": Rect2(X0, Z0, X1 - X0, Z1 - Z0), "evler": [], "dolu": [], "park": [], "bos": [],
+		"hastane": DeliHastanesi.ADA, "sokak": sk, "xr": [X0, X1], "zr": [Z0, Z1],
+		"gecis": [
+			{"p": Vector3(GATE_X, 0, ROAD_Z), "kp": Vector3(540.0, 0, ROAD_Z), "ad": "SAHİLKENT KAPISI", "alt": "Trafik polisi · kimlik kontrolü", "yatay": true},
+			{"p": Vector3(180.0, 0, -225.6), "kp": Vector3(180.0, 0, -225.6), "ad": "KIYI EYALETİ SINIR KONTROLÜ", "alt": "Sahil Yolu girişi · polis noktası", "yatay": false}]}
 	var arsa: = Tex.pbr("arsa", Vector3(4, 4, 4), null, 1.0)
 	var pave: = Tex.pbr("pavement", Vector3(2, 2, 2), null, 0.9)
 	var line: = Tex.color_mat(Color(0.95, 0.95, 0.9), 0.6)
@@ -135,6 +146,7 @@ static func build(w) -> void:
 					var dolu: = SahilkentEvler.fill(w, pid, pr, _street_sides(pr, inner, xb2, zb2))
 					plots.append({"id": pid, "rect": pr, "merkez": Vector3(pr.get_center().x, 0, pr.get_center().y), "dolu": dolu})
 					if not dolu:
+						(w.points["sk_harita"]["bos"] as Array).append(pr)
 						_plot(w, pid, pr, inner, xb2, zb2)
 	w.points["yeni_arsalar"] = plots
 	w.points["yeni_bolge"] = Vector3(890.0, 0, -50.0)

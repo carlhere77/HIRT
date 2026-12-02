@@ -280,6 +280,157 @@ func _w2m(p: Vector3) -> Vector2:
 	return c + Vector2( - (p.x - f.x), - (p.z - f.z)) * _scale
 
 
+## ---------------------------------------------------------------- v0.88.2: Sahilkent katmanı
+func _sk() -> Dictionary:
+	return world.points.get("sk_harita", {}) if world else {}
+
+func _sk_base() -> void:
+	var d: = _sk()
+	if d.is_empty():
+		return
+	var zr: Rect2 = d["zemin"]
+	if not _visible(zr):
+		return
+	draw_rect(_rect(zr), Color(0.19, 0.24, 0.19, 0.96))
+	for r in d["bos"]:
+		if _visible(r):
+			draw_rect(_rect(r), Color(0.4, 0.33, 0.22, 0.9))
+			draw_rect(_rect(r), Color(0.75, 0.62, 0.4, 0.6), false, 1.0)
+	for r in d["dolu"]:
+		if _visible(r):
+			draw_rect(_rect(r), Color(0.26, 0.42, 0.24, 0.95))
+	for r in d["park"]:
+		if _visible(r):
+			draw_rect(_rect(r), Color(0.18, 0.5, 0.22, 0.95))
+			if _scale > 1.3:
+				var c: = (r as Rect2).get_center()
+				for k in 6:
+					var a: = k * TAU / 6.0
+					draw_circle(_w2m(Vector3(c.x + cos(a) * 9.0, 0, c.y + sin(a) * 9.0)), maxf(2.0, 1.6 * _scale), Color(0.1, 0.36, 0.14))
+	var hr: Rect2 = d["hastane"]
+	if _visible(hr):
+		draw_rect(_rect(hr), Color(0.86, 0.5, 0.72, 0.95))
+		draw_rect(_rect(hr.grow(-14.0)), Color(0.95, 0.68, 0.84, 1.0))
+		draw_rect(_rect(hr), Color(1, 0.85, 0.95, 0.9), false, 2.0)
+	var hc: = Color(0.93, 0.85, 0.72, 1.0)
+	var ho: = Color(0.25, 0.2, 0.16, 0.9)
+	for r in d["evler"]:
+		if _visible(r):
+			var mr: = _rect(r)
+			draw_rect(mr, hc)
+			if _scale > 1.2:
+				draw_rect(mr, ho, false, 1.0)
+
+func _txt(p: Vector2, t: String, fs: int, col: Color, ang: float = 0.0, outline: int = 4) -> void:
+	var font: = ThemeDB.fallback_font
+	var w: float = font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	draw_set_transform(p, ang, Vector2.ONE)
+	var o: = Vector2(-w * 0.5, fs * 0.35)
+	draw_string_outline(font, o, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, outline, Color(0, 0, 0, 0.85))
+	draw_string(font, o, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+	draw_set_transform_matrix(Transform2D.IDENTITY)
+
+func _on_screen(p: Vector2, m: float = 40.0) -> bool:
+	return p.x > -m and p.y > -m and p.x < size.x + m and p.y < size.y + m
+
+func _sk_labels() -> void:
+	var d: = _sk()
+	if d.is_empty():
+		return
+	var zr: Rect2 = d["zemin"]
+	var fs: = clampi(int(4.0 + 4.0 * _scale), 10, 18)
+	# bölge adı (uzak bakışta)
+	if big and _scale < 1.3:
+		var rc: = _w2m(Vector3(845.0, 0, 92.0))
+		_txt(rc, "SAHİLKENT", 34, Color(1, 0.88, 0.55, 0.8), 0.0, 7)
+		_txt(rc + Vector2(0, 26), "Kıyı Eyaleti", 16, Color(1, 1, 1, 0.75))
+	# hastane
+	var hr: Rect2 = d["hastane"]
+	var hp: = _w2m(Vector3(hr.get_center().x, 0, hr.get_center().y))
+	if _on_screen(hp):
+		draw_circle(hp, 7.0, Color(0.95, 0.3, 0.55))
+		draw_string(ThemeDB.fallback_font, hp + Vector2(-4, 5), "H", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 1, 1))
+		if big or _scale > 0.8:
+			_txt(hp + Vector2(0, 16), "DELİLER HASTANESİ", fs, Color(1, 0.86, 0.95))
+	# sokak adları — her yol parçasının ortasına (kavşak aralarında)
+	var xs: Array = [float(d["xr"][0])]
+	var zs: Array = [float(d["zr"][0])]
+	for sk in d["sokak"]:
+		if sk[1]:
+			xs.append(float(sk[2]))
+		else:
+			zs.append(float(sk[2]))
+	xs.append(float(d["xr"][1]))
+	zs.append(float(d["zr"][1]))
+	xs.sort()
+	zs.sort()
+	var col: = Color(1, 1, 1, 0.95)
+	var every: = 1 if _scale > 1.25 else 2
+	for sk in d["sokak"]:
+		var nm: String = sk[0]
+		var main_rd: bool = float(sk[3]) > 12.0
+		if big and _scale < 1.0 and not main_rd:
+			continue
+		var c: = Color(1, 0.88, 0.5) if main_rd else col
+		var segs: Array = zs if sk[1] else xs
+		for i in range(segs.size() - 1):
+			if i % every != (0 if every == 1 else 1):
+				continue
+			var m: = (float(segs[i]) + float(segs[i + 1])) * 0.5
+			var wp: = Vector3(float(sk[2]), 0, m) if sk[1] else Vector3(m, 0, float(sk[2]))
+			var sp: = _w2m(wp)
+			if not _on_screen(sp):
+				continue
+			_txt(sp, nm, fs + (1 if main_rd else 0), c, -PI * 0.5 if sk[1] else 0.0, 3)
+	var bp: = _w2m(Vector3(380.0, 0, -232.0))
+	if _on_screen(bp):
+		_txt(bp, "Bağlantı Yolu → Sahilkent", fs, Color(1, 0.88, 0.5), 0.0, 3)
+	# geçiş noktaları: bariyer çizgisi + polis rozeti + ad
+	for g in d["gecis"]:
+		_gate_icon(g)
+
+func _gate_icon(g: Dictionary) -> void:
+	var kp: Vector3 = g["kp"]
+	var yatay: bool = g["yatay"]
+	var hw: = 5.5
+	var a: = _w2m(kp + (Vector3(0, 0, -hw) if yatay else Vector3(-hw, 0, 0)))
+	var b: = _w2m(kp + (Vector3(0, 0, hw) if yatay else Vector3(hw, 0, 0)))
+	if not _on_screen((a + b) * 0.5, 80.0):
+		return
+	# geçiş bölgesini öne çıkaran altın hale
+	var gm: = (a + b) * 0.5
+	var gr: = maxf(18.0, 16.0 * _scale)
+	draw_circle(gm, gr, Color(1, 0.8, 0.3, 0.2))
+	draw_arc(gm, gr, 0, TAU, 32, Color(1, 0.82, 0.35, 0.85), 2.0)
+	# kırmızı-beyaz bariyer
+	var n: = 6
+	for i in n:
+		draw_line(a.lerp(b, float(i) / n), a.lerp(b, float(i + 1) / n), Color(0.95, 0.15, 0.12) if i % 2 == 0 else Color(1, 1, 1), maxf(3.0, 1.2 * _scale))
+	# anıtsal kapı (varsa) — iki altın kule
+	var gp: Vector3 = g["p"]
+	if gp.distance_to(kp) > 1.0:
+		for sgn in [-1.0, 1.0]:
+			var tp: = _w2m(gp + Vector3(0, 0, sgn * 11.5))
+			draw_rect(Rect2(tp - Vector2(3, 3) * maxf(1.0, _scale * 0.8), Vector2(6, 6) * maxf(1.0, _scale * 0.8)), Color(1, 0.8, 0.35))
+		draw_line(_w2m(gp + Vector3(0, 0, -11.5)), _w2m(gp + Vector3(0, 0, 11.5)), Color(1, 0.8, 0.35, 0.8), 2.0)
+	# yanıp sönen polis rozeti
+	var c: = (a + b) * 0.5 + (Vector2(0, -26) if yatay else Vector2(26, 0))
+	var r: = 11.0 if big else 9.0
+	var flash: = int(_t * 3.0) % 2 == 0
+	draw_arc(c, r + 4.0 + sin(_t * 4.0) * 1.5, 0, TAU, 24, Color(1, 0.25, 0.2, 0.8) if flash else Color(0.3, 0.5, 1.0, 0.8), 2.0)
+	draw_circle(c, r, Color(0.1, 0.24, 0.6))
+	draw_arc(c, r, 0, TAU, 24, Color(1, 0.82, 0.3), 2.0)
+	# rozetin içinde küçük kapı simgesi
+	var s: = r * 0.55
+	draw_rect(Rect2(c + Vector2(-s, -s * 0.2), Vector2(s * 0.45, s * 1.1)), Color(1, 1, 1))
+	draw_rect(Rect2(c + Vector2(s * 0.55, -s * 0.2), Vector2(s * 0.45, s * 1.1)), Color(1, 1, 1))
+	draw_arc(c + Vector2(0, -s * 0.2), s * 0.78, PI, TAU, 10, Color(1, 1, 1), 2.0)
+	if big:
+		_txt(c + Vector2(0, -r - 28), str(g["ad"]), 15, Color(1, 0.85, 0.4), 0.0, 5)
+		_txt(c + Vector2(0, -r - 12), str(g["alt"]), 12, Color(1, 1, 1, 0.9), 0.0, 4)
+	else:
+		_txt(c + Vector2(0, r + 9), "KONTROL", 10, Color(1, 0.85, 0.4), 0.0, 3)
+
 func _rect(r: Rect2) -> Rect2:
 	var a: = _w2m(Vector3(r.end.x, 0, r.end.y))
 	return Rect2(a, r.size * _scale)
@@ -321,12 +472,14 @@ func _draw() -> void :
 	var dr: = DistrictBuilder.RECT
 	draw_rect(_rect(dr), Color(0.3, 0.24, 0.18, 0.9))
 	draw_rect(_rect(dr), Color(0.75, 0.7, 0.6, 0.9), false, 2.0)
+	_sk_base()
 	for r in world.building_rects:
 		if _visible(r):
 			draw_rect(_rect(r), Color(0.33, 0.33, 0.35, 0.95))
 	for r in world.roads:
 		if _visible(r):
 			draw_rect(_rect(r), Color(0.6, 0.6, 0.62, 0.95))
+	_sk_labels()
 
 	var gp: Vector2 = _w2m(Vector3(0, 0, DistrictBuilder.WALL_Z))
 	draw_rect(Rect2(gp - Vector2(6, 2), Vector2(12, 4)), Color(0.3, 1.0, 0.4) if world.gate_open else Color(1.0, 0.25, 0.2))
@@ -420,7 +573,8 @@ func _draw() -> void :
 	if big:
 		draw_string(font, Vector2(12, size.y - 12), "Sol tık: işaret koy   Sağ tık: işareti kaldır   Tekerlek: yakınlaş   Sürükle: kaydır   Enter: görev hedefini işaretle   M/Esc: kapat", HORIZONTAL_ALIGNMENT_LEFT, size.x - 24, 14, Color(1, 1, 1, 0.8))
 		var lg: = [["Sen", Color(1, 0.95, 0.3)], ["Görev", Color(1, 0.8, 0.1)], ["İşaret", Color(0.75, 0.45, 1.0)], ["Ekip", Color(0.3, 1.0, 0.4)], 
-			["Çete", Color(0.95, 0.15, 0.1)], ["Polis", Color(0.2, 0.4, 1.0)], ["Dükkân/yer", Color(0.1, 0.45, 0.75)], ["Arabam", Color(0.25, 0.65, 1.0)]]
+			["Çete", Color(0.95, 0.15, 0.1)], ["Polis", Color(0.2, 0.4, 1.0)], ["Dükkân/yer", Color(0.1, 0.45, 0.75)], ["Arabam", Color(0.25, 0.65, 1.0)],
+			["Ev", Color(0.93, 0.85, 0.72)], ["Park", Color(0.18, 0.5, 0.22)], ["Boş arsa", Color(0.4, 0.33, 0.22)], ["Kontrol noktası", Color(0.1, 0.24, 0.6)]]
 		for i in lg.size():
 			var y: = 22.0 + i * 18.0
 			draw_circle(Vector2(18, y - 4), 5.0, lg[i][1])
