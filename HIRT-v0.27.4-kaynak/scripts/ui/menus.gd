@@ -6,7 +6,7 @@ extends CanvasLayer
 signal request(action: String, arg: Variant)
 
 const ACCENT: = Color(1.0, 0.78, 0.25)
-const VERSION: = "v0.88.0 • Windows"
+const VERSION: = "v0.88.1 • Windows"
 const TIPS: = [
 	"Kılık değiştirmek (giyim mağazası ya da berber) aranma seviyeni bir yıldız düşürür.", 
 	"Evin güvenli bölgedir; polis seni orada daha çabuk unutur.", 
@@ -225,6 +225,28 @@ func _show_root() -> void :
 		_menu_btn(v, cont_text, func(): _go("continue", latest), latest >= 0)
 		_menu_btn(v, "Yeni Oyun", _new_game)
 		_menu_btn(v, "Oyun Yükle", func(): _show_slots(false), latest >= 0)
+		# v0.88.1: Online Mod — henüz yok; kapalı düğme + "ÇOK YAKINDA" rozeti
+		var ob: = _menu_btn(v, "Online", func(): pass, false)
+		ob.tooltip_text = "Online mod çok yakında!"
+		ob.mouse_default_cursor_shape = Control.CURSOR_FORBIDDEN
+		var badge: = PanelContainer.new()
+		var bs: = StyleBoxFlat.new()
+		bs.bg_color = Color(0.9, 0.18, 0.2, 0.92)
+		bs.set_corner_radius_all(8)
+		bs.content_margin_left = 10
+		bs.content_margin_right = 10
+		bs.content_margin_top = 2
+		bs.content_margin_bottom = 2
+		badge.add_theme_stylebox_override("panel", bs)
+		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var bl: = Label.new()
+		bl.text = "ÇOK YAKINDA"
+		bl.add_theme_font_size_override("font_size", 16)
+		bl.add_theme_color_override("font_color", Color(1, 1, 1))
+		badge.add_child(bl)
+		ob.add_child(badge)
+		var tw: float = ob.get_theme_font("font").get_string_size(tr(ob.text), HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
+		badge.position = Vector2(18.0 + tw + 18.0, (ob.custom_minimum_size.y - 26) * 0.5)
 		_menu_btn(v, "Ayarlar", _show_settings)
 		_menu_btn(v, "Kontroller", _show_controls)
 		# v0.39.0: dil seçimi (seslendirme yalnız Türkçe'de)
