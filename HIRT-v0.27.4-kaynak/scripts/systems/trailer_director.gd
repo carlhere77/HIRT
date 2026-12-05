@@ -26,6 +26,14 @@ var cur: Dictionary = {}
 var _base_exposure: = 1.0
 var _movie: = "--write-movie" in OS.get_cmdline_args()
 var dikey: = false              # --trailer-dikey : 9:16 dikey kayıt (TikTok/Shorts); kadraj genişliğe göre kurulur
+# v0.90.1: --trailer-cikti=GxY : pencere boyutundan bağımsız kayıt. Sahne ayrı bir SubViewport'ta istenen çözünürlükte
+# (1920x1080, 3840x2160, 1080x1920…) çizilir ve her kare JPG olarak user://fragman/<klasör>/ altına yazılır.
+# Pencere ekrandan büyük açılamadığı için (4K / dikey) Movie Maker yerine bu yol kullanılır. --fixed-fps ile birlikte çalışır.
+var cap_size: = Vector2i.ZERO
+var cap_dir: = ""
+var cap_n: = 0
+var capturing: = false
+var sv: SubViewport
 var t: = 0.0                   # çekim içi gerçek (kamera) zamanı
 var gt: = 0.0                  # çekim içi oyun zamanı (yavaş çekimden etkilenir)
 
@@ -45,6 +53,16 @@ func start(m: Node) -> void:
 			stills = true
 		if a == "--trailer-dikey":
 			dikey = true
+		if a.begins_with("--trailer-cikti="):
+			var wh: = a.get_slice("=", 1).split("x")
+			if wh.size() == 2:
+				cap_size = Vector2i(int(wh[0]), int(wh[1]))
+		if a.begins_with("--trailer-klasor="):
+			cap_dir = a.get_slice("=", 1)
+	if cap_size != Vector2i.ZERO:
+		_movie = true                 # sabit kare hızı (--fixed-fps) varsayılır: çekim süreleri kare-kesin
+		if cap_dir == "":
+			cap_dir = "kareler_dikey" if dikey else "kareler"
 	Engine.set_meta("hirt_trailer", true)      # kayıt yazılmaz, sohbet balonu çıkmaz, müzik çalmaz
 	Settings.set_v("intro_cine", false, false)
 	print("TRAILER_BOOT bekleniyor %d ms" % Time.get_ticks_msec())
@@ -59,8 +77,11 @@ func start(m: Node) -> void:
 		if only != "" and not (str(s["id"]) in only.split(",")):
 			continue
 		var rec: = {"id": s["id"], "start_frame": Engine.get_frames_drawn(), "dur": float(s["dur"])}
+		rec["kare_bas"] = cap_n
 		await _run_shot(s)
+		capturing = false
 		rec["end_frame"] = Engine.get_frames_drawn()
+		rec["kare_son"] = cap_n
 		timeline.append(rec)
 		print("TRAILER_SHOT ", rec)
 	_write_timeline()
@@ -99,6 +120,27 @@ func _prepare() -> void:
 	cam.current = true
 	cam.near = 0.05
 	cam.far = 900.0
+	if cap_size != Vector2i.ZERO:
+		var mv: = get_viewport()
+		sv = SubViewport.new()
+		sv.name = "FragmanKayit"
+		sv.size = cap_size
+		sv.world_3d = mv.world_3d
+		sv.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		sv.msaa_3d = mv.msaa_3d if mv.msaa_3d != Viewport.MSAA_DISABLED else Viewport.MSAA_4X
+		sv.screen_space_aa = mv.screen_space_aa
+		sv.use_taa = mv.use_taa
+		sv.use_debanding = true
+		sv.positional_shadow_atlas_size = maxi(mv.positional_shadow_atlas_size, 4096)
+		add_child(sv)
+		cam.reparent(sv, false)
+		cam.current = true
+		var d: = ProjectSettings.globalize_path(OUT_DIR + "/" + cap_dir)
+		DirAccess.make_dir_recursive_absolute(d)
+		for f in DirAccess.get_files_at(d):
+			DirAccess.remove_absolute(d + "/" + f)
+		RenderingServer.frame_post_draw.connect(_save_frame)
+		print("TRAILER_CAPTURE %s -> %s" % [str(cap_size), d])
 	if dikey:
 		# v0.90.0: dikey kayıt — yatay görüntü ortadan kesilmez; kamera genişliğe göre açılır, kadraj yukarı-aşağı uzar.
 		# Çekim başına "cam_dikey" anahtarı varsa o kamera yolu kullanılır.
@@ -160,6 +202,7 @@ func _run_shot(s: Dictionary) -> void:
 		await setup.call(self)
 	_scrub()
 	_apply_cam(0.0)
+	capturing = sv != null
 	var dur: float = float(s["dur"])
 	var shot_still: = false
 	var scrubbed: = false
@@ -185,7 +228,7 @@ func _run_shot(s: Dictionary) -> void:
 		if stills and not shot_still and t >= dur * 0.55:
 			shot_still = true
 			var dir: = ProjectSettings.globalize_path(OUT_DIR)
-			get_viewport().get_texture().get_image().save_png(dir + "/kare_%s.png" % str(s["id"]))
+			(sv if sv != null else get_viewport()).get_texture().get_image().save_png(dir + "/kare_%s.png" % str(s["id"]))
 	Engine.time_scale = 1.0
 
 func _cleanup() -> void:
@@ -394,7 +437,16 @@ func _movie_fps() -> int:
 		return _fps_cache
 	return 60
 
+func _save_frame() -> void:
+	if not capturing or sv == null:
+		return
+	var img: = sv.get_texture().get_image()
+	if img == null:
+		return
+	img.save_jpg(ProjectSettings.globalize_path(OUT_DIR + "/" + cap_dir) + "/%05d.jpg" % cap_n, 0.95)
+	cap_n += 1
+
 func _write_timeline() -> void:
 	var f: = FileAccess.open(OUT_DIR + "/timeline.json", FileAccess.WRITE)
 	if f != null:
-		f.store_string(JSON.stringify({"kare_hizi": _movie_fps(), "mutlak_kare": true, "shots": timeline}, "  "))
+		f.store_string(JSON.stringify({"kare_hizi": _movie_fps(), "mutlak_kare": true, "cozunurluk": [cap_size.x, cap_size.y], "klasor": cap_dir, "shots": timeline}, "  "))
