@@ -184,13 +184,42 @@ DUGME = M("giysi_dugme", (0.8, 0.8, 0.82), 0.3, 0.8)
 def havlu(i, th):
     return 1.0 + 0.012 * math.sin(th * 29 + i * 2.3) + 0.008 * math.sin(th * 11 - i * 1.7)
 
+# ----------------------------------------------------------------- 0) GİYİNİK GÖVDE
+def govde_g(c):
+    """giyinik hamamböceği gövdesi: kanat örtüleri, göğüs kalkanı ve kuyruk uçları çıkarıldı (giysiden taşıyordu);
+    yerine boyunda ince kitin halka. Baş, gözler, ağız, eklem topakları aynı."""
+    prof = [(0.02, 0.42), (0.11, 0.46), (0.17, 0.52), (0.2, 0.6), (0.205, 0.68), (0.195, 0.76), (0.178, 0.84), (0.16, 0.9), (0.13, 0.95), (0.02, 0.98)]
+    lathe(c, KARIN, prof, 24, None, 1.0, 0.78)
+    blob(c, KITIN, (0, 1.0, 0.0), (0.15, 0.08, 0.12), (0, 0, 0), 2)
+    lathe(c, KITIN, [(0.07, 1.06), (0.1, 1.075), (0.1, 1.095), (0.07, 1.11)], 20, None, 1.0, 0.95, (0, 0, 0.03))
+    blob(c, KITIN, (0, 1.17, 0.07), (0.13, 0.12, 0.115), (0, 0, 0), 2)
+    for s, (dx, dy) in ((-1, (0.012, 0.0)), (1, (-0.006, 0.012))):
+        ex, ey, ez = s * 0.062, 1.215, 0.155
+        blob(c, GOZ_B, (ex, ey, ez), (0.058, 0.066, 0.045), (0, 0, 0), 2)
+        blob(c, GOZ_P, (ex + dx, ey + dy, ez + 0.04), (0.024, 0.026, 0.012), (0, 0, 0), 2)
+        blob(c, PARLA, (ex + dx + 0.01, ey + dy + 0.012, ez + 0.05), (0.007, 0.007, 0.004), (0, 0, 0), 1)
+        blob(c, KITIN_A, (ex, ey + 0.06, ez - 0.005), (0.06, 0.016, 0.04), (0.2, 0, -s * 0.25), 1)
+    blob(c, AGIZ, (0, 1.105, 0.165), (0.05, 0.026, 0.02), (0.15, 0, 0), 2)
+    for s in (-1, 1):
+        box(c, DIS, (s * 0.013, 1.118, 0.178), (0.022, 0.026, 0.01), pitch=0.15)
+        tube(c, KITIN_A, [(s * 0.06, 1.1, 0.14), (s * 0.068, 1.07, 0.17), (s * 0.04, 1.055, 0.19)], 0.011)
+        tube(c, KITIN, [(s * 0.035, 1.08, 0.16), (s * 0.05, 1.04, 0.185)], 0.007)
+        blob(c, KITIN, (s * 0.1, HIP_Y + 0.01, 0.0), (0.06, 0.055, 0.06), (0, 0, 0), 1)
+
+def omuz(c, mat, r=0.062):
+    """kolların takıldığı yerlere giysi renginde omuz topu: kol hangi açıda olursa olsun gövdeyle kolluk arasında boşluk kalmaz"""
+    for s in (-1, 1):
+        blob(c, mat, (s * 0.168, 0.975, 0.02), (r, r, r), (0, 0, 0), 2)
+        blob(c, mat, (s * 0.148, 1.06, 0.07), (r * 0.85, r * 0.85, r * 0.85), (0, 0, 0), 2)
+
 # ----------------------------------------------------------------- 1) BORNOZ
 def bornoz(c):
-    fl = lambda y: 0.255 + max(0.0, 0.5 - y) * 0.22
-    pr = prof_fit(0.3, 1.06, 0.032, 18, fl)
+    fl = lambda y: (0.245 + (0.5 - y) * 0.35) if y < 0.5 else 0.0
+    pr = prof_fit(0.3, 1.075, 0.03, 20, fl)
     lathe(c, BEYAZ_HAVLU, pr, 40, havlu, 1.0, SZ)
     # etek kenarı biyesi (kalın havlu kıvrımı)
     band(c, BEYAZ_HAVLU2, pr, 0.315, 0.035, 0.004)
+    omuz(c, BEYAZ_HAVLU, 0.066)
     # şal yaka: boynun arkasından iki yana, göğüste çaprazlanıp kuşakta biten kalın rulo
     for s in (-1, 1):
         pts = []
@@ -231,6 +260,7 @@ def bayrak(c):
     lathe(c, KIRMIZI, pr, 40, None, 1.0, SZ)
     band(c, BEYAZ, pr, 0.47, 0.03, 0.004)                      # bel lastiği
     band(c, BEYAZ, pr, 1.05, 0.03, 0.004)                      # yaka
+    omuz(c, KIRMIZI, 0.058)
     # yanlarda iki beyaz şerit (θ = 0 ve π çevresi)
     for th in (0.0, math.pi):
         band_pts = [(R_of(pr, y) + 0.005, y) for y in [0.5 + k * 0.04 for k in range(14)]]
@@ -242,33 +272,30 @@ def bayrak(c):
     # göğüste ay yıldız
     ay_yildiz(c, BEYAZ, -0.07, 0.86, 0.05, pr, 1)
     # bayrak pelerin: boyun arkasından bağlı, aşağı doğru genişleyip dalgalanan
-    W0, W1, H0, H1 = 0.17, 0.3, 1.05, 0.36
+    # pelerin üst kenarı boynun arkasında omuzları saran bir yay (θ 200°…340°), aşağı indikçe sırttan ayrılıp genişler
+    H0, H1 = 1.07, 0.36
     def cape(u, v):
         y = H0 - v * (H0 - H1)
-        w = W0 + (W1 - W0) * v
-        x = u * w
-        z = -(0.215 + v * 0.13) - (1 - u * u) * 0.045 * (1 - v * 0.4) + math.sin(u * 3.2 + v * 5.0) * 0.022 * v
+        a = math.pi * 1.5 + u * (1.18 + 0.25 * v)          # arka orta = 270°
+        r = 0.19 + 0.09 * v + 0.02 * math.sin(v * math.pi)
+        x = math.cos(a) * r
+        z = math.sin(a) * r * 0.95 - 0.03 - 0.06 * v * v
+        z += math.sin(u * 3.0 + v * 5.0) * 0.018 * v
         return (x, y, z)
-    nu, nv = 14, 12
-    vs = []
-    for j in range(nv + 1):
-        for i in range(nu + 1):
-            vs.append(G(*cape(-1 + 2 * i / nu, j / nv)))
-    faces = []
-    for j in range(nv):
-        for i in range(nu):
-            a = j * (nu + 1) + i
-            faces.append((a, a + nu + 1, a + nu + 2, a + 1))
-    o = _obj(c, vs, faces, KIRMIZI)
-    for p in o.data.polygons:
-        p.use_smooth = True
+    W0, W1 = 0.17, 0.3
     # pelerinin sırt yüzünde ay yıldız (pelerin yüzeyine oturan çıkartma)
     def cape_pt(x, y, lift):
         v = (H0 - y) / (H0 - H1)
-        w = W0 + (W1 - W0) * v
-        u = max(-1.0, min(1.0, x / w))
+        r = 0.19 + 0.09 * v + 0.02 * math.sin(v * math.pi)
+        span = 1.18 + 0.25 * v
+        u = max(-1.0, min(1.0, -math.asin(max(-1.0, min(1.0, x / r))) / span)) if False else max(-1.0, min(1.0, (math.acos(max(-1.0, min(1.0, x / r))) - math.pi * 0.5) / span))
+        # u: x>0 → a<270° ... cos(a)=x/r ile a = 270° ± ; arka yarıda a = 2π − acos(x/r)
+        a = 2 * math.pi - math.acos(max(-1.0, min(1.0, x / r)))
+        u = max(-1.0, min(1.0, (a - math.pi * 1.5) / span))
         p = cape(u, v)
-        return (p[0], p[1], p[2] - lift)
+        # yüzey normali yaklaşık radyal: dışarı (arkaya) doğru kaldır
+        nx, nz = math.cos(a), math.sin(a)
+        return (p[0] + nx * lift, p[1], p[2] + nz * lift)
     R0, r0, d0 = 0.085, 0.068, 0.0255
     xi = (R0 * R0 - r0 * r0 + d0 * d0) / (2 * d0); yi = math.sqrt(R0 * R0 - xi * xi)
     th0 = math.atan2(yi, xi); ph0 = math.atan2(yi, xi - d0)
@@ -297,10 +324,11 @@ def bayrak(c):
         rr = 0.036 if k % 2 == 0 else 0.0145
         st.append(G(*cape_pt(sx + math.cos(a) * rr, cy + math.sin(a) * rr, 0.004)))
     _obj(c, st, [(0, 1 + k, 1 + (k + 1) % 10) for k in range(10)], BEYAZ)
-    # boyundaki bağ düğümü
+    # boyundaki bağ: pelerin uçlarından öne gelen iki bant + düğüm
     for s in (-1, 1):
-        tube(c, KIRMIZI, [(s * 0.17, 1.05, -0.2), (s * 0.13, 1.07, -0.05), (s * 0.05, 1.06, 0.12)], 0.014, 1)
-    blob(c, KIRMIZI, (0.0, 1.055, 0.135), (0.03, 0.025, 0.02), (0, 0, 0), 2)
+        a0 = math.pi * 1.5 + s * 1.18
+        tube(c, KIRMIZI, [(math.cos(a0) * 0.19, 1.07, math.sin(a0) * 0.18 - 0.03), (s * 0.15, 1.075, 0.06), (s * 0.05, 1.07, 0.14)], 0.013, 1)
+    blob(c, KIRMIZI, (0.0, 1.065, 0.15), (0.03, 0.025, 0.02), (0, 0, 0), 2)
 
 def kol_bayrak(c):
     kolluk(c, KIRMIZI, 1.0, 0.04, 0.03, BEYAZ)
@@ -310,9 +338,10 @@ def kol_bayrak(c):
 
 # ----------------------------------------------------------------- 3) DAMATLIK
 def damat(c):
-    pr_g = prof_fit(0.5, 1.065, 0.02, 16)
+    pr_g = prof_fit(0.43, 1.065, 0.02, 18, lambda y: 0.2 if y < 0.5 else 0.0)   # karın ucu dışarıda kalmasın
     lathe(c, GOMLEK, pr_g, 40, None, 1.0, SZ)
-    pr_c = prof_fit(0.48, 1.05, 0.036, 16, lambda y: 0.24 if y < 0.52 else 0.0)
+    pr_c = prof_fit(0.41, 1.05, 0.036, 18, lambda y: 0.245 if y < 0.52 else 0.0)   # gömlek eteği ceketin altından görünmesin
+    omuz(c, SIYAH, 0.062)
     gap = 0.42
     open_shell(c, SIYAH, pr_c, math.pi / 2 + gap, math.pi / 2 - gap + 2 * math.pi, 40, SZ)
     # saten yakalar (ön kenar boyunca, üstte genişleyen V)
@@ -336,16 +365,17 @@ def damat(c):
     for y in (0.75, 0.82, 0.89, 0.96):
         blob(c, DUGME, (0.0, y, surf(pr_g, 0.0, y, 1, 0.004)), (0.007, 0.007, 0.004), (0, 0, 0), 1)
     # ceket eteği arka yırtmaç gölgesi
-    band(c, SIYAH, pr_c, 0.49, 0.02, 0.003, 40, math.pi / 2 + gap, math.pi / 2 - gap + 2 * math.pi)
+    band(c, SIYAH, pr_c, 0.42, 0.02, 0.003, 40, math.pi / 2 + gap, math.pi / 2 - gap + 2 * math.pi)
 
 def kol_damat(c):
     kolluk(c, SIYAH, 0.92, 0.038, 0.03, GOMLEK)
 
 # ----------------------------------------------------------------- 4) YÖRESEL HALAY KIYAFETİ
 def yoresel(c):
-    pr_g = prof_fit(0.5, 1.065, 0.022, 16)
+    pr_g = prof_fit(0.43, 1.065, 0.022, 18, lambda y: 0.2 if y < 0.5 else 0.0)
     lathe(c, GOMLEK, pr_g, 40, None, 1.0, SZ)
     pr_y = prof_fit(0.6, 1.04, 0.036, 14)
+    omuz(c, GOMLEK, 0.058)
     gap = 0.5
     t0, t1 = math.pi / 2 + gap, math.pi / 2 - gap + 2 * math.pi
     open_shell(c, YELEK, pr_y, t0, t1, 40, SZ)
@@ -392,6 +422,8 @@ def deli_gomlegi2(c):
     pr = prof_fit(0.44, 1.07, 0.03, 18, lambda y: 0.24 if y < 0.48 else 0.0)
     lathe(c, mz, pr, 40, None, 1.0, SZ)
     band(c, mz, pr, 1.06, 0.03, 0.006)
+    for s in (-1, 1):
+        blob(c, mz, (s * 0.17, 0.98, 0.02), (0.07, 0.07, 0.07), (0, 0, 0), 2)
     # çapraz kollar: omuzdan inip göğsün önünde kesişen, uçları arkaya dolanan yumuşak kollar
     for s in (-1, 1):
         path = [(s * 0.2, 1.0, 0.0), (s * 0.22, 0.9, 0.1), (s * 0.13, 0.82, 0.22), (-s * 0.06, 0.8, 0.255), (-s * 0.2, 0.79, 0.17), (-s * 0.25, 0.79, 0.0)]
@@ -405,7 +437,7 @@ def deli_gomlegi2(c):
     tube(c, mk, [(-0.24, 0.8, -0.02), (-0.12, 0.81, -0.21), (0.12, 0.81, -0.21), (0.24, 0.8, -0.02)], 0.012, 1)
     box(c, mt, (0, 0.81, -0.225), (0.04, 0.04, 0.012))
 
-PARTS2 = [("bornoz", bornoz), ("kol_bornoz", kol_bornoz), ("bayrak", bayrak), ("kol_bayrak", kol_bayrak),
+PARTS2 = [("bocek_govde_g", govde_g), ("bornoz", bornoz), ("kol_bornoz", kol_bornoz), ("bayrak", bayrak), ("kol_bayrak", kol_bayrak),
           ("damat", damat), ("kol_damat", kol_damat), ("yoresel", yoresel), ("kol_yoresel", kol_yoresel),
           ("deli_gomlegi", deli_gomlegi2)]
 STATS = {}

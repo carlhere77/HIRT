@@ -78,7 +78,7 @@ func setup(m: Node, d: Dictionary, pts: Array) -> void:
 	scale = Vector3.ONE * 1.12      # Balmis'in omzuna gelen boy
 	_body = Node3D.new()
 	add_child(_body)
-	_mi(_body, "bocek_govde")
+	_mi(_body, "bocek_govde_g")      # v0.89.2: giyinik gövde (kanat/kalkan/kuyruk giysiden taşmasın)
 	var giysi: String = d.get("giysi", "bornoz")
 	var kol_giysi: = "kol_" + giysi
 	var has_kol: = ResourceLoader.exists(DIR + kol_giysi + ".glb")
