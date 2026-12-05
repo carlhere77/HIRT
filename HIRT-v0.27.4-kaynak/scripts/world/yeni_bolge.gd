@@ -73,7 +73,7 @@ static func build(w) -> void:
 		"hastane": DeliHastanesi.ADA, "sokak": sk, "xr": [X0, X1], "zr": [Z0, Z1],
 		"gecis": [
 			{"p": Vector3(GATE_X, 0, ROAD_Z), "kp": Vector3(540.0, 0, ROAD_Z), "ad": "SAHİLKENT KAPISI", "alt": "Trafik polisi · kimlik kontrolü", "yatay": true},
-			{"p": Vector3(180.0, 0, -225.6), "kp": Vector3(180.0, 0, -225.6), "ad": "KIYI EYALETİ SINIR KONTROLÜ", "alt": "Sahil Yolu girişi · polis noktası", "yatay": false}]}
+			{"p": Vector3(180.0, 0, -211.5), "kp": Vector3(180.0, 0, -211.5), "ad": "SAHİL YOLU KAPISI", "alt": "Deniz fenerleri · Sahilkent'e hoş geldiniz", "yatay": false, "tip": "fener"}]}
 	var arsa: = Tex.pbr("arsa", Vector3(4, 4, 4), null, 1.0)
 	var pave: = Tex.pbr("pavement", Vector3(2, 2, 2), null, 0.9)
 	var line: = Tex.color_mat(Color(0.95, 0.95, 0.9), 0.6)
@@ -532,45 +532,60 @@ static func _checkpoint(w) -> void:
 ## Kıyı Eyaleti sınır kontrolü: polis kulübesi, iki yanda bariyer, kasisler, yol kenarı konileri, ekip aracı.
 ## Sorgulama (kimlik, nereye gidiyorsun) Sahilkent runtime'ında; iki kontrol noktası da aynı akışı kullanır.
 static func _checkpoint_sahil_yolu(w) -> void:
-	var rx: = 180.0          # yol ortası (x)
-	var bz: = -225.6         # bariyer hattı
-	_sk_put(w, "polis_kulubesi", Vector3(rx - 10.2, 0.0, bz - 3.2), 0.0, 220.0)
-	_col(w, Vector3(2.8, 3.2, 2.6), Vector3(rx - 10.2, 1.6, bz - 3.2))
-	w.label("POLİS", Vector3(rx - 10.2 + 1.62, 2.68, bz - 3.2), 40, Color(1, 1, 1), PI * 0.5, 6).visibility_range_end = 120.0
-	w.label("KIYI EYALETİ SINIR KONTROLÜ", Vector3(rx - 10.2, 2.68, bz - 3.2 + 1.32), 24, Color(1, 1, 1), 0.0, 5).visibility_range_end = 120.0
+	# v0.89.0: Kıyı Eyaleti sınır kontrolü kaldırıldı. Yerine şehirden denize inen yolun ağzına iki çizgili deniz feneri,
+	# aralarında dalga biçimli mavi kemer ve altın çapa ("SAHİL YOLU · Sahilkent'e hoş geldiniz"), çiçekli taş saksılar
+	# ve Bağlantı Yolu boyunca palmiye dizisi. Geceleri fenerlerin camı ve kemer altı ışıklanır.
+	var rx: = 180.0
+	var bz: = -211.5        # şehir içinde, eski duvar açıklığının 10 m kuzeyi (fenerler duvara girmesin)
+	var bm: = ShopInteriors.glb_mesh("res://assets/models/bocek/fener_kapi.glb")
+	if bm != null:
+		var mi: = MeshInstance3D.new()
+		mi.mesh = bm
+		mi.position = Vector3(rx, 0.0, bz)
+		mi.visibility_range_end = 700.0
+		w.geo_root.add_child(mi)
 	for s in [-1.0, 1.0]:
-		var bp: = Vector3(rx + s * 5.6, 0.0, bz)
-		_sk_put(w, "bariyer", bp, 0.0 if s < 0 else PI, 160.0)
-		_col(w, Vector3(0.5, 1.2, 0.5), bp + Vector3(0, 0.6, 0))
-		_sk_put(w, "kasis", Vector3(rx + s * 2.5, 0.06, bz + 3.3), 0.0, 90.0, false)
-		_sk_put(w, "kasis", Vector3(rx + s * 2.5, 0.06, bz - 8.0), 0.0, 90.0, false)
-	# yol kenarı koni sırası (kulübe tarafı) + orta ada konileri
-	for k in 5:
-		_sk_put(w, "trafik_konisi", Vector3(rx - 5.3, 0.06, bz - 1.5 - k * 1.6), 0.0, 90.0, false)
-		_sk_put(w, "trafik_konisi", Vector3(rx + 5.3, 0.06, bz - 1.5 - k * 1.6), 0.0, 90.0, false)
-	for k in 3:
-		_sk_put(w, "trafik_konisi", Vector3(rx, 0.06, bz + 1.6 - k * 3.0), 0.0, 90.0, false)
-	# uyarı panosu (şehir tarafı, kapının hemen içinde)
-	var wp: = Vector3(rx + 7.6, 0, -214.0)
-	w.cylinder(0.07, 2.6, wp + Vector3(0, 1.3, 0), Tex.color_mat(Color(0.3, 0.3, 0.32), 0.5, 0.6), true)
-	w.box(Vector3(2.2, 1.1, 0.06), wp + Vector3(0, 2.4, 0), Tex.color_mat(Color(0.05, 0.18, 0.5), 0.4), false)
-	w.label("DUR · KİMLİK KONTROLÜ", wp + Vector3(0, 2.55, 0.05), 22, Color(1, 1, 1), 0.0, 4).visibility_range_end = 90.0
-	w.label("Kıyı Eyaleti sınırı · Sahilkent yolu", wp + Vector3(0, 2.2, 0.05), 15, Color(1, 0.9, 0.5), 0.0, 3).visibility_range_end = 70.0
-	var cl: = OmniLight3D.new()
-	cl.position = Vector3(rx - 4.0, 5.0, bz - 2.0)
-	cl.light_color = Color(0.9, 0.95, 1.0)
-	cl.light_energy = 0.0
-	cl.distance_fade_enabled = true
-	cl.distance_fade_begin = 120.0
-	cl.omni_range = 18.0
-	cl.visible = false
-	w.geo_root.add_child(cl)
-	w.night_lights.append(cl)
-	w.points["sahil_yolu_kontrol"] = {
-		"arac": [Vector3(rx + 13.0, 0.3, -243.5), PI * 0.5],
-		"trafik": [[Vector3(rx - 6.4, 0.06, bz - 1.4), PI * 0.5], [Vector3(rx + 6.4, 0.06, bz - 1.4), -PI * 0.5]],
-		"nobetci": [Vector3(rx - 9.0, 0.2, bz - 3.2), PI * 0.5],
-		"alan": Rect2(rx - 6.0, bz - 6.0, 12.0, 9.0)}
+		_col(w, Vector3(2.5, 8.0, 2.5), Vector3(rx + s * 7.2, 4.0, bz))
+	for side in [1.0, -1.0]:
+		var zf: float = bz + 0.1 * float(side)
+		var ly: float = 0.0 if float(side) > 0.0 else PI
+		w.label("SAHİL YOLU", Vector3(rx, 4.62, zf), 64, Color(0.05, 0.22, 0.55), ly, 0).visibility_range_end = 220.0
+		w.label("Sahilkent'e hoş geldiniz  ·  Kıyı Eyaleti", Vector3(rx, 4.18, zf), 24, Color(0.85, 0.45, 0.08), ly, 0).visibility_range_end = 120.0
+	# fener ışıkları (gece)
+	for s in [-1.0, 1.0]:
+		var l: = OmniLight3D.new()
+		l.position = Vector3(rx + s * 7.2, 7.0, bz)
+		l.light_color = Color(1.0, 0.85, 0.5)
+		l.light_energy = 0.0
+		l.omni_range = 14.0
+		l.distance_fade_enabled = true
+		l.distance_fade_begin = 160.0
+		l.visible = false
+		w.geo_root.add_child(l)
+		w.night_lights.append(l)
+	# çiçekli saksılar (fenerlerin iki yanında) + palmiyeler
+	var saksi: = ShopInteriors.glb_mesh("res://assets/models/bocek/cicek_saksi.glb")
+	var palm: = ShopInteriors.glb_mesh("res://assets/models/bocek/palmiye.glb")
+	for s in [-1.0, 1.0]:
+		for dz in [-2.6, 2.6]:
+			var sp: = Vector3(rx + s * 9.6, 0.0, bz + dz)
+			if saksi:
+				w.inst("sy_saksi", saksi, Transform3D(Basis(), sp), 180.0, true, Color.WHITE, 120.0)
+			_col(w, Vector3(2.2, 0.8, 2.2), sp + Vector3(0, 0.4, 0))
+		var pp: = Vector3(rx + s * 12.2, 0.0, bz)
+		if palm:
+			w.inst("sy_palm", palm, Transform3D(Basis(Vector3.UP, randf() * TAU), pp), 400.0, true, Color.WHITE, 150.0)
+		_col(w, Vector3(0.5, 6.0, 0.5), pp + Vector3(0, 3.0, 0))
+	# Bağlantı Yolu palmiye dizisi (yolun kuzey şeridi)
+	if palm:
+		var x: = 196.0
+		var k: = 0
+		while x < 532.0:
+			var pp2: = Vector3(x, 0.0, -224.2)
+			w.inst("sy_palm", palm, Transform3D(Basis(Vector3.UP, float(k) * 2.1).scaled(Vector3.ONE * (0.9 + 0.1 * float(k % 3))), pp2), 400.0, true, Color.WHITE, 150.0)
+			_col(w, Vector3(0.5, 6.0, 0.5), pp2 + Vector3(0, 3.0, 0))
+			x += 14.0
+			k += 1
 	# Sahilkent kontrol noktasının sorgu alanı
 	var sk: Dictionary = w.points.get("sahilkent_kontrol", {})
 	if not sk.is_empty():

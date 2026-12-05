@@ -18,6 +18,7 @@ var _mumble_t: = 0.0
 var _route_i: = 0
 var _walk_v: = 0.0
 var _talk_hold: = 0.0
+var ext_hv: = -1.0      # v0.89.0: ≥0 ise kişiyi dışarıdan bir yapay zekâ yürütüyor (Deli Balmis); rota/yaw dönüşü atlanır
 signal said(who: IndoorPerson, text: String)
 
 func setup(id: String, nm: String, look: Dictionary, p_spots: Dictionary, p_sched: Array) -> void :
@@ -135,6 +136,9 @@ func _process(delta: float) -> void :
 	var hv: = 0.0
 
 	var route: Array = sp.get("route", [])
+	if ext_hv >= 0.0:
+		route = []
+		hv = ext_hv
 	if not route.is_empty() and _talk_hold <= 0.0:
 		var tgt: Vector3 = route[_route_i % route.size()]
 		var to: = tgt - global_position
@@ -149,7 +153,7 @@ func _process(delta: float) -> void :
 			hv = _walk_v
 	if _talk_hold > 0.0:
 		_talk_hold -= delta
-		if _talk_hold <= 0.0 and sp.has("yaw") and route.is_empty():
+		if _talk_hold <= 0.0 and sp.has("yaw") and route.is_empty() and ext_hv < 0.0:
 			model.rotation.y = float(sp["yaw"])
 			model.set_pose(str(sp.get("pose", "")))
 	if d < 3.5:

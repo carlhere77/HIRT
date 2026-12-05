@@ -2660,6 +2660,8 @@ func _on_interact() -> void :
 			DovusSalonu.coach_talk(self, ia.data)
 		"dovus_raf":
 			DovusSalonu.rack(self, ia.data)
+		"bocek":
+			(ia.data as Node).call("on_talk")
 		"indoor":
 			var ip: IndoorPerson = ia.data
 			if ip.has_meta("owner"):

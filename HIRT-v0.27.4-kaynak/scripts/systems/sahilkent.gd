@@ -9,6 +9,7 @@ var main: Node
 var people: Dictionary = {}
 var points: Array = []      # [{id, ad, alan: Rect2, polis: id, cd: float, icerde: bool}]
 var _busy: = false
+var hastalar: DeliHastalar
 var _cur: Dictionary = {}
 
 const LINES_TRAFIK: = ["Yavaş, yavaş! Kontrol noktası.", "Ehliyet ruhsat hazır olsun.", "Kıyı Eyaleti'ne hoş geldiniz.", "Şeridini koru kardeşim."]
@@ -18,7 +19,6 @@ const SELAM: = ["İyi günler. Kıyı Eyaleti kontrol noktası.", "Merhaba, ruti
 func setup(m: Node) -> void:
 	main = m
 	_kur("sk", "Sahilkent Kontrol Noktası", main.world.points.get("sahilkent_kontrol", {}))
-	_kur("sy", "Sahil Yolu Sınır Kontrolü", main.world.points.get("sahil_yolu_kontrol", {}))
 	_hastane(main.world.points.get("deli_hastanesi", {}))
 
 func _kur(pre: String, ad: String, P: Dictionary) -> void:
@@ -150,6 +150,10 @@ func _hastane(P: Dictionary) -> void:
 		return
 	var b: Array = P["balmis"]
 	_person("balmis", "Deli Balmis", BALMIS_LOOK.duplicate(), b[0], b[1], "", BALMIS_LINES)
+	# v0.89.0: Balmis artık hastalarını (5 deli hamamböceği) odalarında gezip tedavi ediyor
+	hastalar = DeliHastalar.new()
+	add_child(hastalar)
+	hastalar.setup(main, people["balmis"])
 	var nl: = {"gender": "f", "skin": Color(0.86, 0.68, 0.55), "hair": "long", "hair_col": Color(0.3, 0.18, 0.1),
 		"top": Color(0.93, 0.95, 0.96), "bottom": Color(0.93, 0.95, 0.96), "style": "uniform", "shoes": "sneaker"}
 	var h: Array = P["hemsire"]
@@ -166,6 +170,7 @@ func _balmis_talk() -> void:
 		"Ben Deli Balmis. Bu hastane benim: üç kat, saat kulesi, koğuşlar, yastıklı odalar... hepsini ben kurdum. Kapım herkese açık — çıkışı bulabilen herkese!",
 		[["Hastaneyi gezebilir miyim?", func(): main.hud.show_dialog("Deli Balmis", "Tabii! Danışmanın arkasındaki koridordan koğuşlara, salona ve terapiye geçersin. Yastıklı odalarda bağırmak serbest, piyanoya dokunmak yasak.", [["Teşekkürler", Callable()]])],
 		["Neden herkes sana 'Deli' diyor?", func(): main.hud.show_dialog("Deli Balmis", "Bir deliler hastanesini akıllı biri mi açar sanıyordun? Bu şehirde aklı başında olan sokakta kalıyor, deliler sarayda!", [["Haklısın", Callable()]])],
+		["Hastaların nasıl?", func(): main.hud.show_dialog("Deli Balmis · Hasta durumu", "Beş hamamböceği, beş ayrı dert. Her gün tek tek gezip soru soruyorum:\n" + (hastalar.status_text() if hastalar else ""), [["Kolay gelsin", Callable()]])],
 		["Biraz dinlenmem lazım (₺150)", _balmis_tedavi],
 		["Görüşürüz", Callable()]])
 

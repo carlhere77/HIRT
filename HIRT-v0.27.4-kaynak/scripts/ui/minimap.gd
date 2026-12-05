@@ -390,6 +390,9 @@ func _sk_labels() -> void:
 		_gate_icon(g)
 
 func _gate_icon(g: Dictionary) -> void:
+	if str(g.get("tip", "")) == "fener":
+		_fener_icon(g)
+		return
 	var kp: Vector3 = g["kp"]
 	var yatay: bool = g["yatay"]
 	var hw: = 5.5
@@ -430,6 +433,40 @@ func _gate_icon(g: Dictionary) -> void:
 		_txt(c + Vector2(0, -r - 12), str(g["alt"]), 12, Color(1, 1, 1, 0.9), 0.0, 4)
 	else:
 		_txt(c + Vector2(0, r + 9), "KONTROL", 10, Color(1, 0.85, 0.4), 0.0, 3)
+
+## v0.89.0: Sahil Yolu fener kapısı — iki kırmızı-beyaz deniz feneri + dalga kemer, turkuaz rozet
+func _fener_icon(g: Dictionary) -> void:
+	var kp: Vector3 = g["kp"]
+	var m: = _w2m(kp)
+	if not _on_screen(m, 80.0):
+		return
+	var gr: = maxf(18.0, 16.0 * _scale)
+	draw_circle(m, gr, Color(0.3, 0.85, 0.95, 0.18))
+	draw_arc(m, gr, 0, TAU, 32, Color(0.4, 0.9, 1.0, 0.85), 2.0)
+	var ps: Array = []
+	for sgn in [-1.0, 1.0]:
+		var tp: = _w2m(kp + Vector3(sgn * 7.2, 0, 0))
+		ps.append(tp)
+		var rr: = maxf(3.0, 1.25 * _scale)
+		draw_circle(tp, rr + 1.0, Color(1, 1, 1))
+		draw_circle(tp, rr, Color(0.85, 0.12, 0.1))
+	draw_line(ps[0], ps[1], Color(0.15, 0.45, 0.95), maxf(2.0, 0.6 * _scale))
+	# rozet: turkuaz daire içinde küçük deniz feneri
+	var c: = m + Vector2(30, 0)
+	var r: = 11.0 if big else 9.0
+	var glow: = 0.5 + 0.5 * sin(_t * 3.0)
+	draw_arc(c, r + 4.0, 0, TAU, 24, Color(1, 0.85, 0.4, 0.4 + 0.5 * glow), 2.0)
+	draw_circle(c, r, Color(0.05, 0.5, 0.62))
+	draw_arc(c, r, 0, TAU, 24, Color(1, 1, 1), 2.0)
+	var s: = r * 0.6
+	draw_colored_polygon(PackedVector2Array([c + Vector2(-s * 0.45, s), c + Vector2(s * 0.45, s), c + Vector2(s * 0.28, -s * 0.5), c + Vector2(-s * 0.28, -s * 0.5)]), Color(1, 1, 1))
+	draw_rect(Rect2(c + Vector2(-s * 0.4, s * 0.1), Vector2(s * 0.8, s * 0.28)), Color(0.85, 0.12, 0.1))
+	draw_circle(c + Vector2(0, -s * 0.72), s * 0.3, Color(1, 0.85, 0.3, 0.6 + 0.4 * glow))
+	if big:
+		_txt(c + Vector2(0, -r - 28), str(g["ad"]), 15, Color(0.6, 0.95, 1.0), 0.0, 5)
+		_txt(c + Vector2(0, -r - 12), str(g["alt"]), 12, Color(1, 1, 1, 0.9), 0.0, 4)
+	else:
+		_txt(c + Vector2(0, r + 9), "SAHİL YOLU", 10, Color(0.6, 0.95, 1.0), 0.0, 3)
 
 func _rect(r: Rect2) -> Rect2:
 	var a: = _w2m(Vector3(r.end.x, 0, r.end.y))
@@ -574,7 +611,7 @@ func _draw() -> void :
 		draw_string(font, Vector2(12, size.y - 12), "Sol tık: işaret koy   Sağ tık: işareti kaldır   Tekerlek: yakınlaş   Sürükle: kaydır   Enter: görev hedefini işaretle   M/Esc: kapat", HORIZONTAL_ALIGNMENT_LEFT, size.x - 24, 14, Color(1, 1, 1, 0.8))
 		var lg: = [["Sen", Color(1, 0.95, 0.3)], ["Görev", Color(1, 0.8, 0.1)], ["İşaret", Color(0.75, 0.45, 1.0)], ["Ekip", Color(0.3, 1.0, 0.4)], 
 			["Çete", Color(0.95, 0.15, 0.1)], ["Polis", Color(0.2, 0.4, 1.0)], ["Dükkân/yer", Color(0.1, 0.45, 0.75)], ["Arabam", Color(0.25, 0.65, 1.0)],
-			["Ev", Color(0.93, 0.85, 0.72)], ["Park", Color(0.18, 0.5, 0.22)], ["Boş arsa", Color(0.4, 0.33, 0.22)], ["Kontrol noktası", Color(0.1, 0.24, 0.6)]]
+			["Ev", Color(0.93, 0.85, 0.72)], ["Park", Color(0.18, 0.5, 0.22)], ["Boş arsa", Color(0.4, 0.33, 0.22)], ["Kontrol noktası", Color(0.1, 0.24, 0.6)], ["Sahil Yolu kapısı", Color(0.05, 0.5, 0.62)]]
 		for i in lg.size():
 			var y: = 22.0 + i * 18.0
 			draw_circle(Vector2(18, y - 4), 5.0, lg[i][1])
