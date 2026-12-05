@@ -43,9 +43,10 @@ def mat(name, base, metal, rough, emit=None, es=0.0):
         b.inputs["Emission Strength"].default_value = es
     return m
 
-CELIK = mat("HIRT_celik", (0.32, 0.33, 0.35), 1.0, 0.28)
+CELIK = mat("HIRT_celik", (0.42, 0.43, 0.46), 0.9, 0.3)
 ALTIN = mat("HIRT_altin", (0.95, 0.66, 0.28), 1.0, 0.18)
-ZEMIN = mat("HIRT_zemin", (0.006, 0.006, 0.007), 0.0, 0.32)
+ZEMIN = mat("HIRT_zemin", (0.004, 0.004, 0.005), 0.0, 0.14)
+ZEMIN.node_tree.nodes.get("Principled BSDF").inputs["Specular IOR Level"].default_value = 0.3
 
 # --- font: Windows kalın fontları, yoksa Blender varsayılanı
 font = None
@@ -61,7 +62,7 @@ for i, c in enumerate("HIRT"):
     cu.body = c
     if font: cu.font = font
     cu.extrude = 0.16
-    cu.bevel_depth = 0.035
+    cu.bevel_depth = 0.045
     cu.bevel_resolution = 3
     cu.align_x = "LEFT"
     o = link(bpy.data.objects.new(f"HIRT_harf_{i}", cu))
@@ -131,10 +132,12 @@ def isik(ad, tip, loc, enerji, renk, boyut=1.0):
     if tip == "AREA": l.size = boyut
     o = link(bpy.data.objects.new(ad, l)); o.location = loc; return o
 
-kenar = isik("HIRT_kenar", "AREA", (0, 1.4, 1.9), 220, (1.0, 0.62, 0.30), 3)
-kenar.rotation_euler = (math.radians(-30), 0, 0)
-anahtar = isik("HIRT_anahtar", "AREA", (0, -3.5, 3.0), 90, (0.9, 0.95, 1.0), 2)
-anahtar.rotation_euler = (math.radians(50), 0, 0)
+kenar = isik("HIRT_kenar", "AREA", (0, 1.2, 3.2), 260, (1.0, 0.62, 0.30), 1.6)
+kenar.rotation_euler = (math.radians(-12), 0, 0)
+anahtar = isik("HIRT_anahtar", "SPOT", (0, -4.0, 2.6), 520, (0.9, 0.95, 1.0))
+anahtar.data.spot_size = math.radians(30); anahtar.data.spot_blend = 0.5
+anahtar.rotation_euler = (math.radians(62), 0, 0)
+ust = isik("HIRT_ust", "AREA", (0, -1.5 if MOD == "yatay" else -7.0, 4.0), 120 if MOD == "yatay" else 35, (1.0, 0.95, 0.9), 5)
 dolgu = isik("HIRT_dolgu", "AREA", (0, -6, 1.5), 25, (0.55, 0.65, 1.0), 8)
 dolgu.rotation_euler = (math.radians(80), 0, 0)
 supur = isik("HIRT_supurme", "SPOT", (-6, -3.5, 1.4), 1400, (1.0, 0.92, 0.80))
@@ -149,7 +152,7 @@ bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0.5, 1.5))
 sis = bpy.context.active_object; sis.scale = (14, 10, 3.2)
 vm = bpy.data.materials.new("HIRT_sis"); vm.use_nodes = True
 nt = vm.node_tree; nt.nodes.remove(nt.nodes["Principled BSDF"])
-vol = nt.nodes.new("ShaderNodeVolumePrincipled"); vol.inputs["Density"].default_value = 0.010
+vol = nt.nodes.new("ShaderNodeVolumePrincipled"); vol.inputs["Density"].default_value = 0.010 if MOD == "yatay" else 0.0
 nt.links.new(vol.outputs[0], nt.nodes["Material Output"].inputs["Volume"])
 sis.data.materials.append(vm)
 
@@ -157,10 +160,10 @@ sis.data.materials.append(vm)
 cd = bpy.data.cameras.new("HIRT_kam")
 kam = link(bpy.data.objects.new("HIRT_kam", cd))
 sc.camera = kam
-cd.lens = 50 if MOD == "yatay" else 35
+cd.lens = 50 if MOD == "yatay" else 24
 cd.dof.use_dof = True; cd.dof.focus_object = hedef; cd.dof.aperture_fstop = 2.0
 kam.rotation_euler = (math.radians(86), 0, 0)
-uz = 9.0 if MOD == "yatay" else 13.0
+uz = 7.0 if MOD == "yatay" else 5.0
 for f, y in [(1, -uz), (NF, -uz * 0.86)]:
     kam.location = (0, y, 0.55); kam.keyframe_insert("location", frame=f)
 
