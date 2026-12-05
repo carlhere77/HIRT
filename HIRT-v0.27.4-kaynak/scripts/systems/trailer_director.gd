@@ -25,6 +25,7 @@ var frozen: Array = []         # çekim boyunca dondurulan düğümler
 var cur: Dictionary = {}
 var _base_exposure: = 1.0
 var _movie: = "--write-movie" in OS.get_cmdline_args()
+var dikey: = false              # --trailer-dikey : 9:16 dikey kayıt (TikTok/Shorts); kadraj genişliğe göre kurulur
 var t: = 0.0                   # çekim içi gerçek (kamera) zamanı
 var gt: = 0.0                  # çekim içi oyun zamanı (yavaş çekimden etkilenir)
 
@@ -42,6 +43,8 @@ func start(m: Node) -> void:
 			only = a.get_slice("=", 1)
 		if a == "--trailer-stills":
 			stills = true
+		if a == "--trailer-dikey":
+			dikey = true
 	Engine.set_meta("hirt_trailer", true)      # kayıt yazılmaz, sohbet balonu çıkmaz, müzik çalmaz
 	Settings.set_v("intro_cine", false, false)
 	print("TRAILER_BOOT bekleniyor %d ms" % Time.get_ticks_msec())
@@ -96,6 +99,10 @@ func _prepare() -> void:
 	cam.current = true
 	cam.near = 0.05
 	cam.far = 900.0
+	if dikey:
+		# v0.90.0: dikey kayıt — yatay görüntü ortadan kesilmez; kamera genişliğe göre açılır, kadraj yukarı-aşağı uzar.
+		# Çekim başına "cam_dikey" anahtarı varsa o kamera yolu kullanılır.
+		cam.keep_aspect = Camera3D.KEEP_WIDTH
 	# sinematik renk: hafif kontrast + doygunluk, yumuşak parlama
 	var env: Environment = main.env
 	if env != null:
@@ -208,7 +215,7 @@ func _cleanup() -> void:
 ## cam anahtarları: [[u, konum, bakış, fov], ...]  (u: 0..1 çekim içi oran). Konumlar Catmull-Rom ile,
 ## geçişler yumuşak hızlanma/yavaşlama ile. "follow" verilirse konum/bakış o düğüme göre (göreli) hesaplanır.
 func _apply_cam(u: float) -> void:
-	var keys: Array = cur.get("cam", [])
+	var keys: Array = cur.get("cam_dikey", cur.get("cam", [])) if dikey else cur.get("cam", [])
 	if keys.is_empty():
 		return
 	var e: = u * u * (3.0 - 2.0 * u) if bool(cur.get("ease", true)) else u

@@ -64,6 +64,31 @@ static func list() -> Array:
 		{"id": "13_final", "clear": [V(-33, 0, 8), 16.0], "clear_npc": true, "dur": 4.0, "hour": 21.4, "exposure": 1.1, "setup": TrailerShots.s_final,
 			# alçak açıdan yavaş yaklaşma: arkada çay ocağı tabelası, Hırt kadrajı doldurur
 			"cam": [[0.0, V(-31.2, 0.75, 2.6), V(-33, 2.1, 8.4), 50.0], [1.0, V(-32.5, 0.95, 5.9), V(-33, 1.75, 8.4), 32.0]]},
+		# ================= v0.90.0 — 85 sn Steam fragmanı için yeni çekimler (Sahilkent, sahil, gece) =================
+		# T14 açılış: denizin üstünden Sahilkent'e alçalarak yaklaşan drone
+		{"id": "14_sahilkent_hava", "dur": 6.0, "hour": 16.6, "setup": TrailerShots.s_atmos,
+			"cam": [[0.0, V(610, 58, -440), V(820, 0, -200), 48.0], [1.0, V(690, 30, -375), V(845, 2, -160), 44.0]]},
+		# T15 Sahil Yolu fener kapısı: güneye inen araba kemerin altından geçer, kamera arabanın önünde geri çekilir
+		{"id": "15_fener_gecis", "clear": [V(180, 0, -212), 40.0], "dur": 5.0, "hour": 17.65, "setup": TrailerShots.s_fener, "update": TrailerShots.u_fener,
+			"cam": [[0.0, V(176.0, 1.1, -229.0), V(178.0, 2.4, -204.0), 46.0], [1.0, V(175.0, 2.6, -232.0), V(178.5, 4.5, -211.5), 52.0]]},
+		# T16 palmiyeli sahil yolu: doğuya giden arabanın yanında paralel takip, arkada deniz
+		{"id": "16_sahil_yolu", "clear": [V(270, 0, -232), 90.0], "dur": 5.0, "hour": 16.8, "setup": TrailerShots.s_sahil, "update": TrailerShots.u_sahil, "ease": false, "handheld": 0.01,
+			"cam": [[0.0, V(9.0, 1.9, 3.0), V(0.0, 0.8, -0.8), 44.0], [1.0, V(8.4, 3.4, -3.2), V(0.0, 0.7, 0.4), 42.0]]},
+		# T17 Sahilkent anıtsal kapısı ve kontrol noktası, akşam ışıkları
+		{"id": "17_sk_kapi", "dur": 4.5, "hour": 19.15, "setup": TrailerShots.s_atmos,
+			"cam": [[0.0, V(512, 1.6, -237.5), V(564, 7, -232), 42.0], [1.0, V(522, 2.4, -238.5), V(564, 8, -232), 36.0]]},
+		# T18 iskele ucu: ana karakter gün batımında denize bakar (arkadan siluet, kamera geri çekilir)
+		{"id": "18_iskele", "dur": 5.0, "hour": 17.0, "setup": TrailerShots.s_iskele,
+			"cam": [[0.0, V(397.7, 1.6, -287.3), V(397.0, 1.5, -296.0), 38.0], [1.0, V(398.4, 2.6, -282.5), V(397.0, 1.1, -300.0), 44.0]]},
+		# T19 sanayi gece: ekip sanayi sokağında kameraya doğru yürür
+		{"id": "19_sanayi_gece", "clear": [V(-30, 0, 27.6), 22.0], "clear_npc": true, "dur": 4.0, "hour": 21.5, "exposure": 1.2, "setup": TrailerShots.s_sanayi, "update": TrailerShots.u_sanayi,
+			"cam": [[0.0, V(-24.0, 0.55, 26.4), V(-33.0, 1.55, 27.8), 40.0], [1.0, V(-23.0, 0.5, 26.6), V(-29.0, 1.6, 27.8), 34.0]]},
+		# T20 gece şehir manzarası: yükseklerden yavaş tele pan, lambalar ve pencereler yanık
+		{"id": "20_gece_sehir", "dur": 6.0, "hour": 22.0, "exposure": 1.45, "setup": TrailerShots.s_atmos,
+			"cam": [[0.0, V(-150, 55, 150), V(-40, 0, 10), 38.0], [1.0, V(-120, 52, 165), V(10, 0, -10), 36.0]]},
+		# T21 ana karakter yakın plan (85 mm hissi), akşam ışığında yavaş yay
+		{"id": "21_yakin_plan", "clear": [V(-40, 0, 8), 10.0], "clear_npc": true, "dur": 4.0, "hour": 17.8, "exposure": 1.1, "setup": TrailerShots.s_yakin,
+			"cam": [[0.0, V(-41.2, 1.62, 9.9), V(-40.0, 1.6, 8.0), 20.0], [1.0, V(-38.7, 1.58, 9.8), V(-40.0, 1.62, 8.0), 17.0]]},
 	]
 
 # ---------------------------------------------------------------- kurulumlar
@@ -326,3 +351,56 @@ static func s_final(d) -> void:
 	d.hide_player()
 	var h: HumanModel = d.actor(d.main.player.model.look.duplicate(true), V(-33, 0, 8.4), PI)
 	h.set_pose("guard")   # gard duruşunda, çay ocağının önünde
+
+
+# ---------------------------------------------------------------- v0.90.0 yeni kurulumlar
+static func _driver_car(d, p: Vector3, yaw: float, col: Color, model: String) -> Car:
+	var c: Car = d.car(p, yaw, "civil", col, model)
+	c.mode = Car.Mode.PARKED
+	var drv: = HumanModel.new()
+	d.main.add_child(drv)
+	drv.setup_appearance(d.main.player.model.look)
+	d.spawned.append(drv)
+	CarSeats.seat(c, drv, 0)
+	drv.set_pose("drive")
+	d.anim.append(drv)
+	return c
+
+static func s_fener(d) -> void:
+	d.hide_player()
+	d.set_meta("fcar", _driver_car(d, V(177.5, 0, -192.0), 0.0, Color(0.75, 0.08, 0.06), "mrc_c63"))
+
+static func u_fener(d, t: float) -> void:
+	# güneye (−z) iner, kemerin altından geçer, Bağlantı Yolu'na doğru yavaşlar
+	var z: = -192.0 - (9.0 * t - 0.25 * t * t)
+	d.drive(d.get_meta("fcar"), V(177.5, 0, z), 0.0)
+
+static func s_sahil(d) -> void:
+	d.hide_player()
+	var c: Car = _driver_car(d, V(215, 0, -234.5), - PI * 0.5, Color(0.92, 0.92, 0.95), "toro")
+	d.set_meta("scar", c)
+	d.cur["follow_node"] = c
+
+static func u_sahil(d, t: float) -> void:
+	d.drive(d.get_meta("scar"), V(215.0 + 16.0 * t, 0, -234.5), - PI * 0.5)
+
+static func s_iskele(d) -> void:
+	d.hide_player()
+	var h: HumanModel = d.actor(d.main.player.model.look.duplicate(true), V(397.0, 0.1, -289.4), PI)
+	h.set_pose("")
+
+static func s_sanayi(d) -> void:
+	d.hide_player()
+	var h: HumanModel = d.actor(d.main.player.model.look.duplicate(true), V(-34.0, 0, 27.6), PI * 0.5)
+	var c: HumanModel = d.actor(look_of(d, "cemil"), V(-35.2, 0, 26.5), PI * 0.5)
+	var n: HumanModel = d.actor(look_of(d, "necati"), V(-35.4, 0, 28.7), PI * 0.5)
+	d.set_meta("walkers", [[h, -34.0, 27.6], [c, -35.2, 26.5], [n, -35.4, 28.7]])
+
+static func u_sanayi(d, t: float) -> void:
+	u_walk(d, t)
+
+static func s_yakin(d) -> void:
+	d.hide_player()
+	var h: HumanModel = d.actor(d.main.player.model.look.duplicate(true), V(-40.0, 0, 8.0), 0.0)
+	h.set_pose("")
+	d.set_meta("yakin", h)
