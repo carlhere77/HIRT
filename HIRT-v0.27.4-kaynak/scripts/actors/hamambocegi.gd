@@ -51,7 +51,7 @@ static func _mesh(nm: String) -> ArrayMesh:
 			var mat: Material = m.surface_get_material(i)
 			if mat is BaseMaterial3D:
 				var n: String = mat.resource_name
-				if n.begins_with("onluk") or n.begins_with("mendil") or n.begins_with("gomlek") or n.begins_with("folyo"):
+				if n.begins_with("giysi") or n.begins_with("mendil") or n.begins_with("folyo"):
 					var d: BaseMaterial3D = (mat as BaseMaterial3D).duplicate()
 					d.cull_mode = BaseMaterial3D.CULL_DISABLED
 					m.surface_set_material(i, d)
@@ -79,7 +79,9 @@ func setup(m: Node, d: Dictionary, pts: Array) -> void:
 	_body = Node3D.new()
 	add_child(_body)
 	_mi(_body, "bocek_govde")
-	var giysi: String = d.get("giysi", "onluk_0")
+	var giysi: String = d.get("giysi", "bornoz")
+	var kol_giysi: = "kol_" + giysi
+	var has_kol: = ResourceLoader.exists(DIR + kol_giysi + ".glb")
 	_mi(_body, giysi)
 	for a in d.get("aks", []):
 		_mi(_body, a)
@@ -98,6 +100,8 @@ func setup(m: Node, d: Dictionary, pts: Array) -> void:
 				ap.position = Vector3(0.165 * s, 0.97, 0.02) if k == 0 else Vector3(0.145 * s, 1.06, 0.07)
 				_body.add_child(ap)
 				_mi(ap, "bocek_kol", Vector3.ZERO, s < 0)
+				if has_kol:
+					_mi(ap, kol_giysi, Vector3.ZERO, s < 0)       # v0.89.1: kolluk kolla birlikte oynar
 				if k == 1 and s > 0 and d.get("mendil", false):
 					_mi(ap, "mendil", Vector3(0.03, -0.43, 0.12))
 				_arms.append([ap, s, k == 1])
