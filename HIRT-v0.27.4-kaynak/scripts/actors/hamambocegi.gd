@@ -152,8 +152,38 @@ func say(text: String, dur: float = 3.4) -> void:
 	tw.tween_callback(func(): if _bubble.modulate.a < 0.05: _bubble.visible = false)
 	_talk_t = minf(dur, 2.6)
 	if is_inside_tree():
-		Sfx.babble_at(global_position, self, false)
+		var snd: = _ses_for(text)
+		if snd != null:
+			_play(snd)
+			_talk_t = maxf(_talk_t, snd.get_length())
+		else:
+			Sfx.babble_at(global_position, self, false)
 	said.emit(self, text)
+
+## v0.89.3: gerçek ses dosyası varsa (assets/ses/bocek/<id>_<feryat sırası>.ogg/.mp3/.wav) mırıltı yerine o çalar.
+## İnternetteki orijinal sesler kullanıcı tarafından eklendiğinde buraya düşer; yoksa eski mırıltı sesi.
+const SES_DIR: = "res://assets/ses/bocek/"
+func _ses_for(text: String) -> AudioStream:
+	var arr: Array = data.get("feryat", [])
+	var i: = arr.find(text)
+	if i < 0:
+		return null
+	for ext in ["ogg", "mp3", "wav"]:
+		var pth: = "%s%s_%d.%s" % [SES_DIR, data.get("ses_id", pid), i, ext]
+		if ResourceLoader.exists(pth):
+			return load(pth)
+	return null
+
+var _ap: AudioStreamPlayer3D
+func _play(st: AudioStream) -> void:
+	if _ap == null:
+		_ap = AudioStreamPlayer3D.new()
+		_ap.unit_size = 6.0
+		_ap.max_distance = 30.0
+		_ap.position = Vector3(0, 1.2, 0)
+		add_child(_ap)
+	_ap.stream = st
+	_ap.play()
 
 func line(kind: String) -> String:
 	var arr: Array = data.get(kind, [])

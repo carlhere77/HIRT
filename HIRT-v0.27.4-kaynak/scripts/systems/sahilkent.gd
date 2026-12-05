@@ -168,7 +168,7 @@ func _hastane(P: Dictionary) -> void:
 func _balmis_talk() -> void:
 	main.hud.show_dialog("Deli Balmis · Deliler Hastanesi'nin sahibi",
 		"Ben Deli Balmis. Bu hastane benim: üç kat, saat kulesi, koğuşlar, yastıklı odalar... hepsini ben kurdum. Kapım herkese açık — çıkışı bulabilen herkese!",
-		[["Hastaneyi gezebilir miyim?", func(): main.hud.show_dialog("Deli Balmis", "Tabii! Danışmanın arkasındaki koridordan koğuşlara, salona ve terapiye geçersin. Yastıklı odalarda bağırmak serbest, piyanoya dokunmak yasak.", [["Teşekkürler", Callable()]])],
+		[["Hastaneyi gezebilir miyim?", func(): main.hud.show_dialog("Deli Balmis", "Tabii! Danışmanın arkasındaki koridordan koğuşlara, ergoterapi salonuna ve terapiye geçersin. Yastıklı odalarda bağırmak serbest, piyanoya dokunmak yasak.", [["Teşekkürler", Callable()]])],
 		["Neden herkes sana 'Deli' diyor?", func(): main.hud.show_dialog("Deli Balmis", "Bir deliler hastanesini akıllı biri mi açar sanıyordun? Bu şehirde aklı başında olan sokakta kalıyor, deliler sarayda!", [["Haklısın", Callable()]])],
 		["Hastaların nasıl?", func(): main.hud.show_dialog("Deli Balmis · Hasta durumu", "Beş hamamböceği, beş ayrı dert. Her gün tek tek gezip soru soruyorum:\n" + (hastalar.status_text() if hastalar else ""), [["Kolay gelsin", Callable()]])],
 		["Biraz dinlenmem lazım (₺150)", _balmis_tedavi],

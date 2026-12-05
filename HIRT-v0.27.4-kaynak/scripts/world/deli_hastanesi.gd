@@ -75,12 +75,12 @@ static func _labels(w) -> void:
 	var tab: = [
 		["KURUCU ODASI", Vector3(-26.5, 2.95, 18.19), 0.0, "duvar"], ["HEMŞİRE · İLAÇ", Vector3(-17.5, 2.95, 18.19), 0.0, "duvar"],
 		["YEMEKHANE", Vector3(23.0, 3.15, 18.19), 0.0, "duvar"],
-		["KOĞUŞ A · ERKEK", Vector3(-22.0, 3.05, 21.81), PI, "duvar"], ["ETKİNLİK SALONU", Vector3(-4.0, 3.35, 21.81), PI, "duvar"],
+		["KOĞUŞ A · ERKEK", Vector3(-22.0, 3.05, 21.81), PI, "duvar"], ["ERGOTERAPİ SALONU", Vector3(-4.0, 3.35, 21.81), PI, "duvar"],
 		["TERAPİ", Vector3(10.0, 2.95, 21.81), PI, "duvar"], ["KOĞUŞ B · KADIN", Vector3(24.0, 3.05, 21.81), PI, "duvar"],
 		["HEMŞİRE · İLAÇ", Vector3(-13.81, 3.55, 9.0), PI * 0.5, "duvar"], ["YEMEKHANE", Vector3(13.81, 3.75, 9.0), -PI * 0.5, "duvar"],
 		["YASTIKLI ODALAR", Vector3(-4.0, 2.85, 37.81), PI, "duvar"], ["MUAYENE", Vector3(10.0, 2.95, 34.81), PI, "duvar"],
 		["DANIŞMA", Vector3(0, HL_TAVAN, 13.2), PI, "danisma"],
-		["← KOĞUŞ A · SALON    TERAPİ · KOĞUŞ B →", Vector3(0, 5.0, 18.6), PI, "asili"],
+		["← KOĞUŞ A · ERGOTERAPİ    TERAPİ · KOĞUŞ B →", Vector3(0, 5.0, 18.6), PI, "asili"],
 		["KOĞUŞ A · KURUCU · HEMŞİRE", Vector3(-20.0, 5.0, 20.0), PI * 0.5, "asili"],
 		["KOĞUŞ B · TERAPİ · YEMEK", Vector3(20.0, 5.0, 20.0), -PI * 0.5, "asili"]]
 	var txt_col: = Color(1.0, 0.93, 0.78)
