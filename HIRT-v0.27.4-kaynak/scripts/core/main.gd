@@ -1294,16 +1294,11 @@ func _spawn_cay_friends() -> void:
 		return
 	var r: Rect2 = world.shops["cay"]["rect"]
 	var door: Vector3 = world.shops["cay"]["door_out"]
-	var area: = Rect2(r.position.x + 1.0, door.z - 0.5, r.size.x - 2.0, 1.2)
-	latte = GofrikLatte.new()
-	add_child(latte)
-	latte.global_position = door + Vector3(-3.0, 0, 0)
-	latte.setup(self, area)
+	# v0.95.2: Gofrik Latte oyundan kaldırıldı (Rüzgar kalıyor)
 	ruzgar = RuzgarDog.new()
 	add_child(ruzgar)
 	ruzgar.global_position = door + Vector3(2.5, 0, 0)
 	ruzgar.setup(self, door, Rect2(r.position.x - 2.0, door.z - 0.9, r.size.x + 4.0, 1.8))
-	latte.dog = ruzgar
 
 func _spawn_cats() -> void :
 	var spots: = [Vector3(30, 0, -20), Vector3(35, 0, 25), Vector3(14, 0, 8.4), Vector3(-36, 0, 12), Vector3(-55, 0, -30), Vector3(50, 0, -35)]
