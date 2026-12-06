@@ -148,8 +148,6 @@ static func build(main: Node) -> Array:
 			"look": {"top": Color(0.43, 0.08, 0.13), "bottom": Color(0.1, 0.1, 0.12), "hair": "long", "age": "genc", "build": 0.92, "style": "suit", "shoes": "dress"}}, 
 	]
 	for s in story:
-		if DemoGate.enabled() and s["id"] in ["riza", "nur"]:
-			continue
 		var look: Dictionary = appearance(rng, s["role"], s["female"])
 		for k in s["look"]:
 			look[k] = s["look"][k]

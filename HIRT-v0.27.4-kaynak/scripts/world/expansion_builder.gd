@@ -23,6 +23,12 @@ static func build(w) -> void :
 	# v0.83.0: güney duvarında x 175–185 yolunun ucunda Yeni Doğu Bölgesi'ne kapı (x 173…187)
 	w.box(Vector3(73.0, 4.2, 1.0), Vector3(136.5, 2.1, -220.0), concrete)
 	w.box(Vector3(213.0, 4.2, 1.0), Vector3(293.5, 2.1, -220.0), concrete)
+	if DemoGate.no_sahilkent():
+		# v0.94.1: demo — Sahilkent yolu kapalı: kapı ağzı duvarla örülür, üstünde tabela
+		w.box(Vector3(14.2, 4.2, 1.0), Vector3(180.0, 2.1, -220.0), concrete)
+		for sgn in [1.0, -1.0]:
+			w.label("SAHİL YOLU KAPALI", Vector3(180.0, 2.9, -220.0 + sgn * 0.56), 40, Color(1, 0.85, 0.3), 0.0 if sgn > 0 else PI, 6)
+			w.label("Sahilkent — Tam sürümde", Vector3(180.0, 2.3, -220.0 + sgn * 0.56), 26, Color(1, 1, 1), 0.0 if sgn > 0 else PI, 4)
 	w.label("OTOPARK · KONSER · YARIŞ / DRİFT · AÇIK ARTIRMA", Vector3(107, 4.5, -8.0), 26, Color(1, 0.82, 0.25), PI, 10)
 	_build_parking(w, asphalt, paint, metal)
 	_build_track(w, asphalt, paint, dark)

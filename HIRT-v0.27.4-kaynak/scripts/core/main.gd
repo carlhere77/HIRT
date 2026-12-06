@@ -268,14 +268,15 @@ func _ready() -> void :
 	club_houses.name = "KulupEvleri"
 	add_child(club_houses)
 	club_houses.setup(self)
-	sahilkent = Sahilkent.new()
-	sahilkent.name = "Sahilkent"
-	add_child(sahilkent)
-	sahilkent.setup(self)
-	lunapark = Lunapark.new()
-	lunapark.name = "Lunapark"
-	add_child(lunapark)
-	lunapark.setup(self)
+	if not DemoGate.no_sahilkent():   # v0.94.1: demoda Sahilkent ve lunapark yok
+		sahilkent = Sahilkent.new()
+		sahilkent.name = "Sahilkent"
+		add_child(sahilkent)
+		sahilkent.setup(self)
+		lunapark = Lunapark.new()
+		lunapark.name = "Lunapark"
+		add_child(lunapark)
+		lunapark.setup(self)
 	sea = Sea.new()   # v0.84.0: deniz (su yüzeyi, merdivenler, suya düşen araç)
 	sea.name = "Deniz"
 	add_child(sea)
@@ -1680,9 +1681,6 @@ func _race_update(delta: float) -> void :
 		hud.show_notify("Kapı %d/4 geçti. Sıradaki viraja git." % _race_checkpoint)
 
 func story_talk(action: String) -> void :
-	if DemoGate.enabled() and action in ["talk_riza", "talk_giyim"]:
-		hud.show_notify(DemoGate.message("Berber" if action == "talk_riza" else "Giyim mağazası"))
-		return
 	match action:
 		"talk_cemil": _cemil_hub()
 		"shop_rustem": missions.talk_rustem()
@@ -1709,9 +1707,6 @@ func _uzi_gng_talk() -> void :
 
 func _cemil_hub() -> void :
 	if demo_story.interact_cemil():
-		return
-	if DemoGate.enabled() and missions.stage() == 3 and Game.flags.get("m3_done", false):
-		demo_story.start()
 		return
 	if not side.harac_available():
 		missions.talk_cemil()

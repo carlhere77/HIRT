@@ -746,6 +746,8 @@ func _st_district() -> void:
 	DistrictBuilder.build(self)
 	PlacesBuilder.build_district_shops(self)
 func _st_yeni() -> void:
+	if DemoGate.no_sahilkent():
+		return   # v0.94.1: demo sürümünde Sahilkent, deniz ve lunapark kurulmaz
 	YeniBolge.build(self)   # v0.83.0: haritanın alanını ikiye katlayan imar alanı (x 570–1190)
 	Sea.build(self)         # v0.84.0: Bağlantı Yolu'nun iki yanı ve bölgenin çevresi deniz
 	LunaparkBuilder.build(self)   # v0.91.0: Sahilkent sahil lunaparkı (güney rıhtımından denize uzanan iskele)
@@ -784,9 +786,10 @@ func build() -> void :
 	_build_traffic_lights()
 	DistrictBuilder.build(self)
 	PlacesBuilder.build_district_shops(self)
-	YeniBolge.build(self)
-	Sea.build(self)
-	LunaparkBuilder.build(self)
+	if not DemoGate.no_sahilkent():
+		YeniBolge.build(self)
+		Sea.build(self)
+		LunaparkBuilder.build(self)
 	load("res://scripts/world/shop_interiors.gd").build(self)   # v0.27.1
 	finalize()
 
@@ -1008,6 +1011,8 @@ func _build_gps_graph() -> void:
 			var cur: int = add.call(q.x, q.z)
 			gps_graph.connect_points(prev, cur)
 			prev = cur
+	if DemoGate.no_sahilkent():
+		return
 	# şehirden Sahilkent'e: x 180 yolu güney kapısına, Bağlantı Yolu doğuya
 	var chain: = [Vector3(180, 0, -83), Vector3(180, 0, -150), Vector3(180, 0, -211.5), Vector3(180, 0, -232), Vector3(300, 0, -232),
 		Vector3(420, 0, -232), Vector3(564, 0, -232)]

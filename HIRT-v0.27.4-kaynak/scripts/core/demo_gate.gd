@@ -1,14 +1,21 @@
 class_name DemoGate
 extends RefCounted
 
-const LOCKED_SHOPS: = ["emlak", "kuyumcu", "spor", "berber", "giyim", "gng", "cicekci", "terzi", "ayakkabi", "sigorta", "zuccaciye", "bufe", "nalbur", "kirtasiye", "telefoncu", "doviz"]
+## v0.94.1: demoda yalnız ilk mahallenin 5 dükkânı açık; geri kalan bütün dükkânlar "Tam sürümde"
+const OPEN_SHOPS: = ["bakkal", "berber", "carsi_firin", "cay", "giyim"]
+const LOCKED_SHOPS: = ["emlak", "kuyumcu", "spor", "gng", "cicekci", "terzi", "ayakkabi", "sigorta", "zuccaciye", "bufe", "nalbur", "kirtasiye", "telefoncu", "doviz",
+	"kahve", "kebap", "kasap", "firin", "eczane", "market", "ybakkal", "yberber"]
 const LOCKED_RETAIL: = ["cicekci", "terzi", "ayakkabi", "sigorta", "zuccaciye", "bufe", "nalbur", "kirtasiye", "telefoncu", "doviz"]
 
 static func enabled() -> bool:
 	return OS.has_feature("demo") or bool(ProjectSettings.get_setting("application/config/demo_preview", false))
 
 static func locked_shop(kind: String) -> bool:
-	return enabled() and kind in LOCKED_SHOPS
+	return enabled() and not (kind in OPEN_SHOPS)
+
+## v0.94.1: demoda Sahilkent (Yeni Doğu Bölgesi), deniz, Deliler Hastanesi ve lunapark yok
+static func no_sahilkent() -> bool:
+	return enabled()
 
 static func message(title: String) -> String:
 	return title + " — Tam sürümde"
