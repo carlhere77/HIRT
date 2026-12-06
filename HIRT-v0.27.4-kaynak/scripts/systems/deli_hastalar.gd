@@ -32,7 +32,7 @@ const ODALAR: = {
 
 ## Beş meşhur deli. Replikler internetteki yapay zekâ hamamböceği videolarının dilinden esinlenildi:
 ## "Doktor yok mu doktor, adam ölüyor!", "Düktür yok mu düktür", uzun "lülülülü / hülülülü" feryadı,
-## "Lüüü lüüü, adam nişanlanıyor!", sohbete "HALAY / HORON" yazınca halaya katılan böcekler.
+## sohbete "HALAY / HORON" yazınca halaya katılan böcekler.
 const HASTALAR: = [
 	{"id": "rıza", "ses_id": "lululu", "ad": "Lülülü Kanka", "oda": "h1", "giysi": "bornoz", "aks": ["takke"], "akil": 18.0,
 	 "feryat": ["Lülülülülü! Bu a*ına koyduğumun delileri ne yapıyor? Helikopter olmuş uçuyorlar. Aferin sen, onlara katılmamışsın, akıllandın herhalde."],
@@ -48,13 +48,13 @@ const HASTALAR: = [
 	 "cevap_deli": ["Doktor yok mu doktor?! Siz doktor musunuz?! Adam ölüyor!", "Ölüyorum! Bunu yazın! Düktür!", "Soru sormayın, doktor getirin!"], "cevap_orta": ["Siz doktor değilsiniz ama... iyi geliyorsunuz.", "Bazen ölmediğimi fark ediyorum, şaşırıyorum.", "Sargıyı ben kendim sarmıştım, itiraf ediyorum."], "cevap_iyi": ["Sanırım hiç ölmüyormuşum, sadece korkuyormuşum.", "Artık 'doktor yok mu' yerine 'günaydın' diyorum.", "Sargıyı çıkarmaya hazırım Balmis Hanım."],
 	 "oyuncu_deli": "Duktur musun?! Değil misin?! O zaman duktur bul! Duktur yok mu duktur, adam ölüyor! Hülülülülü!", "oyuncu_orta": "Sen doktor değilsin ama yüzün doktor yüzü. Biraz ölüyorum, az.", "oyuncu_iyi": "Hiç ölmedim biliyor musun? Bunca bağırdım, bir kere bile ölmedim.",
 	 "sakin": ["Ölmüyor muyum? Emin misin? ... Peki.", "Tamam, nefes alıyorum. Nefes alan ölmez, değil mi?"], "balmis": ["Balmis Hanım doktor değil ama doktordan iyi.", "Bana 'Cemil, ölmüyorsun' dedi. İnanmak istiyorum."]},
-	{"id": "necmi", "ses_id": "nisanlanan", "ad": "Nişanlanan Kanka", "oda": "a", "giysi": "damat", "aks": ["papyon"], "akil": 35.0,
-	 "feryat": ["Lüüü lüüü, duktur yok mu, adam nişanlanıyor!", "Lülülülülü! Yüzükler takılsın!", "Hülülülü! Kayınvalide geliyor!", "Duktur yok mu duktur! Adam nişanlanıyor!"],
-	 "mirilti_deli": ["Gelin nerede? Gelin mutfağa kaçtı!", "Yüzük... yüzük kayboldu..."], "mirilti_orta": ["Belki nişan acele oldu.", "Papyonum yamuk mu?"], "mirilti_iyi": ["Önce kendimi tanımalıyım, sonra nişan.", "Papyon bana yakışıyor ama."],
-	 "selam_deli": ["Nişanıma geldin! Lülülülü!", "Sen kız tarafı mısın, oğlan tarafı mı?"], "selam_orta": ["Merhaba, nişan ertelendi, haberin olsun.", "Hoş geldin, papyonum nasıl?"], "selam_iyi": ["Selam! Nişanı iptal ettim, kendime odaklanıyorum.", "Merhaba, bugün kimseyle nişanlanmadım."],
-	 "cevap_deli": ["Lüüü lüüü! Adam nişanlanıyor, soru mu sorulur!", "Nişanlım bir terlik! Hayır, terliğin altındaki gölge!", "Yüzükleri getirin! Lülülülü!"], "cevap_orta": ["Galiba yalnız kalmaktan korkuyorum.", "Her gördüğüme evlenme teklif ediyorum, bu normal değil mi?", "Papyonu annem bağlamıştı."], "cevap_iyi": ["Önce kendimle nişanlanmam gerek, Balmis Hanım.", "Artık herkese değil, sadece hoşlandığıma teklif edeceğim.", "Teşekkür ederim, düğünüme sizi de çağıracağım."],
-	 "oyuncu_deli": "Lüüü lüüü, duktur yok mu, adam nişanlanıyor! Sen de gel, yüzük var, gelin yok!", "oyuncu_orta": "Nişan biraz ertelendi. Gelin mutfağa kaçtı, ışık açılınca.", "oyuncu_iyi": "Artık acelem yok. Önce iyileşeceğim, sonra düğün.",
-	 "sakin": ["Haklısın, gelin kaçmaz. Kaçar mı?", "Tamam, papyonu gevşettim. Nefes alıyorum."], "balmis": ["Balmis Hanım nikâh memuru olsa ne güzel olurdu.", "Bana 'Necmi, önce kendini sev' dedi."]},
+	{"id": "necmi", "ses_id": "ampul", "ad": "Ampul Kanka", "oda": "a", "tavan": true, "nokta": Vector2(-22.0, 36.0), "giysi": "deli_gomlegi", "aks": ["folyo"], "akil": 30.0, "doner": false,
+	 "feryat": ["...", "Ben ampulüm. Ampuller konuşmaz.", "Işığım onun elinde."],
+	 "mirilti_deli": ["Ben ampulüm... ampuller susar...", "Tavan rahat, aşağısı karışık."], "mirilti_orta": ["Biri kıpırdasın, karanlıkta kaldım.", "Tavanda asılı durmak da bir meslek."], "mirilti_iyi": ["Belki bir gün yere inerim.", "Işık vermek güzel iş."],
+	 "selam_deli": ["Şşş! Ampul konuşmaz!", "Kıpırda da yanayım!"], "selam_orta": ["Merhaba... aşağıdan selam vermek zor, değil mi?", "Hoş geldin, ışığıma dikkat."], "selam_iyi": ["Selam! Bugün çok yandım, yorgunum.", "Merhaba, tavandan manzara güzel."],
+	 "cevap_deli": ["Ben ampulüm, soru sormayın!", "Kıpırdarsa yanarım, durursa sönerim!", "Işık! Karanlık! Işık!"], "cevap_orta": ["Tavanda asılı durmak bana huzur veriyor.", "Yanıp sönmek yoruyor ama alıştım."], "cevap_iyi": ["Belki ampul değilimdir, ama ışık vermeyi seviyorum.", "İnmeye hazırım sanırım."],
+	 "oyuncu_deli": "Şşş! Ben ampulüm. Aşağıdaki oynadıkça yanıyorum, durunca sönüyorum. Sorma neden.", "oyuncu_orta": "Tavanda asılı durmak sandığın kadar kötü değil. Kafam biraz ısınıyor sadece.", "oyuncu_iyi": "Bir gün yere ineceğim. Ama önce aşağıdaki dans etmeyi bıraksın.",
+	 "sakin": ["Sakinim. Ampuller hep sakindir.", "Tamam, kıpırdamıyorum zaten."], "balmis": ["Balmis Hanım beni buraya astı, 'çok güzel ışık' dedi.", "Ofisinden çıkmıyor ama faturayı soruyor."]},
 	{"id": "husnu", "ses_id": "makarayiz", "ad": "Makarayız Abi", "oda": "h3", "giysi": "bayrak", "aks": [], "akil": 40.0,
 	 "feryat": ["Makarayız abi, o*çuz abi, piçiz abi, komiğiz abi, böceğiz abi."],
 	 "mirilti_deli": ["Sağa iki, sola bir... sağa iki...", "Bu oda halay için dar!"], "mirilti_orta": ["Yastıklı duvara halay çekiyorum, ses yapmıyor.", "Biraz yavaş halay da olur."], "mirilti_iyi": ["Halay sağlıklı bir spor aslında.", "Mendilimi yıkatsam iyi olacak."],
@@ -62,7 +62,7 @@ const HASTALAR: = [
 	 "cevap_deli": ["HALAY! Soruya halayla cevap veriyorum!", "Mendilimi elimden alırsanız ölürüm!", "Sağa iki sola bir, sağa iki sola bir!"], "cevap_orta": ["Halay çekmezsem yalnız hissediyorum.", "Böcekler hep birlikte oynar, ben yalnız kaldım.", "Yastıklı duvar iyi ama ritim yok."], "cevap_iyi": ["Halayı seviyorum ama ona bağımlı değilim artık.", "Sanırım kalabalık özlüyormuşum.", "Sizi de halaya bekliyorum Balmis Hanım, sakin bir halay."],
 	 "oyuncu_deli": "HALAY! HORON! Böcek düğünü var! Mendili tut, sağa iki sola bir! Hülülülülü!", "oyuncu_orta": "Halay çekmek iyi geliyor. Burada duvarlar yumuşak, düşsem de bir şey olmuyor.", "oyuncu_iyi": "Artık yalnız halay çekmiyorum. Bir gün sen de gel, salon büyük.",
 	 "sakin": ["Peki, yavaş halay. Çok yavaş.", "Tamam, mendili indirdim. Biraz."], "balmis": ["Balmis Hanım halay çekmiyor ama mendilimi tutmama izin veriyor.", "Bana müzik terapisi önerdi! Zurna!"]},
-	{"id": "tayfun", "ses_id": "lamba", "ad": "Ampul Kanka", "oda": "a", "tavan": true, "nokta": Vector2(-22.0, 36.0), "giysi": "deli_gomlegi", "aks": ["folyo"], "akil": 10.0, "doner": true,
+	{"id": "tayfun", "ses_id": "lamba", "ad": "Lülülü Dansçı", "oda": "a", "sabit": true, "nokta": Vector2(-20.2, 36.9), "giysi": "deli_gomlegi", "aks": ["folyo"], "akil": 10.0, "doner": false,
 	 "feryat": ["Lülülü! Lülülü! Lülülü!", "Lülülü! Hareket etmezsem lamba söner!", "Lülülülülü! Işık gitmesin!"],
 	 "mirilti_deli": ["Folyo şapka terlik dalgalarını engeller.", "Terliğin gölgesi... görüyorum..."], "mirilti_orta": ["Bugün hiç terlik görmedim. Bu iyi bir şey.", "Belki folyo gereksizdir... yok, kalsın."], "mirilti_iyi": ["Terlik sadece bir ayakkabı. Ayakkabı.", "Gömleği gevşetebilirler artık."],
 	 "selam_deli": ["Ayakkabın ne?! Terlik mi?! UZAK DUR!", "Folyo şapkan yok mu?! Tehlikedesin!"], "selam_orta": ["Merhaba. Terlik giymiyorsun, değil mi?", "Selam... ayaklarını görebilir miyim? Tamam."], "selam_iyi": ["Merhaba! Terliğe bakabiliyorum artık, uzaktan.", "Selam, folyo şapkamı yeniledim, moda için."],
@@ -101,8 +101,8 @@ const YORUM_ORTA: = ["İlerliyoruz! Yarın bir adım daha.", "Gördün mü? Bağ
 const YORUM_IYI: = ["Neredeyse taburcu! Ama acele etme, burası güzel.", "Seninle gurur duyuyorum. Gerçekten.", "Bu gidişle beni işsiz bırakacaksın!"]
 
 ## v0.92.0: Koğuş A'daki "Bu neden tavanda asılı?" sahnesi — kullanıcının verdiği ses kaydından iki böceğe ayrılmış
-## replikler, kayıttaki zamanlamasıyla (sn). v0.93.1: "a" = soruları soran Doktor Böcek (aşağıda), "b" = tavanda baş aşağı
-## asılı Ampul Kanka. Kafası ampul gibi yanar: kıpırdadıkça yanar, ~2.4 sn kıpırdamazsa söner.
+## replikler, kayıttaki zamanlamasıyla (sn). v0.93.3: "a" = soruları soran Doktor Böcek, "b" = aşağıda oynayarak "lülülü" diye
+## cevap veren böcek. Tavanda baş aşağı sabit asılı Ampul Kanka'nın kafası lambadır: aşağıdaki oynadıkça yanar, durunca söner.
 const LAMBA_DIYALOG: = [
 	[0.0, "b", "Lülülü!", "tavan_b_0.ogg"],
 	[0.95, "a", "Bu neden tavanda asılı duruyor?", "tavan_a_0.ogg"],
@@ -112,12 +112,13 @@ const LAMBA_DIYALOG: = [
 const LAMBA_ZIPLA: = [[0.0, true], [15.6, false], [22.0, true], [29.1, false]]   # zıplayan böceğin hareketi
 const LAMBA_SURE: = 29.6
 const LAMBA_POS: = Vector2(-22.0, 36.0)
-const LAMBA_SONME: = 2.4
+const LAMBA_SONME: = 0.7       # v0.93.3: durunca ampul hemen söner
 
 var main: Node
 var balmis: IndoorPerson
 var _cift_a: Hamambocegi = null
-var _cift_b: Hamambocegi = null
+var _cift_b: Hamambocegi = null      # aşağıda oynayarak cevap veren (lülülü)
+var _ampul: Hamambocegi = null       # v0.93.3: tavanda sabit asılı, kafası lamba
 var _diy_t: = -1.0               # <0: diyalog oynamıyor
 var _diy_i: = 0
 var _diy_z: = 0
@@ -168,6 +169,8 @@ func setup(m: Node, b: IndoorPerson) -> void:
 		hastalar.append(h)
 		if d["id"] == "tayfun":
 			_cift_b = h
+		elif d["id"] == "necmi":
+			_ampul = h
 	for d in DOKTORLAR:
 		var pts2: Array = [W(d["nokta"])]
 		for p in ODALAR[d["oda"]]["nokta"]:
@@ -194,10 +197,10 @@ func setup(m: Node, b: IndoorPerson) -> void:
 
 ## v0.93.1: Ampul Kanka'nın kafasında yanan ampul (gövdeye bağlı; böcek tavanda baş aşağı asılı olduğundan aşağı bakar)
 func _build_lamba() -> void:
-	if _cift_b == null:
+	if _ampul == null:
 		return
 	_lamba = Node3D.new()
-	_cift_b._body.add_child(_lamba)
+	_ampul._body.add_child(_lamba)
 	_lamba.position = Vector3(0, 1.29, 0.05)        # kafanın tepesi (gövde yerel)
 	var km: = StandardMaterial3D.new()
 	km.albedo_color = Color(0.7, 0.66, 0.55)

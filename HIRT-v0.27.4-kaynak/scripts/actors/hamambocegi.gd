@@ -163,6 +163,25 @@ func setup(m: Node, d: Dictionary, pts: Array) -> void:
 func tier() -> String:
 	return "deli" if akil < 40.0 else ("orta" if akil < 75.0 else "iyi")
 
+## v0.93.3: tavanda asılıyken "lülülü" derken yerinde oynar — gövde sabit kalır; yalnız kollar sırayla yukarı aşağı,
+## bacaklar tavanda tepinir, antenler titrer
+func _dans(delta: float) -> void:
+	_phase += delta * 9.0
+	var b: = _t * 8.0
+	(_legs[0] as Node3D).rotation = Vector3(sin(b) * 0.45, 0, 0.1)
+	(_legs[1] as Node3D).rotation = Vector3(-sin(b) * 0.45, 0, -0.1)
+	_body.position = Vector3.ZERO
+	_body.rotation = Vector3.ZERO
+	for a in _arms:
+		var ap: Node3D = a[0]
+		var s: float = a[1]
+		var front: bool = a[2]
+		var ph: = (0.0 if s > 0 else PI) + (0.0 if front else PI * 0.5)
+		ap.rotation = Vector3(-1.7 + sin(b + ph) * 1.0, 0, (0.55 + sin(b * 0.5 + ph) * 0.25) * s)
+	for i in _ants.size():
+		var np: Node3D = _ants[i]
+		np.rotation = Vector3(sin(_t * 12.0 + i * 1.7) * 0.3, 0, sin(_t * 9.0 + i) * 0.25 * (1.0 if i == 0 else -1.0))
+
 ## hareket ediyor mu (yürüyor / krizde / zıplıyor) — hareket sensörlü lamba buna bakar
 func moving() -> bool:
 	return zipla or state == "kriz" or (state == "gez" and _spd > 0.1)
@@ -344,6 +363,8 @@ func _process(delta: float) -> void:
 				var kriz_p: = 0.45 if tier() == "deli" else (0.15 if tier() == "orta" else 0.03)
 				if pd > SES_YAKIN:
 					kriz_p = 0.0               # v0.93.0: uzaktayken kendi kendine bağırmaz
+				if tavan:
+					kriz_p = 0.0               # v0.93.3: tavandaki böcek yerinde durur, dönmez
 				if r < kriz_p:
 					kriz()
 				else:
@@ -351,7 +372,8 @@ func _process(delta: float) -> void:
 					_pick_target()
 					_st = 12.0
 		"kriz":
-			_yaw += delta * (5.0 if int(_t * 0.7) % 2 == 0 else -4.0) * (1.0 if data.get("doner", true) else 0.2)
+			if not tavan:
+				_yaw += delta * (5.0 if int(_t * 0.7) % 2 == 0 else -4.0) * (1.0 if data.get("doner", true) else 0.2)
 			if _st <= 0.0:
 				state = "dur"
 				_st = randf_range(1.5, 3.0)
@@ -385,15 +407,19 @@ func _process(delta: float) -> void:
 		if pd < SES_YAKIN and state in ["dur", "gez"] and not diyalogda and not sahne:
 			say(line("feryat") if tier() == "deli" and randf() < 0.6 else line("mirilti_" + tier()), 3.0)
 	if tavan:
-		# baş aşağı asılı: kıpırdarken sallanır, dururken hafifçe salınır
-		var sw: = 0.22 if zipla else 0.05
-		rotation = Vector3(sin(_t * (5.0 if zipla else 0.9)) * sw, _yaw, PI + sin(_t * (3.7 if zipla else 0.7)) * sw * 0.6)
+		# v0.93.3: baş aşağı asılı ve yerinde sabit — sallanmaz, dönmez, yer değiştirmez
+		rotation = Vector3(0.0, _yaw, PI)
 	else:
 		rotation.y = _yaw
 	_animate(delta, walk)
 
 func _animate(delta: float, walk: float) -> void:
 	var kr: = state == "kriz" or zipla
+	if tavan and kr:
+		_dans(delta)
+		return
+	# v0.93.3: diyalogda aşağıda duran böcek (doktor) kıpırdamadan konuşur: el kol hareketi, gövde sallanması yok
+	var durgun: = diyalogda and not tavan
 	_phase += delta * (2.0 + walk * 7.5) if not kr else delta * 14.0
 	var w: = clampf(walk, 0.0, 1.4)
 	# bacaklar: yürüyüşte karşılıklı salınım; krizde yerinde tepinme
@@ -408,7 +434,9 @@ func _animate(delta: float, walk: float) -> void:
 	if kr:
 		bob = absf(sin(_phase * 0.5)) * 0.16
 	_body.position = Vector3(0, bob, 0)
-	_body.rotation = Vector3(-0.06 * w + (0.15 if _talk_t > 0.0 else 0.0) * sin(_t * 9.0) * 0.3, 0, sway + sin(_phase) * 0.05 * w)
+	if durgun:
+		sway = 0.0
+	_body.rotation = Vector3(-0.06 * w + (0.15 if _talk_t > 0.0 and not durgun else 0.0) * sin(_t * 9.0) * 0.3, 0, sway + sin(_phase) * 0.05 * w)
 	# kollar
 	for a in _arms:
 		var ap: Node3D = a[0]
@@ -419,12 +447,14 @@ func _animate(delta: float, walk: float) -> void:
 		if kr:
 			rx = -2.5 + sin(_t * 17.0 + (1.0 if front else 0.0) + s) * 0.5
 			rz = 0.5 + sin(_t * 13.0 + s) * 0.3
-		elif _talk_t > 0.0:
+		elif _talk_t > 0.0 and not durgun:
 			rx = -0.9 + sin(_t * 7.0 + s * 1.3 + (0.8 if front else 0.0)) * 0.55
 			rz = 0.3
 		elif w > 0.05:
 			rx = sin(_phase + (0.0 if s > 0 else PI) + (PI if front else 0.0)) * 0.6 * w
 			rz = 0.2
+		elif durgun:
+			rx = -0.2
 		else:
 			rx = -0.25 + sin(_t * 1.3 + (1.0 if front else 0.0)) * 0.1
 		if data.get("pano", false) and front and s < 0 and not kr:
