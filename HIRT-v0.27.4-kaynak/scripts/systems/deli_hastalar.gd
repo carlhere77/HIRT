@@ -35,7 +35,7 @@ const ODALAR: = {
 ## sohbete "HALAY / HORON" yazınca halaya katılan böcekler.
 const HASTALAR: = [
 	{"id": "rıza", "ses_id": "lululu", "ad": "Lülülü Kanka", "oda": "h1", "giysi": "bornoz", "aks": ["takke"], "akil": 18.0,
-	 "feryat": ["Lülülülülü! Bu a*ına koyduğumun delileri ne yapıyor? Helikopter olmuş uçuyorlar. Aferin sen, onlara katılmamışsın, akıllandın herhalde."],
+	 "feryat": ["Lülülülülülülülüüüü!"],
 	 "mirilti_deli": ["Lü... lü... lülülü...", "Duvarlar da lülülü diyor, duyuyor musun?"], "mirilti_orta": ["Bugün sadece iki kere lülüledim.", "Lü... yok, yok, tuttum kendimi."], "mirilti_iyi": ["Sessizlik ne güzelmiş.", "Bir bardak su içsem iyi olacak."],
 	 "selam_deli": ["Hülülülü! Sen de mi lülülücüsün?", "Lülülü! Kimsin sen?"], "selam_orta": ["Merhaba... lü... pardon. Merhaba.", "Hoş geldin, sakın bağırma, bulaşıcı."], "selam_iyi": ["İyi günler! Bugün hiç lülülemedim.", "Selam! Takkemi beğendin mi?"],
 	 "cevap_deli": ["Hülülülülülüüü! ... Soru neydi?", "Lülülü! Annem de lülülerdi, babam da lülülerdi!", "Lü-lü-lü! Cevabım bu!"], "cevap_orta": ["Lülülü demek içimi rahatlatıyor doktor hanım... yani Balmis Hanım.", "Bazen gece kendiliğinden geliyor, lü... lü...", "Takkemi çıkarınca daha az lülülüyorum."], "cevap_iyi": ["Artık lülülü yerine şarkı söylüyorum.", "Sanırım korkunca bağırıyormuşum, şimdi daha iyiyim.", "Teşekkür ederim, kendimi böcek değil Rıza gibi hissediyorum."],
