@@ -46,7 +46,7 @@ func defaults() -> Dictionary:
 		"zoom_wheel": true, "confine_mouse": false, "pad_sens": 1.0, "keys": DEFAULT_KEYS.duplicate(), 
 		"warm_ver": "", "show_minimap": true, "show_hints": true, "show_names": true, "day_length": 1, "pause_unfocused": true, 
 		"cam_distance": 4.6, "camera_mode": 0, "subtitles": true, "subtitle_size": 1, "blood": 2, 
-		"dyn_res": true, "intro_cine": true, "profile": 2, "npc_density": 2, "fx_q": 2, "shadow_q": 1, "lod": 1, "aniso": 1, "dof": false, "ssr": false, "upscale": 1, "auto_quality_done": false, "language": "tr", 
+		"dyn_res": true, "intro_cine": true, "intro_defter": true, "profile": 2, "npc_density": 2, "fx_q": 2, "shadow_q": 1, "lod": 1, "aniso": 1, "dof": false, "ssr": false, "upscale": 1, "auto_quality_done": false, "language": "tr", 
 	}
 
 func _ready() -> void :

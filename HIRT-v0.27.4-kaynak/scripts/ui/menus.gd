@@ -6,7 +6,7 @@ extends CanvasLayer
 signal request(action: String, arg: Variant)
 
 const ACCENT: = Color(1.0, 0.78, 0.25)
-const VERSION: = "v0.95.0 • Windows"
+const VERSION: = "v0.95.1 • Windows"
 const TIPS: = [
 	"Kılık değiştirmek (giyim mağazası ya da berber) aranma seviyeni bir yıldız düşürür.", 
 	"Evin güvenli bölgedir; polis seni orada daha çabuk unutur.", 
@@ -672,7 +672,7 @@ func _tab_game() -> Control:
 		Settings.set_v("language", I18n.LANGS[i]))
 	_row(v, "Dil / Language", lo)
 	_row(v, "Altyazılar", _check("subtitles"))
-	_row(v, "Yeni oyunda açılış sinematiği", _check("intro_cine"))
+	_row(v, "Yeni oyunda defter açılışı", _check("intro_defter"))
 	_row(v, "Altyazı boyutu", _opt(["Küçük", "Orta", "Büyük"], "subtitle_size"))
 	_row(v, "Pencere odak kaybedince duraklat", _check("pause_unfocused"))
 	var info: = _lbl(v, "Kayıtlar ve ayarlar: " + ProjectSettings.globalize_path("user://"), 15, Color(1, 1, 1, 0.5))
