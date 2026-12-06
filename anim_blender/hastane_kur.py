@@ -7,7 +7,7 @@
 # Plan (zemin kat, tavan 5 m; lobi 9 m çift yükseklik):
 #   ön: x −32…−21 Kurucu odası (Deli Balmis) | −21…−14 hemşire istasyonu + ilaç | −14…14 LOBİ | 14…32 yemekhane
 #   z 18…22 boydan boya koridor
-#   arka: −32…−12 Koğuş A | −12…4 etkinlik salonu + 4 yastıklı hücre | 4…16 terapi + muayene | 16…32 Koğuş B
+#   arka: −32…−12 Koğuş A | −12…16 büyük etkinlik + terapi salonu (v0.93) | −12…4 arkada 2 büyük yastıklı hücre | 4…16 muayene | 16…32 Koğuş B
 #   giriş: ön cephede 20 m genişliğinde anıtsal açıklık, önünde 6 sütunlu revak, alınlıklı tabela, saat kulesi
 import os, math, random, json
 SRC = os.path.join(os.path.expanduser("~"), "OneDrive", "Desktop", "HIRT-v0.24.3-Yeni", "anim_blender", "v086_kur.py")
@@ -478,12 +478,12 @@ def kabuk():
     wall(c, (-14, 18), (14, 18), 0, HL, [(0.0, 12.0, 4.2)])
     wall(c, (-32, 22), (32, 22), 0, H1, [(-22.0, 1.8, 2.5), (-4.0, 3.0, 2.8), (10.0, 1.6, 2.4), (24.0, 1.8, 2.5)])
     wall(c, (-12, 22), (-12, 47.85), 0, H1)
-    wall(c, (4, 22), (4, 47.85), 0, H1)
+    wall(c, (4, 35), (4, 47.85), 0, H1)      # v0.93.0: salon ile terapi birleşti (z 22…35 arası duvar kalktı)
     wall(c, (16, 22), (16, 47.85), 0, H1)
     wall(c, (4, 35), (16, 35), 0, H1, [(10.0, 1.4, 2.4)])
-    wall(c, (-12, 38), (4, 38), 0, H1, [(-10.0, 1.0, 2.2), (-6.0, 1.0, 2.2), (-2.0, 1.0, 2.2), (2.0, 1.0, 2.2)], wains=False)
-    for x in (-8, -4, 0):
-        wall(c, (x, 38), (x, 47.85), 0, H1, wains=False)
+    # v0.93.0: 4 küçük hücre (4×10) yerine 2 büyük hücre (8×13.85); salondan 4 kapı (her hücreye 2) korunur
+    wall(c, (-12, 34), (4, 34), 0, H1, [(-10.0, 1.0, 2.2), (-6.0, 1.0, 2.2), (-2.0, 1.0, 2.2), (2.0, 1.0, 2.2)], wains=False)
+    wall(c, (-4, 34), (-4, 47.85), 0, H1, wains=False)
     # iç tavan lambaları (gömme panel) — oda ızgarası
     def lamps(x0, x1, z0, z1, y, step=4.0):
         x = x0 + step / 2
@@ -1124,26 +1124,30 @@ def yerlesim():
     # ETKİNLİK SALONU
     P("pinpon", -7.0, 26.8, HP)
     P("satranc", -8.6, 32.6, 0.0)
-    P("satranc", -4.8, 33.2, 0.4)
-    P("piyano", -11.2, 35.8, -HP)
+    P("satranc", -4.8, 31.6, 0.4)
+    P("piyano", -11.2, 31.0, -HP)
     P("tv", 3.5, 29.0, HP)
     P("kanepe", -0.5, 29.0, -HP)
     P("berjer", 0.2, 26.0, -HP + 0.5)
     P("berjer", 0.2, 32.2, -HP - 0.5)
     P("saksi", -11.3, 22.9)
-    P("saksi", 3.3, 37.2)
-    # YASTIKLI HÜCRELER (4): iç yüzler kapitone; yer yatağı; açık çelik kapı
-    for i, cx in enumerate((-10.0, -6.0, -2.0, 2.0)):
-        x0, x1 = cx - 2.0, cx + 2.0
-        for k in range(4):
+    P("saksi", 3.3, 33.2)
+    # YASTIKLI HÜCRELER (v0.93.0: 2 büyük hücre, her biri 8×13.85, salona 2 kapı): iç yüzler kapitone; yer yatakları
+    for i, cx in enumerate((-8.0, 0.0)):
+        x0, x1 = cx - 4.0, cx + 4.0
+        for k in range(8):
             P("yastikli_panel", x0 + 0.5 + k * 1.0, 47.85 - 0.15, math.pi)
-        for k in range(9):
-            P("yastikli_panel", x0 + 0.15, 38.15 + 0.15 + 0.5 + k * 1.05, HP)
-            P("yastikli_panel", x1 - 0.15, 38.15 + 0.15 + 0.5 + k * 1.05, -HP)
-        for k in (0, 3):
-            P("yastikli_panel", x0 + 0.5 + k * 1.0, 38.15 + 0.15, 0.0)
-        P("yer_yatagi", cx + 0.8, 44.5, 0.0)
-        P("hucre_kapisi", cx + 0.5, 38.0, HP * 0.0 + math.pi * 0.5)
+        for k in range(13):
+            P("yastikli_panel", x0 + 0.15, 34.15 + 0.15 + 0.5 + k * 1.05, HP)
+            P("yastikli_panel", x1 - 0.15, 34.15 + 0.15 + 0.5 + k * 1.05, -HP)
+        for k in range(8):
+            px = x0 + 0.5 + k * 1.0
+            if min(abs(px - (cx - 2.0)), abs(px - (cx + 2.0))) > 0.6:
+                P("yastikli_panel", px, 34.15 + 0.15, 0.0)
+        P("yer_yatagi", cx - 2.6, 45.0, 0.0)
+        P("yer_yatagi", cx + 2.6, 45.0, 0.0)
+    for cx in (-10.0, -6.0, -2.0, 2.0):
+        P("hucre_kapisi", cx + 0.5, 34.0, math.pi * 0.5)
     # TERAPİ
     # v0.87.3 düzen: kapı (x 10, z 22) önü boş; şezlong ortada halının üstünde, terapist berjeri baş ucunda,
     # çalışma masası doğu duvarına dönük köşede, kitaplıklar doğu duvarında, sehpa ve bitkiler köşelerde
@@ -1156,7 +1160,7 @@ def yerlesim():
     P("kanepe", 4.8, 26.0, -HP)
     P("saksi", 4.9, 34.2)
     P("saksi", 15.1, 23.0)
-    P("tablo_1", 4.17, 29.6, -HP, 2.4)
+    P("tablo_1", 6.5, 34.83, math.pi, 2.4)      # v0.93.0: x=4 duvarı kalktı → muayene duvarına
     # MUAYENE
     P("muayene", 7.0, 43.5, 0.0)
     P("paravan", 9.2, 41.0, 0.3)

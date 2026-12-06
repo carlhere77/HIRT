@@ -143,14 +143,18 @@ const BALMIS_LOOK: = {"gender": "f", "skin": Color(0.95, 0.77, 0.66), "bas_y": 0
 	"top": Color(0.5, 0.05, 0.11), "bottom": Color(0.05, 0.05, 0.06), "style": "shirt", "skirt": false, "shoes": "none",
 	"balmis": true, "ozel_bas": "res://assets/models/balmis/balmis_bas.glb", "height": 1.03, "build": 0.95, "nose": 0.72, "lip_col": Color(0.72, 0.05, 0.13), "skinny": true}
 const BALMIS_LINES: = ["Hoş geldin! Deliler Hastanesi'ne... kendi isteğinle mi geldin?", "Burada herkes biraz deli, ben biraz daha fazla.",
-	"Yastıklı odalar yeni yenilendi, bir bak istersen.", "Saat kulesi hep beşi gösterir; burada zaman bizim keyfimize göre.",
+	"Yastıklı odaları büyüttüm, salonu terapiyle birleştirdim. Bir bak istersen.", "Saat kulesi hep beşi gösterir; burada zaman bizim keyfimize göre.",
 	"Kimse bana 'deli' diyemez... Deli Balmis hariç!"]
 func _hastane(P: Dictionary) -> void:
 	if P.is_empty():
 		return
 	var b: Array = P["balmis"]
-	_person("balmis", "Deli Balmis", BALMIS_LOOK.duplicate(), b[0], b[1], "", BALMIS_LINES)
-	# v0.89.0: Balmis artık hastalarını (5 deli hamamböceği) odalarında gezip tedavi ediyor
+	_person("balmis", "Deli Balmis", BALMIS_LOOK.duplicate(), b[0], b[1], "sit", BALMIS_LINES)
+	var bia: Interactable = people["balmis"].interact
+	for ch in bia.get_children():
+		if ch is CollisionShape3D and ch.shape is SphereShape3D:
+			(ch.shape as SphereShape3D).radius = 3.0      # masanın karşısından konuşulabilsin
+	# v0.89.0: 5 deli hamamböceği hastası (v0.93.0: Balmis ofisinde oturur, hastaları doktor böcekler bekler)
 	hastalar = DeliHastalar.new()
 	add_child(hastalar)
 	hastalar.setup(main, people["balmis"])
@@ -170,7 +174,7 @@ func _balmis_talk() -> void:
 		"Ben Deli Balmis. Bu hastane benim: üç kat, saat kulesi, koğuşlar, yastıklı odalar... hepsini ben kurdum. Kapım herkese açık — çıkışı bulabilen herkese!",
 		[["Hastaneyi gezebilir miyim?", func(): main.hud.show_dialog("Deli Balmis", "Tabii! Danışmanın arkasındaki koridordan koğuşlara, ergoterapi salonuna ve terapiye geçersin. Yastıklı odalarda bağırmak serbest, piyanoya dokunmak yasak.", [["Teşekkürler", Callable()]])],
 		["Neden herkes sana 'Deli' diyor?", func(): main.hud.show_dialog("Deli Balmis", "Bir deliler hastanesini akıllı biri mi açar sanıyordun? Bu şehirde aklı başında olan sokakta kalıyor, deliler sarayda!", [["Haklısın", Callable()]])],
-		["Hastaların nasıl?", func(): main.hud.show_dialog("Deli Balmis · Hasta durumu", "Beş hamamböceği, beş ayrı dert. Her gün tek tek gezip soru soruyorum:\n" + (hastalar.status_text() if hastalar else ""), [["Kolay gelsin", Callable()]])],
+		["Hastaların nasıl?", func(): main.hud.show_dialog("Deli Balmis · Hasta durumu", "Beş hamamböceği, beş ayrı dert. Artık iki doktor böcek bakıyor, ben buradan yönetiyorum:\n" + (hastalar.status_text() if hastalar else ""), [["Kolay gelsin", Callable()]])],
 		["Biraz dinlenmem lazım (₺150)", _balmis_tedavi],
 		["Görüşürüz", Callable()]])
 

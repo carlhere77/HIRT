@@ -62,7 +62,8 @@ static func build(w) -> void:
 		w.geo_root.add_child(ol)
 	_labels(w)
 	_meydan(w)
-	w.points["deli_hastanesi"] = {"balmis": [O + Vector3(0, 0.03, -3.4), PI], "giris": O + Vector3(0, 0, -12.0),
+	# v0.93.0: Deli Balmis kendi ofisinde (Kurucu Odası) masasının arkasında oturur
+	w.points["deli_hastanesi"] = {"balmis": [O + Vector3(-26.5, 0.03, 5.8), 0.0], "giris": O + Vector3(0, 0, -12.0),
 		"hemsire": [O + Vector3(-17.8, 0.03, 7.4), PI], "resepsiyon": [O + Vector3(0, 0.03, 15.0), PI]}
 	w.shop_labels["Deliler Hastanesi"] = O + Vector3(0, 0, 10)
 
@@ -78,7 +79,7 @@ static func _labels(w) -> void:
 		["KOĞUŞ A · ERKEK", Vector3(-22.0, 3.05, 21.81), PI, "duvar"], ["ERGOTERAPİ SALONU", Vector3(-4.0, 3.35, 21.81), PI, "duvar"],
 		["TERAPİ", Vector3(10.0, 2.95, 21.81), PI, "duvar"], ["KOĞUŞ B · KADIN", Vector3(24.0, 3.05, 21.81), PI, "duvar"],
 		["HEMŞİRE · İLAÇ", Vector3(-13.81, 3.55, 9.0), PI * 0.5, "duvar"], ["YEMEKHANE", Vector3(13.81, 3.75, 9.0), -PI * 0.5, "duvar"],
-		["YASTIKLI ODALAR", Vector3(-4.0, 2.85, 37.81), PI, "duvar"], ["MUAYENE", Vector3(10.0, 2.95, 34.81), PI, "duvar"],
+		["YASTIKLI ODALAR", Vector3(-4.0, 2.85, 33.81), PI, "duvar"], ["MUAYENE", Vector3(10.0, 2.95, 34.81), PI, "duvar"],
 		["DANIŞMA", Vector3(0, HL_TAVAN, 13.2), PI, "danisma"],
 		["← KOĞUŞ A · ERGOTERAPİ    TERAPİ · KOĞUŞ B →", Vector3(0, 5.0, 18.6), PI, "asili"],
 		["KOĞUŞ A · KURUCU · HEMŞİRE", Vector3(-20.0, 5.0, 20.0), PI * 0.5, "asili"],

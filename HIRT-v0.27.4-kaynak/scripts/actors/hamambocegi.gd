@@ -43,6 +43,14 @@ var sabit: = false
 var diyalogda: = false          # DeliHastalar ikili diyaloğu oynatırken gezinme/feryat durur
 var zipla: = false              # yerinde hoplar (krizdeki gibi), dönmeden
 var karsi: Node3D = null        # diyalogda baktığı böcek
+## v0.93.0: ses karışmasın — aynı anda yalnız bir böceğin gerçek sesi çalar; böcek ancak oyuncu yanına gelince konuşur
+static var _ses_sahibi: Hamambocegi = null
+const SES_YAKIN: = 6.5           # bu mesafeye girince kendi repliğini söyler
+const SES_DUYMA: = 11.0          # 3B sesin duyulduğu en uzak mesafe
+var _yakindi: = false
+var _yakin_cd: = 0.0
+var _kos_soz: = ""               # doktor: hedefe koşunca söyleyeceği söz
+var _kos: = false
 
 static var _meshes: Dictionary = {}
 
@@ -109,6 +117,8 @@ func setup(m: Node, d: Dictionary, pts: Array) -> void:
 					_mi(ap, kol_giysi, Vector3.ZERO, s < 0)       # v0.89.1: kolluk kolla birlikte oynar
 				if k == 1 and s > 0 and d.get("mendil", false):
 					_mi(ap, "mendil", Vector3(0.03, -0.43, 0.12))
+				if k == 1 and s < 0 and d.get("pano", false):
+					_mi(ap, "pano", Vector3(-0.02, -0.4, 0.14))
 				_arms.append([ap, s, k == 1])
 	for s in [1.0, -1.0]:
 		var np: = Node3D.new()
@@ -150,9 +160,16 @@ func tier() -> String:
 func moving() -> bool:
 	return zipla or state == "kriz" or (state == "gez" and _spd > 0.1)
 
-func say(text: String, dur: float = 3.4, clip: String = "") -> void:
+func say(text: String, dur: float = 3.4, clip: String = "", force: bool = false) -> void:
 	if Engine.has_meta("hirt_trailer"):
 		return
+	var snd0: AudioStream = null
+	if is_inside_tree():
+		snd0 = load(SES_DIR + clip) if clip != "" and ResourceLoader.exists(SES_DIR + clip) else _ses_for(text)
+	if snd0 != null and not force and _ses_mesgul():
+		return                        # başka bir böceğin gerçek sesi çalıyor: üst üste binmesin
+	if snd0 != null:
+		_ses_sahibi = self
 	_bubble.text = text
 	_bubble.modulate = Color(1, 0.95, 0.75, 1)
 	_bubble.visible = true
@@ -162,7 +179,7 @@ func say(text: String, dur: float = 3.4, clip: String = "") -> void:
 	tw.tween_callback(func(): if _bubble.modulate.a < 0.05: _bubble.visible = false)
 	_talk_t = minf(dur, 2.6)
 	if is_inside_tree():
-		var snd: AudioStream = load(SES_DIR + clip) if clip != "" and ResourceLoader.exists(SES_DIR + clip) else _ses_for(text)
+		var snd: AudioStream = snd0
 		if snd != null:
 			_play(snd)
 			_talk_t = maxf(_talk_t, snd.get_length())
@@ -184,12 +201,15 @@ func _ses_for(text: String) -> AudioStream:
 			return load(pth)
 	return null
 
+static func _ses_mesgul() -> bool:
+	return _ses_sahibi != null and is_instance_valid(_ses_sahibi) and _ses_sahibi._ap != null and _ses_sahibi._ap.playing
+
 var _ap: AudioStreamPlayer3D
 func _play(st: AudioStream) -> void:
 	if _ap == null:
 		_ap = AudioStreamPlayer3D.new()
-		_ap.unit_size = 6.0
-		_ap.max_distance = 30.0
+		_ap.unit_size = 3.0
+		_ap.max_distance = SES_DUYMA
 		_ap.position = Vector3(0, 1.2, 0)
 		add_child(_ap)
 	_ap.stream = st
@@ -203,11 +223,23 @@ func line(kind: String) -> String:
 func answer() -> String:
 	return line("cevap_" + tier())
 
+## doktor: hedefe koş, varınca söyle
+func kos(to: Vector3, soz: String) -> void:
+	if state == "seans":
+		return
+	state = "gez"
+	_tgt = to
+	_st = 14.0
+	_kos = true
+	_kos_soz = soz
+
 func kriz() -> void:
 	state = "kriz"
 	_st = randf_range(3.0, 4.5)
 	_krizler += 1
 	say(line("feryat"), 3.0)
+	if _ap != null and _ap.playing and _ap.stream != null:
+		_st = maxf(_st, _ap.stream.get_length())      # gerçek ses bitene kadar kriz sürer
 
 ## Deli Balmis seansı başlarken/biterken
 func seans_basla(balmis: Node3D) -> void:
@@ -259,7 +291,8 @@ func _process(delta: float) -> void:
 	_talk_t = maxf(0.0, _talk_t - delta)
 	_greet_cd = maxf(0.0, _greet_cd - delta)
 	# akıl yavaş yavaş kaçar (deli kalmaya meyilli)
-	akil = maxf(0.0, akil - delta * 0.04)
+	if not data.get("doktor", false):
+		akil = maxf(0.0, akil - delta * 0.04)
 	var pd: = 99.0
 	if player != null:
 		pd = global_position.distance_to(player.global_position)
@@ -272,18 +305,25 @@ func _process(delta: float) -> void:
 		if karsi != null and is_instance_valid(karsi):
 			var tk: = karsi.global_position - global_position
 			_yaw = lerp_angle(_yaw, atan2(tk.x, tk.z), minf(1.0, delta * 5.0))
-	if sabit and state == "gez":
+	if sabit and state == "gez" and not _kos:
 		state = "dur"
 		_st = randf_range(2.0, 5.0)
 	match state:
 		"gez":
 			var to: = _tgt - global_position
 			to.y = 0.0
-			if to.length() < 0.25 or _st <= 0.0:
+			if to.length() < (1.3 if _kos else 0.25) or _st <= 0.0:
 				state = "dur"
+				if _kos:
+					_kos = false
+					if _kos_soz != "":
+						say(_kos_soz, 3.6)
+					_kos_soz = ""
 				_st = randf_range(1.5, 5.0) if tier() != "deli" else randf_range(0.8, 3.0)
 			else:
 				var vmax: = 0.75 if tier() == "iyi" else (1.0 if tier() == "orta" else 1.35)
+				if _kos:
+					vmax = 2.3
 				_spd = move_toward(_spd, vmax, delta * 2.5)
 				global_position += to.normalized() * minf(_spd * delta, to.length())
 				_yaw = lerp_angle(_yaw, atan2(to.x, to.z), minf(1.0, delta * 7.0))
@@ -293,6 +333,8 @@ func _process(delta: float) -> void:
 			if _st <= 0.0:
 				var r: = randf()
 				var kriz_p: = 0.45 if tier() == "deli" else (0.15 if tier() == "orta" else 0.03)
+				if pd > SES_YAKIN:
+					kriz_p = 0.0               # v0.93.0: uzaktayken kendi kendine bağırmaz
 				if r < kriz_p:
 					kriz()
 				else:
@@ -312,6 +354,15 @@ func _process(delta: float) -> void:
 				state = "dur"
 				_look_at = null
 				_st = 2.0
+	# v0.93.0: oyuncu yanına gelince kendi repliğini (gerçek ses) söyler — her böcek ayrı, sırayla
+	_yakin_cd = maxf(0.0, _yakin_cd - delta)
+	var yakin: = pd < SES_YAKIN
+	if yakin and not _yakindi and _yakin_cd <= 0.0 and state in ["dur", "gez"] and not diyalogda and not data.get("doktor", false) and not sabit:
+		if not _ses_mesgul():
+			_yakin_cd = 25.0
+			_look_at = player
+			kriz()
+	_yakindi = yakin
 	# oyuncu yaklaşınca selam / laf atma
 	if pd < 3.2 and state in ["dur", "gez"] and _greet_cd <= 0.0 and not diyalogda:
 		_greet_cd = randf_range(10.0, 16.0)
@@ -322,7 +373,7 @@ func _process(delta: float) -> void:
 	_mumble -= delta
 	if _mumble <= 0.0:
 		_mumble = randf_range(9.0, 18.0) if tier() == "deli" else randf_range(16.0, 30.0)
-		if pd < 14.0 and state in ["dur", "gez"] and not diyalogda:
+		if pd < SES_YAKIN and state in ["dur", "gez"] and not diyalogda:
 			say(line("feryat") if tier() == "deli" and randf() < 0.6 else line("mirilti_" + tier()), 3.0)
 	rotation.y = _yaw
 	_animate(delta, walk)
@@ -362,6 +413,9 @@ func _animate(delta: float, walk: float) -> void:
 			rz = 0.2
 		else:
 			rx = -0.25 + sin(_t * 1.3 + (1.0 if front else 0.0)) * 0.1
+		if data.get("pano", false) and front and s < 0 and not kr:
+			rx = -1.15 + sin(_t * 1.1) * 0.05      # doktor: panoyu göğüs hizasında tutar
+			rz = 0.05
 		if data.get("mendil", false) and front and s > 0 and (w < 0.05 or kr):
 			rx = -2.7 + sin(_t * 6.0) * 0.25          # halaycı: mendil hep havada
 			rz = 0.35 + sin(_t * 6.0) * 0.2
