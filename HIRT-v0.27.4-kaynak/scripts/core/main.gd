@@ -1130,7 +1130,9 @@ func _unhandled_input(event: InputEvent) -> void :
 		_on_vehicle()
 	elif event.is_action_pressed("camera_mode"):
 		cam.toggle_mode()
-		if player.vehicle != null:
+		if lunapark != null and lunapark.is_riding():
+			hud.show_notify("Koltuk kamerası (V: dış kamera)" if cam.seat_inside else "Dış kamera (V: koltuk kamerası)")
+		elif player.vehicle != null:
 			hud.show_notify("Kokpit kamerası (V: dış kamera)" if cam.cockpit else "Dış kamera (V: kokpit)")
 	elif event.is_action_pressed("map"):
 		hud.minimap.toggle_big()

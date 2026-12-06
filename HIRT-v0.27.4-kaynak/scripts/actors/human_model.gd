@@ -2531,7 +2531,7 @@ func hand_profile(side: String) -> String:
 			return "bat"
 		if _gun_held():
 			return "trigger" if (pose in AIM_POSES or _act.begins_with("recoil")) else "trigger_safe"
-		if pose in ["drive", "drive_tesbih"]:
+		if pose in ["drive", "drive_tesbih", "sit_bar"]:
 			return "wheel"
 		if _act in FIST_ACTS or pose in ["guard", "block", "punch", "punch_l", "windup"]:
 			return "fist"
@@ -2543,7 +2543,7 @@ func hand_profile(side: String) -> String:
 	# sol el
 	if _tesbih != null:
 		return "tesbih"
-	if pose in ["drive", "drive_tesbih"]:
+	if pose in ["drive", "drive_tesbih", "sit_bar"]:
 		return "wheel"
 	if _gun_held():
 		if _act == "reload" or _act.begins_with("reload"):
@@ -2911,7 +2911,7 @@ func animate(speed: float, delta: float, airborne: bool = false) -> void :
 
 
 	var hs: float = scale.y
-	var seat: float = (0.46 - 0.93 * hs) if pose in ["sit", "sit_hold", "sit_eat", "sit_cologne", "ride_tesbih", "drive_tesbih", "drive", "ride", "atli"] else float(NAMAZ_DROP.get(pose, 0.0)) * hs if pose.begins_with("namaz_") else (-0.52 * hs if crouch and cover_crouch else (-0.3 * hs if crouch else ((0.31 - 0.93 * hs) if pose == "floor" else 0.0)))
+	var seat: float = (0.46 - 0.93 * hs) if pose in ["sit", "sit_hold", "sit_bar", "sit_eat", "sit_cologne", "ride_tesbih", "drive_tesbih", "drive", "ride", "atli"] else float(NAMAZ_DROP.get(pose, 0.0)) * hs if pose.begins_with("namaz_") else (-0.52 * hs if crouch and cover_crouch else (-0.3 * hs if crouch else ((0.31 - 0.93 * hs) if pose == "floor" else 0.0)))
 	if _act == "getup":
 		# kalkarken ayaklar yerde kalsın: çömelik başlar, doğrulur
 		var gu: = clampf(_act_t / _act_dur, 0.0, 1.0)
@@ -3139,7 +3139,7 @@ func animate(speed: float, delta: float, airborne: bool = false) -> void :
 			hl = Vector3(-1.05, 0, -0.42);hr = Vector3(-1.05, 0, 0.42)
 			kl = Vector3(0.75, 0, 0);kr = Vector3(0.75, 0, 0)
 			sl = Vector3(-1.05, 0, 0.18);sr = Vector3(-1.05, 0, -0.18)
-			el = Vector3(-0.7, 0, 0);er = Vector3(-0.7, 0, 0)
+			el = Vector3(-1.02, 0, 0);er = Vector3(-1.02, 0, 0)
 			torso = Vector3(0.06, 0, 0)
 		"ride":
 			# v0.46.0: araç yolcusu — bacaklar öne uzanık (ayaklar torpido altında), eller dizlerde
@@ -3182,6 +3182,13 @@ func animate(speed: float, delta: float, airborne: bool = false) -> void :
 			sl = Vector3(-0.75, 0, 0.2);el = Vector3(-1.35, 0, 0)
 			sr = Vector3(-0.8 - cp * 0.35, 0, -0.18);er = Vector3(-1.4 - cp * 0.3, 0, 0)
 			torso = Vector3(0.06, 0, 0)
+		"sit_bar":
+			# v0.91.1: lunapark kabini — oturur, iki eliyle öndeki tutunma barını kavrar
+			hl = Vector3(-1.5, 0, 0);hr = Vector3(-1.5, 0, 0)
+			kl = Vector3(1.5, 0, 0);kr = Vector3(1.5, 0, 0)
+			sl = Vector3(-0.55, 0, -0.12);sr = Vector3(-0.55, 0, 0.12)
+			el = Vector3(-1.02, 0, 0);er = Vector3(-1.02, 0, 0)
+			torso = Vector3(0.1, 0, 0)
 		"sit_hold":
 
 			hl = Vector3(-1.5, 0, 0);hr = Vector3(-1.5, 0, 0)

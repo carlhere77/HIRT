@@ -16,18 +16,26 @@ extends Node
 
 const DEF: = {
 	"dolap": {"ad": "Dev Dönme Dolap", "anims": ["FerrisWheel_Rotate"], "board": Vector3(0, 0, 4.2), "exit": Vector3(1.8, 0, 4.6),
-		"pick": "lowest", "pose": "sit", "ses": "dolap_mekanik", "ses_db": -6.0, "zoom": 3.0, "cam_h": 1.6, "cam_dir": Vector3(0, 0, -1)},
+		"pick": "lowest", "pose": "sit_bar", "ses": "dolap_mekanik", "ses_db": -6.0, "zoom": 3.0, "cam_h": 1.6, "cam_dir": Vector3(0, 0, -1),
+		"ring": {"rect": Vector2(5.4, 4.2)}, "ic": true},
 	"atli": {"ad": "Atlı Karınca", "anims": ["Carousel_Rotate", "Carousel_Horses"], "board": Vector3(0, 0, 9.9), "exit": Vector3(0.9, 0, 10.4),
-		"pick": "near", "pose": "atli", "ses": "atli_muzik", "ses_db": -4.0, "zoom": 0.4, "cam_h": 0.9, "cam_dir": "merkez"},
+		"pick": "near", "pose": "atli", "ses": "atli_muzik", "ses_db": -4.0, "zoom": 0.4, "cam_h": 0.9, "cam_dir": "merkez",
+		"ring": {"r": 9.9}},
 	"korsan": {"ad": "Korsan Gemisi", "anims": ["PirateShip_Swing"], "board": Vector3(0, 0, 5.8), "exit": Vector3(1.4, 0, 6.2),
-		"pick": "near", "pose": "sit", "ses": "korsan_mekanik", "ses_db": -4.0, "zoom": 4.0, "cam_h": 1.4, "cam_dir": Vector3(0, 0, -1)},
+		"pick": "near", "pose": "sit", "ses": "korsan_mekanik", "ses_db": -4.0, "zoom": 4.0, "cam_h": 1.4, "cam_dir": Vector3(0, 0, -1),
+		"ring": {"rect": Vector2(9.4, 5.9)}},
 	"salincak": {"ad": "Zincirli Salıncak", "anims": ["SwingRide_Rotate", "SwingRide_Chairs"], "board": Vector3(0, 0, 7.9), "exit": Vector3(1.2, 0, 8.3),
-		"pick": "near", "pose": "sit", "ses": "salincak", "ses_db": -6.0, "zoom": 2.0, "cam_h": 1.3, "cam_dir": "merkez"},
+		"pick": "near", "pose": "sit", "ses": "salincak", "ses_db": -6.0, "zoom": 2.0, "cam_h": 1.3, "cam_dir": "merkez",
+		"ring": {"r": 7.9}},
 	"tren": {"ad": "Mini Hız Treni — Deniz Ejderi", "anims": [], "board": Vector3(-26.8, 0, 11.6), "exit": Vector3(-27.6, 0, 12.4),
-		"pick": "near", "pose": "sit", "ses": "", "ses_db": 0.0, "zoom": 2.0},
+		"pick": "near", "pose": "sit", "ses": "", "ses_db": 0.0, "zoom": 2.0,
+		"ring": {"line": [Vector3(-28.3, 0, -7.0), Vector3(-28.3, 0, 14.0)]}},
 	"carpisan": {"ad": "Çarpışan Arabalar", "anims": [], "board": Vector3(0, 0, 12.6), "exit": Vector3(1.6, 0, 13.2),
-		"pick": "near", "pose": "drive", "ses": "", "ses_db": 0.0, "zoom": 1.5, "cam_dir": "ileri"},
+		"pick": "near", "pose": "drive", "ses": "", "ses_db": 0.0, "zoom": 1.5, "cam_dir": "ileri",
+		"ring": {"rect": Vector2(16.2, 11.4)}},
 }
+const RING_ARA: = 3.0     # v0.91.1: biniş noktaları aletin çevresinde bu aralıkla dizilir (her yanından binilir)
+const RING_R: = 2.4
 const HIZ: = {"dolap": 1.0, "atli": 1.0, "korsan": 1.0, "salincak": 1.0}
 const TREN_SURE: = 44.0
 const TREN_BEKLE: = 8.0
@@ -82,7 +90,7 @@ func setup(m: Node) -> void:
 			_start_anims(r, d["anims"], HIZ.get(id, 1.0))
 			for s in n.find_children("SeatAnchor_*", "", true, false):
 				r["seats"].append(s)
-			Interactable.create(main, n.to_global(d["board"]), 2.6, "Bin: %s" % d["ad"], "lp_bin", id)
+			r["board_pts"] = _make_board_points(id, n)
 			if str(d["ses"]) != "":
 				_sound(n, str(d["ses"]), Vector3(0, 3, 0), float(d["ses_db"]), 70.0)
 			_collect_leds(n, true)
@@ -113,6 +121,72 @@ func setup(m: Node) -> void:
 	_build_fx()
 	_build_graph()
 	_spawn_visitors()
+
+## v0.91.1: aletin çevresine (daire / dikdörtgen / peron çizgisi) RING_ARA aralıkla biniş noktaları dizer; iskele dışına
+## ya da bir çarpışma kutusunun içine düşenler atlanır. Oyuncu aletin hangi yanında olursa olsun "[E] Bin" çıkar.
+func _make_board_points(id: String, n: Node3D) -> Array:
+	var d: Dictionary = DEF[id]
+	var ring: Dictionary = d.get("ring", {})
+	var loc: Array = []
+	if ring.has("r"):
+		var rr: float = ring["r"]
+		var k: = maxi(8, int(ceil(TAU * rr / RING_ARA)))
+		for i in k:
+			var a: = TAU * i / k
+			loc.append(Vector3(sin(a) * rr, 0, cos(a) * rr))
+	elif ring.has("rect"):
+		var h: Vector2 = ring["rect"]
+		var corners: = [Vector3(-h.x, 0, h.y), Vector3(h.x, 0, h.y), Vector3(h.x, 0, -h.y), Vector3(-h.x, 0, -h.y)]
+		for i in 4:
+			var a: Vector3 = corners[i]
+			var b: Vector3 = corners[(i + 1) % 4]
+			var k: = maxi(1, int(ceil(a.distance_to(b) / RING_ARA)))
+			for j in k:
+				loc.append(a.lerp(b, float(j) / k))
+	elif ring.has("line"):
+		var a: Vector3 = ring["line"][0]
+		var b: Vector3 = ring["line"][1]
+		var k: = maxi(1, int(ceil(a.distance_to(b) / RING_ARA)))
+		for j in k + 1:
+			loc.append(a.lerp(b, float(j) / k))
+	for e in ring.get("also", []):
+		loc.append(e)
+	if loc.is_empty():
+		loc.append(d["board"])
+	var out: Array = []
+	for lp in loc:
+		var g: Vector3 = n.to_global(lp)
+		g.y = LunaparkBuilder.Y
+		if not _walkable(g):
+			continue
+		Interactable.create(main, g + Vector3(0, 0.9, 0), RING_R, "Bin: %s" % d["ad"], "lp_bin", id)
+		out.append(g)
+	return out
+
+## iskelenin içinde ve hiçbir alet/stand çarpışma kutusunun içinde değil
+func _walkable(g: Vector3) -> bool:
+	if g.x < LunaparkBuilder.X0 + 1.0 or g.x > LunaparkBuilder.X1 - 1.0 or g.z < LunaparkBuilder.Z0 + 1.0 or g.z > LunaparkBuilder.Z1 - 1.5:
+		return false
+	var lp: Dictionary = main.world.points.get("lunapark", {})
+	var nodes: Dictionary = lp.get("rides", {})
+	for rid in LunaparkBuilder.RIDE_COL:
+		if not nodes.has(rid):
+			continue
+		var rn: Node3D = nodes[rid]
+		var l: = rn.to_local(g)
+		for c in LunaparkBuilder.RIDE_COL[rid]:
+			var sz: Vector3 = c[0]
+			var ce: Vector3 = c[1]
+			if absf(l.x - ce.x) < sz.x * 0.5 + 0.45 and absf(l.z - ce.z) < sz.z * 0.5 + 0.45 and sz.y > 0.5:
+				return false
+	for st in LunaparkBuilder.STANDS:
+		var sp: Vector3 = st[1]
+		var l2: = (g - sp).rotated(Vector3.UP, - float(st[2]))
+		var s2: Vector3 = st[3]
+		var c2: Vector3 = st[4]
+		if absf(l2.x - c2.x) < s2.x * 0.5 + 0.4 and absf(l2.z - c2.z) < s2.z * 0.5 + 0.4:
+			return false
+	return true
 
 ## glTF (NLA izleri) dışa aktarımı her animasyona diğer animasyonların nesnelerini de dinlenme pozuyla yazar; aynı anda
 ## oynayan iki animasyon birbirini sıfırlamasın diye hiç değişmeyen (sabit) iz'ler çıkarılır.
@@ -470,17 +544,18 @@ func board(id: String) -> void:
 		_tren_bekleyen = true
 		main.hud.show_notify("Deniz Ejderi turda — istasyona dönünce otomatik bineceksin, peronda bekle.")
 		return
-	var seat: = _pick_seat(id)
+	var seat: = _pick_seat(id, pl.global_position)
 	if seat == null:
 		main.hud.show_notify("%s şu an dolu, biraz bekle." % DEF[id]["ad"])
 		return
 	_seat_player(id, seat)
 
-func _pick_seat(id: String) -> Node3D:
+func _pick_seat(id: String, from: Vector3 = Vector3.INF) -> Node3D:
 	var r: Dictionary = rides[id]
 	var best: Node3D = null
 	var best_k: = INF
-	var bp: Vector3 = (r["node"] as Node3D).to_global(DEF[id]["board"])
+	# v0.91.1: oyuncunun bulunduğu yana en yakın boş koltuk (dolap: en alttaki kabin, onun içinde yakın koltuk)
+	var bp: Vector3 = from if from != Vector3.INF else (r["node"] as Node3D).to_global(DEF[id]["board"])
 	for s in r["seats"]:
 		var sn: Node3D = s
 		if occ.has(sn) and is_instance_valid(occ[sn]):
@@ -509,7 +584,8 @@ func _seat_player(id: String, seat: Node3D) -> void:
 	var pl = main.player
 	var model: Node3D = pl.model
 	riding = {"id": id, "seat": seat, "home": model.get_parent(), "xf": model.transform,
-		"layer": pl.collision_layer, "mask": pl.collision_mask, "zoom": main.cam.zoom}
+		"layer": pl.collision_layer, "mask": pl.collision_mask, "zoom": main.cam.zoom,
+		"exit_pos": _exit_from(id, pl.global_position)}
 	occ[seat] = pl
 	pl.frozen = true
 	pl.velocity = Vector3.ZERO
@@ -551,11 +627,27 @@ func _seat_player(id: String, seat: Node3D) -> void:
 	f.y = 0.0
 	if f.length() > 0.01:
 		main.cam.snap_behind(atan2(- f.x, - f.z))
+	# v0.91.1: koltuk (iç) kamerası — [V] dış kamera ile değişir; dönme dolapta içeriden başlar (koltuk + bar görünür)
+	main.cam.set_seat_view(seat, model, bool(d.get("ic", false)))
 	Sfx.play("click", -8.0, 0.9)
-	var msg: = "%s — iyi eğlenceler! İnmek için [%s]." % [DEF[id]["ad"], Settings.key_name("interact")]
+	var msg: = "%s — iyi eğlenceler! İnmek için [%s], kamera [%s]." % [DEF[id]["ad"], Settings.key_name("interact"), Settings.key_name("camera_mode")]
 	if id == "carpisan":
-		msg = "Çarpışan arabalar! W/S gaz-geri, A/D direksiyon. İnmek için [%s]." % Settings.key_name("interact")
+		msg = "Çarpışan arabalar! W/S gaz-geri, A/D direksiyon. İnmek için [%s], kamera [%s]." % [Settings.key_name("interact"), Settings.key_name("camera_mode")]
 	main.hud.show_notify(msg)
+
+## v0.91.1: iniş yeri = oyuncunun bindiği yer (iskele üstünde, kutu dışında); değilse en yakın biniş noktası
+func _exit_from(id: String, p: Vector3) -> Vector3:
+	var g: = Vector3(p.x, LunaparkBuilder.Y, p.z)
+	if _walkable(g):
+		return g
+	var best: Vector3 = (rides[id]["node"] as Node3D).to_global(DEF[id]["exit"])
+	var bd: = INF
+	for bp in rides[id].get("board_pts", []):
+		var dd: = (bp as Vector3).distance_to(g)
+		if dd < bd:
+			bd = dd
+			best = bp
+	return best
 
 ## İn — her an güvenle inilebilir; oyuncu aletin iniş noktasına bırakılır
 func exit_ride() -> void:
@@ -574,7 +666,9 @@ func exit_ride() -> void:
 	model.process_mode = Node.PROCESS_MODE_INHERIT
 	occ.erase(seat)
 	var n: Node3D = rides[id]["node"]
-	var ex: Vector3 = n.to_global(DEF[id]["exit"]) + Vector3(0, 0.25, 0)
+	var ex: Vector3 = (riding.get("exit_pos", n.to_global(DEF[id]["exit"])) as Vector3) + Vector3(0, 0.25, 0)
+	var away: = ex - n.global_position
+	main.cam.set_seat_view(null, null, false)
 	pl.process_mode = Node.PROCESS_MODE_INHERIT
 	pl.collision_layer = riding["layer"]
 	pl.collision_mask = riding["mask"]
@@ -582,7 +676,7 @@ func exit_ride() -> void:
 	main.cam.zoom = float(riding.get("zoom", 0.0))
 	riding = {}
 	_bump_player = {}
-	pl.teleport(ex, n.rotation.y)
+	pl.teleport(ex, atan2(away.x, away.z) if Vector2(away.x, away.z).length() > 0.1 else n.rotation.y)
 	main.cam.target = pl
 	main.cam.set_vehicle_mode(false)
 	Sfx.play("step", -6.0, 0.9)
@@ -592,7 +686,7 @@ func safe_position() -> Vector3:
 	if not is_riding():
 		return main.player.global_position
 	var n: Node3D = rides[riding["id"]]["node"]
-	return n.to_global(DEF[riding["id"]]["exit"]) + Vector3(0, 0.25, 0)
+	return (riding.get("exit_pos", n.to_global(DEF[riding["id"]]["exit"])) as Vector3) + Vector3(0, 0.25, 0)
 
 ## oyuncu başka bir nedenle (ölüm, ara sahne, ışınlanma) kontrolü kaybederse güvenli çıkış
 func force_exit() -> void:

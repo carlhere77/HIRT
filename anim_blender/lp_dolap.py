@@ -172,6 +172,17 @@ for i in range(N_KAB):
             q.box(KREM, (px + sx * 0.62, py - 2.12, 0), (0.55, 0.12, 1.4), bevel=0.04)
             q.box(PEMBE_K if col != PEMBE_K else LILA, (px + sx * 0.62, py - 2.04, 0), (0.5, 0.06, 1.34), bevel=0.03)
             q.box(KREM, (px + sx * 0.88, py - 1.85, 0), (0.08, 0.55, 1.4), bevel=0.03)
+        # v0.91.1: tutunma barı — iki bankın arasında altın çerçeve; her yolcu kendi önündeki çubuğu iki eliyle kavrar
+        # (Godot "sit_bar" pozunda eller koltuk çapasına göre eller ~0.47 m önde → kabinde x ±0.15, py − 1.58)
+        BY = py - 1.58
+        for sx in (-1, 1):
+            q.rod(ALTIN, (px + sx * 0.15, BY, -0.56), (px + sx * 0.15, BY, 0.56), 0.028, seg=10)
+        for sz in (-1, 1):
+            q.rod(ALTIN, (px - 0.15, BY, sz * 0.56), (px + 0.15, BY, sz * 0.56), 0.028, seg=10)
+            q.rod(ALTIN, (px, py - 2.51, sz * 0.56), (px, BY, sz * 0.56), 0.032, seg=10)
+            q.cyl(ALTIN, (px, py - 2.5, sz * 0.56), 0.07, 0.03, 12)
+            for sx in (-1, 1):
+                q.sphere(ALTIN, (px + sx * 0.15, BY, sz * 0.56), 0.042, 8, 5)
         # emniyet kapısı çizgisi + numara plakası
         q.box(ALTIN, (px, py - 1.95, 0.89), (0.5, 0.25, 0.02))
         q.box(ALTIN, (px, py - 1.95, -0.89), (0.5, 0.25, 0.02))

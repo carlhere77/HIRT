@@ -40,6 +40,12 @@ var _cyaw: = 0.0
 var _cpitch: = -0.08
 var _hidden_head: Node3D = null
 var _cockpit_car: Node3D = null
+## v0.91.1: lunapark koltuk (iç) kamerası — oyuncu bir alete binince göz koltuktadır (baş gizli): oturduğu koltuk,
+## önündeki tutunma barı ve elleri görünür. Alet dönerken/sallanırken koltukla birlikte döner. [V] dış kamera ile değişir.
+var seat_view: Node3D = null
+var seat_inside: = false
+var _seat_model: Node3D = null
+var _seat_head: Node3D = null
 
 ## Kamera kolunun güvenli uzunluğu: küre süpürmesiyle engel bulunur; engel yaklaşırsa hızla içeri girer
 ## (duvarın arkası görünmesin), açılınca yavaşça geri çıkar — kapı pervazlarında titreme olmaz.
@@ -97,6 +103,12 @@ func shake(a: float) -> void :
 	_shake = maxf(_shake, a)
 
 func toggle_mode() -> void :
+	if seat_view != null and is_instance_valid(seat_view):
+		seat_inside = not seat_inside
+		_cyaw = 0.0
+		_cpitch = -0.5
+		_apply_seat_vis()
+		return
 	if _vehicle:
 		cockpit = not cockpit
 		_cyaw = 0.0
@@ -145,9 +157,10 @@ func _apply_look(rel: Vector2) -> void :
 		sens *= float(Settings.get_v("vehicle_sens"))
 	var inv: = -1.0 if Settings.get_v("invert_y") else 1.0
 	var invx: = -1.0 if Settings.get_v("invert_x") else 1.0
-	if _in_cockpit():
-		_cyaw = clampf(_cyaw - rel.x * 0.0032 * sens * invx, -2.0, 2.0)
-		_cpitch = clampf(_cpitch - rel.y * 0.0026 * sens * inv, -0.75, 0.5)
+	if _in_cockpit() or _in_seat():
+		var ylim: = 2.6 if _in_seat() else 2.0
+		_cyaw = clampf(_cyaw - rel.x * 0.0032 * sens * invx, - ylim, ylim)
+		_cpitch = clampf(_cpitch - rel.y * 0.0026 * sens * inv, -1.1, 0.6)
 		return
 	yaw -= rel.x * 0.0032 * sens * invx
 	pitch = clampf(pitch - rel.y * 0.0026 * sens * inv, -1.15, 0.3)
@@ -164,6 +177,60 @@ func set_vehicle_mode(on: bool) -> void :
 	_cyaw = 0.0
 	_cpitch = -0.08
 	_apply_cockpit_vis()
+
+func _in_seat() -> bool:
+	return seat_inside and seat_view != null and is_instance_valid(seat_view)
+
+## Lunapark: koltuk çapası + binenin modeli verilir (null → kapat). inside: içeriden başla.
+func set_seat_view(seat: Node3D, model: Node3D, inside: bool) -> void:
+	seat_view = seat
+	_seat_model = model
+	seat_inside = inside and seat != null
+	_cyaw = 0.0
+	_cpitch = -0.5
+	_apply_seat_vis()
+
+func _apply_seat_vis() -> void:
+	if _seat_head != null and is_instance_valid(_seat_head):
+		_seat_head.visible = true
+	_seat_head = null
+	if not _in_seat():
+		if not _in_cockpit():
+			camera.near = 0.08
+		return
+	var h: Variant = _seat_model.get("_head") if _seat_model != null and is_instance_valid(_seat_model) else null
+	if h is Node3D:
+		_seat_head = h
+		_seat_head.visible = false
+	camera.near = 0.03
+
+func _seat_cam(delta: float) -> void:
+	var sxf: = seat_view.global_transform.orthonormalized()
+	var eye: Vector3
+	if _seat_head != null and is_instance_valid(_seat_head):
+		# başın merkezi, biraz önde (boyun/yaka görüntüye girmesin)
+		eye = _seat_head.global_position + sxf.basis.z * 0.07 + sxf.basis.y * 0.04
+	else:
+		eye = sxf * Vector3(0, 1.15, 0.05)
+	if _manual_t <= -3.0:
+		_cyaw = lerpf(_cyaw, 0.0, minf(1.0, delta * 1.5))
+		_cpitch = lerpf(_cpitch, -0.5, minf(1.0, delta * 1.5))
+	# koltuk +Z'ye bakar (HumanModel ileri yönü); kamera −Z'ye baktığından π döndürülür
+	var b: = sxf.basis * Basis(Vector3.UP, PI + _cyaw) * Basis(Vector3.RIGHT, _cpitch)
+	global_transform = Transform3D(b, eye)
+	var f: = - b.z
+	yaw = atan2( - f.x, - f.z)
+	arm.position = Vector3.ZERO
+	arm.spring_length = 0.0
+	_cur_len = -1.0
+	camera.fov = float(Settings.get_v("fov")) + 6.0
+	if _shake > 0.0:
+		_shake = maxf(0.0, _shake - delta * 2.5)
+		camera.h_offset = randf_range(-1, 1) * _shake * 0.03
+		camera.v_offset = randf_range(-1, 1) * _shake * 0.03
+	else:
+		camera.h_offset = 0.0
+		camera.v_offset = 0.0
 
 func _in_cockpit() -> bool:
 	return cockpit and _vehicle and target is Car
@@ -259,8 +326,8 @@ func _process(delta: float) -> void :
 	if absf(rx) > 0.15 or absf(ry) > 0.15:
 		var ps: float = Settings.get_v("pad_sens")
 		var inv: = -1.0 if Settings.get_v("invert_y") else 1.0
-		if _in_cockpit():
-			_cyaw = clampf(_cyaw - rx * delta * 3.0 * ps, -2.0, 2.0)
+		if _in_cockpit() or _in_seat():
+			_cyaw = clampf(_cyaw - rx * delta * 3.0 * ps, -2.6, 2.6)
 			_cpitch = clampf(_cpitch - ry * delta * 2.0 * ps * inv, -0.75, 0.5)
 		else:
 			yaw -= rx * delta * 3.0 * ps
@@ -272,6 +339,9 @@ func _process(delta: float) -> void :
 		_apply_look(take)
 		_pending -= take
 	_manual_t -= delta
+	if _in_seat():
+		_seat_cam(delta)
+		return
 	if _in_cockpit():
 		_cockpit_cam(delta)
 		return
