@@ -48,7 +48,7 @@ const HASTALAR: = [
 	 "cevap_deli": ["Doktor yok mu doktor?! Siz doktor musunuz?! Adam ölüyor!", "Ölüyorum! Bunu yazın! Düktür!", "Soru sormayın, doktor getirin!"], "cevap_orta": ["Siz doktor değilsiniz ama... iyi geliyorsunuz.", "Bazen ölmediğimi fark ediyorum, şaşırıyorum.", "Sargıyı ben kendim sarmıştım, itiraf ediyorum."], "cevap_iyi": ["Sanırım hiç ölmüyormuşum, sadece korkuyormuşum.", "Artık 'doktor yok mu' yerine 'günaydın' diyorum.", "Sargıyı çıkarmaya hazırım Balmis Hanım."],
 	 "oyuncu_deli": "Duktur musun?! Değil misin?! O zaman duktur bul! Duktur yok mu duktur, adam ölüyor! Hülülülülü!", "oyuncu_orta": "Sen doktor değilsin ama yüzün doktor yüzü. Biraz ölüyorum, az.", "oyuncu_iyi": "Hiç ölmedim biliyor musun? Bunca bağırdım, bir kere bile ölmedim.",
 	 "sakin": ["Ölmüyor muyum? Emin misin? ... Peki.", "Tamam, nefes alıyorum. Nefes alan ölmez, değil mi?"], "balmis": ["Balmis Hanım doktor değil ama doktordan iyi.", "Bana 'Cemil, ölmüyorsun' dedi. İnanmak istiyorum."]},
-	{"id": "necmi", "ses_id": "nisanlanan", "ad": "Nişanlanan Kanka", "oda": "a", "sabit": true, "nokta": Vector2(-22.0, 38.3), "giysi": "damat", "aks": ["papyon"], "akil": 35.0,
+	{"id": "necmi", "ses_id": "nisanlanan", "ad": "Nişanlanan Kanka", "oda": "a", "giysi": "damat", "aks": ["papyon"], "akil": 35.0,
 	 "feryat": ["Lüüü lüüü, duktur yok mu, adam nişanlanıyor!", "Lülülülülü! Yüzükler takılsın!", "Hülülülü! Kayınvalide geliyor!", "Duktur yok mu duktur! Adam nişanlanıyor!"],
 	 "mirilti_deli": ["Gelin nerede? Gelin mutfağa kaçtı!", "Yüzük... yüzük kayboldu..."], "mirilti_orta": ["Belki nişan acele oldu.", "Papyonum yamuk mu?"], "mirilti_iyi": ["Önce kendimi tanımalıyım, sonra nişan.", "Papyon bana yakışıyor ama."],
 	 "selam_deli": ["Nişanıma geldin! Lülülülü!", "Sen kız tarafı mısın, oğlan tarafı mı?"], "selam_orta": ["Merhaba, nişan ertelendi, haberin olsun.", "Hoş geldin, papyonum nasıl?"], "selam_iyi": ["Selam! Nişanı iptal ettim, kendime odaklanıyorum.", "Merhaba, bugün kimseyle nişanlanmadım."],
@@ -62,7 +62,7 @@ const HASTALAR: = [
 	 "cevap_deli": ["HALAY! Soruya halayla cevap veriyorum!", "Mendilimi elimden alırsanız ölürüm!", "Sağa iki sola bir, sağa iki sola bir!"], "cevap_orta": ["Halay çekmezsem yalnız hissediyorum.", "Böcekler hep birlikte oynar, ben yalnız kaldım.", "Yastıklı duvar iyi ama ritim yok."], "cevap_iyi": ["Halayı seviyorum ama ona bağımlı değilim artık.", "Sanırım kalabalık özlüyormuşum.", "Sizi de halaya bekliyorum Balmis Hanım, sakin bir halay."],
 	 "oyuncu_deli": "HALAY! HORON! Böcek düğünü var! Mendili tut, sağa iki sola bir! Hülülülülü!", "oyuncu_orta": "Halay çekmek iyi geliyor. Burada duvarlar yumuşak, düşsem de bir şey olmuyor.", "oyuncu_iyi": "Artık yalnız halay çekmiyorum. Bir gün sen de gel, salon büyük.",
 	 "sakin": ["Peki, yavaş halay. Çok yavaş.", "Tamam, mendili indirdim. Biraz."], "balmis": ["Balmis Hanım halay çekmiyor ama mendilimi tutmama izin veriyor.", "Bana müzik terapisi önerdi! Zurna!"]},
-	{"id": "tayfun", "ses_id": "lamba", "ad": "Lamba Kanka", "oda": "a", "sabit": true, "nokta": Vector2(-22.0, 36.0), "giysi": "deli_gomlegi", "aks": ["folyo"], "akil": 10.0, "doner": true,
+	{"id": "tayfun", "ses_id": "lamba", "ad": "Ampul Kanka", "oda": "a", "tavan": true, "nokta": Vector2(-22.0, 36.0), "giysi": "deli_gomlegi", "aks": ["folyo"], "akil": 10.0, "doner": true,
 	 "feryat": ["Lülülü! Lülülü! Lülülü!", "Lülülü! Hareket etmezsem lamba söner!", "Lülülülülü! Işık gitmesin!"],
 	 "mirilti_deli": ["Folyo şapka terlik dalgalarını engeller.", "Terliğin gölgesi... görüyorum..."], "mirilti_orta": ["Bugün hiç terlik görmedim. Bu iyi bir şey.", "Belki folyo gereksizdir... yok, kalsın."], "mirilti_iyi": ["Terlik sadece bir ayakkabı. Ayakkabı.", "Gömleği gevşetebilirler artık."],
 	 "selam_deli": ["Ayakkabın ne?! Terlik mi?! UZAK DUR!", "Folyo şapkan yok mu?! Tehlikedesin!"], "selam_orta": ["Merhaba. Terlik giymiyorsun, değil mi?", "Selam... ayaklarını görebilir miyim? Tamam."], "selam_iyi": ["Merhaba! Terliğe bakabiliyorum artık, uzaktan.", "Selam, folyo şapkamı yeniledim, moda için."],
@@ -83,7 +83,7 @@ const DOKTORLAR: = [
 	 "sakin": ["Ben sakinim, asıl hastaya söyle.", "Sağ ol, nöbet uzun."], "balmis": ["Balmis Hanım ofisinden çıkmıyor, işi bize bıraktı.", "Patron o, doktor biz."],
 	 "cevap_iyi": ["Durumu stabil.", "Bir hafta daha gözlem."]},
 	{"id": "dr_kogus", "ad": "Doktor Böcek (Koğuş)", "oda": "a", "giysi": "doktor", "aks": ["steteskop", "kafa_aynasi", "gozluk"], "pano": true,
-	 "akil": 95.0, "doktor": true, "doner": false, "sabit": true, "nokta": Vector2(-24.3, 37.1),
+	 "akil": 95.0, "doktor": true, "doner": false, "sabit": true, "nokta": Vector2(-22.0, 38.4),
 	 "feryat": ["Hemşire! Bu koğuşa ampul değil sakinleştirici lazım!"],
 	 "mirilti_iyi": ["Hareket sensörlü lamba... kim taktı bunu?", "Panoya not: hasta zıplıyor, lamba yanıyor.", "Teşhis kolay, tedavi zor."],
 	 "selam_iyi": ["Merhaba. Lambaya dikkat, bazen söner.", "Koğuş A'ya hoş geldiniz."],
@@ -101,8 +101,8 @@ const YORUM_ORTA: = ["İlerliyoruz! Yarın bir adım daha.", "Gördün mü? Bağ
 const YORUM_IYI: = ["Neredeyse taburcu! Ama acele etme, burası güzel.", "Seninle gurur duyuyorum. Gerçekten.", "Bu gidişle beni işsiz bırakacaksın!"]
 
 ## v0.92.0: Koğuş A'daki "Bu neden tavanda asılı?" sahnesi — kullanıcının verdiği ses kaydından iki böceğe ayrılmış
-## replikler, kayıttaki zamanlamasıyla (sn). "a" = soran (Nişanlanan Kanka), "b" = zıplayan (Lamba Kanka).
-## Tavandaki hareket sensörlü lamba: zıplayan böcek ~2.4 sn kıpırdamazsa söner, kıpırdayınca yanar.
+## replikler, kayıttaki zamanlamasıyla (sn). v0.93.1: "a" = soruları soran Doktor Böcek (aşağıda), "b" = tavanda baş aşağı
+## asılı Ampul Kanka. Kafası ampul gibi yanar: kıpırdadıkça yanar, ~2.4 sn kıpırdamazsa söner.
 const LAMBA_DIYALOG: = [
 	[0.0, "b", "Lülülü!", "tavan_b_0.ogg"],
 	[0.95, "a", "Bu neden tavanda asılı duruyor?", "tavan_a_0.ogg"],
@@ -166,9 +166,7 @@ func setup(m: Node, b: IndoorPerson) -> void:
 		h.setup(main, d, pts)
 		h.said.connect(_on_said)
 		hastalar.append(h)
-		if d["id"] == "necmi":
-			_cift_a = h
-		elif d["id"] == "tayfun":
+		if d["id"] == "tayfun":
 			_cift_b = h
 	for d in DOKTORLAR:
 		var pts2: Array = [W(d["nokta"])]
@@ -180,6 +178,8 @@ func setup(m: Node, b: IndoorPerson) -> void:
 		dr.setup(main, d, pts2)
 		dr.said.connect(_on_said)
 		doktorlar.append(dr)
+		if d["id"] == "dr_kogus":
+			_cift_a = dr          # v0.93.1: soruları doktor sorar
 	# salondaki "Doktor yok mu?" diye bağıran hastaya doktor koşar
 	for h in hastalar:
 		if h.data["id"] == "cemil":
@@ -192,37 +192,32 @@ func setup(m: Node, b: IndoorPerson) -> void:
 		balmis.said.connect(func(who, t): _on_said(who, t))
 		# v0.93.0: Balmis ofisinde oturur (tur atmaz); hastaları doktor böcekler bekler
 
-## tavandan kabloyla sarkan ampul (hareket sensörlü) — Koğuş A, zıplayan böceğin tepesinde
+## v0.93.1: Ampul Kanka'nın kafasında yanan ampul (gövdeye bağlı; böcek tavanda baş aşağı asılı olduğundan aşağı bakar)
 func _build_lamba() -> void:
+	if _cift_b == null:
+		return
 	_lamba = Node3D.new()
-	main.add_child(_lamba)
-	_lamba.global_position = O + Vector3(LAMBA_POS.x, 5.0, LAMBA_POS.y)
-	var kablo: = MeshInstance3D.new()
-	var cm: = CylinderMesh.new()
-	cm.top_radius = 0.012
-	cm.bottom_radius = 0.012
-	cm.height = 1.45
-	kablo.mesh = cm
-	kablo.position = Vector3(0, -0.725, 0)
+	_cift_b._body.add_child(_lamba)
+	_lamba.position = Vector3(0, 1.29, 0.05)        # kafanın tepesi (gövde yerel)
 	var km: = StandardMaterial3D.new()
-	km.albedo_color = Color(0.08, 0.08, 0.08)
-	kablo.material_override = km
-	_lamba.add_child(kablo)
+	km.albedo_color = Color(0.7, 0.66, 0.55)
+	km.metallic = 0.8
+	km.roughness = 0.35
 	var duy: = MeshInstance3D.new()
 	var dm: = CylinderMesh.new()
-	dm.top_radius = 0.035
-	dm.bottom_radius = 0.045
-	dm.height = 0.09
+	dm.top_radius = 0.034
+	dm.bottom_radius = 0.042
+	dm.height = 0.07
 	duy.mesh = dm
-	duy.position = Vector3(0, -1.49, 0)
+	duy.position = Vector3(0, 0.03, 0)
 	duy.material_override = km
 	_lamba.add_child(duy)
 	var amp: = MeshInstance3D.new()
 	var sm: = SphereMesh.new()
-	sm.radius = 0.075
+	sm.radius = 0.07
 	sm.height = 0.17
 	amp.mesh = sm
-	amp.position = Vector3(0, -1.61, 0)
+	amp.position = Vector3(0, 0.13, 0)
 	_lamba_mat = StandardMaterial3D.new()
 	_lamba_mat.albedo_color = Color(1.0, 0.97, 0.88)
 	_lamba_mat.emission_enabled = true
@@ -232,7 +227,7 @@ func _build_lamba() -> void:
 	amp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_lamba.add_child(amp)
 	_lamba_isik = OmniLight3D.new()
-	_lamba_isik.position = Vector3(0, -1.7, 0)
+	_lamba_isik.position = Vector3(0, 0.22, 0)
 	_lamba_isik.omni_range = 7.0
 	_lamba_isik.light_color = Color(1.0, 0.86, 0.6)
 	_lamba_isik.light_energy = 0.0
@@ -255,7 +250,6 @@ func _lamba_tick(delta: float) -> void:
 	_lamba_k = hedef if hedef > _lamba_k else move_toward(_lamba_k, hedef, delta * 6.0)
 	_lamba_mat.emission_energy_multiplier = 9.0 * _lamba_k
 	_lamba_isik.light_energy = 2.6 * _lamba_k
-	_lamba.rotation = Vector3(sin(Time.get_ticks_msec() * 0.0011) * 0.04, 0, sin(Time.get_ticks_msec() * 0.0008) * 0.04)
 	_diyalog_tick(delta, pd)
 
 func _diyalog_tick(delta: float, pd: float) -> void:
@@ -266,6 +260,7 @@ func _diyalog_tick(delta: float, pd: float) -> void:
 		var bos: bool = _cift_a.state in ["dur", "gez"] and _cift_b.state in ["dur", "gez"]
 		if _diy_cd <= 0.0 and pd < 8.0 and bos and not main.hud.dialog_open() and not Hamambocegi._ses_mesgul():
 			_diy_t = 0.0
+			Hamambocegi.sahne = true
 			_diy_tepki = false
 			_diy_i = 0
 			_diy_z = 0
@@ -304,6 +299,7 @@ func _dr_kogus() -> Hamambocegi:
 
 func _diyalog_bitir() -> void:
 	_diy_t = -1.0
+	Hamambocegi.sahne = false
 	var drk: = _dr_kogus()
 	if drk:
 		drk.diyalogda = false

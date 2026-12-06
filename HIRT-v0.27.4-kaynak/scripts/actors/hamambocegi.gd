@@ -40,11 +40,15 @@ var _greet_cd: = 0.0
 var _krizler: = 0
 ## v0.92.0: yerinden ayrılmayan böcek (ikili diyalog çifti), diyalog kilidi ve diyalogdaki zıplama
 var sabit: = false
+## v0.93.1: tavanda baş aşağı asılı böcek (ayakları tavanda); kafası ampul gibi yanar (DeliHastalar lamba sahnesi)
+var tavan: = false
+const TAVAN_Y: = 5.0
 var diyalogda: = false          # DeliHastalar ikili diyaloğu oynatırken gezinme/feryat durur
 var zipla: = false              # yerinde hoplar (krizdeki gibi), dönmeden
 var karsi: Node3D = null        # diyalogda baktığı böcek
 ## v0.93.0: ses karışmasın — aynı anda yalnız bir böceğin gerçek sesi çalar; böcek ancak oyuncu yanına gelince konuşur
 static var _ses_sahibi: Hamambocegi = null
+static var sahne: = false        # lamba sahnesi oynarken diğer böcekler laf atmaz (altyazı karışmasın)
 const SES_YAKIN: = 6.5           # bu mesafeye girince kendi repliğini söyler
 const SES_DUYMA: = 11.0          # 3B sesin duyulduğu en uzak mesafe
 var _yakindi: = false
@@ -147,8 +151,11 @@ func setup(m: Node, d: Dictionary, pts: Array) -> void:
 	sh.position = Vector3(0, 0.65, 0)
 	cs.add_child(sh)
 	add_child(cs)
-	sabit = bool(d.get("sabit", false))
-	interact = Interactable.create(self, Vector3(0, 0.9, 0), 2.0, "Konuş: " + display_name, "bocek", self)
+	tavan = bool(d.get("tavan", false))
+	sabit = tavan or bool(d.get("sabit", false))
+	interact = Interactable.create(self, Vector3(0, 0.9, 0), 3.8 if tavan else 2.0, "Konuş: " + display_name, "bocek", self)
+	if tavan:
+		position.y = TAVAN_Y
 	_yaw = randf() * TAU
 	_mumble = randf_range(4.0, 12.0)
 
@@ -296,6 +303,8 @@ func _process(delta: float) -> void:
 	var pd: = 99.0
 	if player != null:
 		pd = global_position.distance_to(player.global_position)
+		if tavan:
+			pd = Vector2(global_position.x - player.global_position.x, global_position.z - player.global_position.z).length()
 	if pd > 45.0 and state != "seans":
 		return                       # uzaktayken düşünmez / oynamaz
 	var walk: = 0.0
@@ -357,14 +366,14 @@ func _process(delta: float) -> void:
 	# v0.93.0: oyuncu yanına gelince kendi repliğini (gerçek ses) söyler — her böcek ayrı, sırayla
 	_yakin_cd = maxf(0.0, _yakin_cd - delta)
 	var yakin: = pd < SES_YAKIN
-	if yakin and not _yakindi and _yakin_cd <= 0.0 and state in ["dur", "gez"] and not diyalogda and not data.get("doktor", false) and not sabit:
+	if yakin and not _yakindi and _yakin_cd <= 0.0 and state in ["dur", "gez"] and not diyalogda and not sahne and not data.get("doktor", false) and not sabit:
 		if not _ses_mesgul():
 			_yakin_cd = 25.0
 			_look_at = player
 			kriz()
 	_yakindi = yakin
 	# oyuncu yaklaşınca selam / laf atma
-	if pd < 3.2 and state in ["dur", "gez"] and _greet_cd <= 0.0 and not diyalogda:
+	if pd < 3.2 and state in ["dur", "gez"] and _greet_cd <= 0.0 and not diyalogda and not sahne:
 		_greet_cd = randf_range(10.0, 16.0)
 		state = "sohbet"
 		_look_at = player
@@ -373,9 +382,14 @@ func _process(delta: float) -> void:
 	_mumble -= delta
 	if _mumble <= 0.0:
 		_mumble = randf_range(9.0, 18.0) if tier() == "deli" else randf_range(16.0, 30.0)
-		if pd < SES_YAKIN and state in ["dur", "gez"] and not diyalogda:
+		if pd < SES_YAKIN and state in ["dur", "gez"] and not diyalogda and not sahne:
 			say(line("feryat") if tier() == "deli" and randf() < 0.6 else line("mirilti_" + tier()), 3.0)
-	rotation.y = _yaw
+	if tavan:
+		# baş aşağı asılı: kıpırdarken sallanır, dururken hafifçe salınır
+		var sw: = 0.22 if zipla else 0.05
+		rotation = Vector3(sin(_t * (5.0 if zipla else 0.9)) * sw, _yaw, PI + sin(_t * (3.7 if zipla else 0.7)) * sw * 0.6)
+	else:
+		rotation.y = _yaw
 	_animate(delta, walk)
 
 func _animate(delta: float, walk: float) -> void:
