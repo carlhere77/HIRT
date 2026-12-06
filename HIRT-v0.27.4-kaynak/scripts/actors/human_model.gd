@@ -2911,7 +2911,7 @@ func animate(speed: float, delta: float, airborne: bool = false) -> void :
 
 
 	var hs: float = scale.y
-	var seat: float = (0.46 - 0.93 * hs) if pose in ["sit", "sit_hold", "sit_eat", "sit_cologne", "ride_tesbih", "drive_tesbih", "drive", "ride"] else float(NAMAZ_DROP.get(pose, 0.0)) * hs if pose.begins_with("namaz_") else (-0.52 * hs if crouch and cover_crouch else (-0.3 * hs if crouch else ((0.31 - 0.93 * hs) if pose == "floor" else 0.0)))
+	var seat: float = (0.46 - 0.93 * hs) if pose in ["sit", "sit_hold", "sit_eat", "sit_cologne", "ride_tesbih", "drive_tesbih", "drive", "ride", "atli"] else float(NAMAZ_DROP.get(pose, 0.0)) * hs if pose.begins_with("namaz_") else (-0.52 * hs if crouch and cover_crouch else (-0.3 * hs if crouch else ((0.31 - 0.93 * hs) if pose == "floor" else 0.0)))
 	if _act == "getup":
 		# kalkarken ayaklar yerde kalsın: çömelik başlar, doğrulur
 		var gu: = clampf(_act_t / _act_dur, 0.0, 1.0)
@@ -3134,6 +3134,13 @@ func animate(speed: float, delta: float, airborne: bool = false) -> void :
 			sl = Vector3(-1.2 - st, 0, 0.2);el = Vector3(-0.55 + absf(st) * 0.3, 0, 0)
 			sr = Vector3(-1.2 + st, 0, -0.2);er = Vector3(-0.55 + absf(st) * 0.3, 0, 0)
 			torso = Vector3(-0.08, 0, 0)
+		"atli":
+			# v0.91.0: atlıkarıncada ata binmiş — bacaklar iki yana açık, dizler hafif bükük, eller öndeki direği tutar
+			hl = Vector3(-1.05, 0, -0.42);hr = Vector3(-1.05, 0, 0.42)
+			kl = Vector3(0.75, 0, 0);kr = Vector3(0.75, 0, 0)
+			sl = Vector3(-1.05, 0, 0.18);sr = Vector3(-1.05, 0, -0.18)
+			el = Vector3(-0.7, 0, 0);er = Vector3(-0.7, 0, 0)
+			torso = Vector3(0.06, 0, 0)
 		"ride":
 			# v0.46.0: araç yolcusu — bacaklar öne uzanık (ayaklar torpido altında), eller dizlerde
 			hl = Vector3(-1.45, 0, -0.05);hr = Vector3(-1.45, 0, 0.05)

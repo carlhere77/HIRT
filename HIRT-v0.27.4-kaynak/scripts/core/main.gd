@@ -58,6 +58,7 @@ var arsa_builds: ArsaBuilds
 var kids: KidsPlay
 var club_houses: ClubHouses
 var sahilkent: Sahilkent   # v0.86.0: Sahilkent kontrol noktası
+var lunapark: Lunapark     # v0.91.0: HIRT Lunapark (binilebilir aletler)
 var sea: Sea
 var school: SchoolLife
 var auction: AuctionHouse
@@ -271,6 +272,10 @@ func _ready() -> void :
 	sahilkent.name = "Sahilkent"
 	add_child(sahilkent)
 	sahilkent.setup(self)
+	lunapark = Lunapark.new()
+	lunapark.name = "Lunapark"
+	add_child(lunapark)
+	lunapark.setup(self)
 	sea = Sea.new()   # v0.84.0: deniz (su yüzeyi, merdivenler, suya düşen araç)
 	sea.name = "Deniz"
 	add_child(sea)
@@ -985,7 +990,7 @@ func _save_block_reason() -> String:
 
 func autosave() -> void :
 	if _started and _save_block_reason() == "":
-		Game.autosave(player.global_position)
+		Game.autosave(lunapark.safe_position() if lunapark != null else player.global_position)
 
 func _collect_state() -> Dictionary:
 	var ns: Dictionary = {}
@@ -1023,7 +1028,7 @@ func _on_menu_request(action: String, arg: Variant) -> void :
 			get_tree().paused = false
 		"save":
 			Game.current_slot = int(arg)
-			Game.save_game(player.global_position, int(arg))
+			Game.save_game(lunapark.safe_position() if lunapark != null else player.global_position, int(arg))
 		"main_menu":
 			menus.transition( func():
 				get_tree().paused = false
@@ -2556,10 +2561,15 @@ func _on_interact() -> void :
 	if auction != null and auction.active:
 		auction.player_bid()
 		return
+	if lunapark != null and lunapark.is_riding():
+		lunapark.exit_ride()
+		return
 	var ia: = player.nearest_interactable()
 	if ia == null:
 		return
 	match ia.action_id:
+		"lp_bin":
+			lunapark.board(str(ia.data))
 		"tv":
 			ia.data.on_interact()
 		"nb_ayir":
@@ -2943,6 +2953,8 @@ func _paint() -> void :
 func _on_vehicle() -> void :
 	if not _started or hud.dialog_open() or get_tree().paused or player.down:
 		return
+	if lunapark != null and lunapark.is_riding():
+		return
 	if player.vehicle != null:
 		_exit_vehicle()
 		return
@@ -3113,6 +3125,8 @@ func _process(delta: float) -> void :
 	if not police.is_arresting():
 		if social.taunt_t > 0.0 and social.taunt_npc != null:
 			hud.set_prompt("[%s] Cevap ver — %s sana sataşıyor" % [Settings.key_name("interact"), social.taunt_npc.npc_name])
+		elif lunapark != null and lunapark.is_riding():
+			hud.set_prompt("[%s] İn" % Settings.key_name("interact"))
 		else:
 			var ia: = player.nearest_interactable()
 			var bs: Node3D = player._find_target(1.6, 0.45) if player.vehicle == null else null

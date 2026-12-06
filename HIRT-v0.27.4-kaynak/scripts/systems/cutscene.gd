@@ -113,6 +113,8 @@ func play(title: String, subtitle: String, shots: Array, on_done: Callable) -> v
 		main.add_child(cam)
 	cam.make_current()
 	if main.player:
+		if main.get("lunapark") != null:
+			main.lunapark.force_exit()   # v0.91.0: ara sahne başlarken lunaparktaki aletten güvenle in
 		main.player.frozen = true
 		main.player.velocity = Vector3.ZERO
 	_hud_was = main.hud.visible

@@ -320,6 +320,39 @@ func _sk_base() -> void:
 			draw_rect(mr, hc)
 			if _scale > 1.2:
 				draw_rect(mr, ho, false, 1.0)
+	_lunapark_layer()
+
+## v0.91.0: HIRT Lunapark — iskele, aletler ve ad
+func _lunapark_layer() -> void:
+	var lp: Dictionary = world.points.get("lunapark", {}) if world else {}
+	if lp.is_empty():
+		return
+	var lr: Rect2 = lp["rect"]
+	if not _visible(lr):
+		return
+	draw_rect(_rect(lr), Color(0.72, 0.55, 0.38, 0.97))
+	draw_rect(_rect(lr), Color(1.0, 0.7, 0.8, 0.95), false, 2.0)
+	var cols: = {"dolap": Color(1.0, 0.62, 0.75), "atli": Color(0.98, 0.82, 0.35), "carpisan": Color(0.35, 0.8, 0.82),
+		"salincak": Color(0.7, 0.6, 0.95), "korsan": Color(0.9, 0.3, 0.3), "tren": Color(0.45, 0.85, 0.6), "giris": Color(1, 1, 1)}
+	var rad: = {"dolap": 10.0, "atli": 9.0, "carpisan": 0.0, "salincak": 7.0, "korsan": 0.0, "tren": 0.0, "giris": 0.0}
+	for id in lp["rides"]:
+		var n: Node3D = lp["rides"][id]
+		var c: Vector2 = _w2m(n.global_position)
+		var col: Color = cols.get(id, Color.WHITE)
+		match id:
+			"carpisan":
+				draw_rect(_rect(Rect2(n.global_position.x - 16.5, n.global_position.z - 11.5, 33.0, 23.0)), col)
+			"korsan":
+				draw_rect(_rect(Rect2(n.global_position.x - 7.0, n.global_position.z - 4.0, 14.0, 8.0)), col)
+			"tren":
+				draw_rect(_rect(Rect2(n.global_position.x - 27.0, n.global_position.z - 21.0, 54.0, 42.0)), Color(col, 0.55))
+				draw_rect(_rect(Rect2(n.global_position.x - 27.0, n.global_position.z - 21.0, 54.0, 42.0)), col, false, 1.5)
+			"giris":
+				draw_rect(_rect(Rect2(n.global_position.x - 8.0, n.global_position.z - 2.0, 16.0, 4.0)), Color(1.0, 0.65, 0.78))
+			_:
+				draw_circle(c, maxf(2.0, float(rad[id]) * _scale), col)
+	if _scale > 0.5:
+		_txt(_w2m(Vector3(lr.get_center().x, 0, lr.position.y + lr.size.y * 0.5)), "LUNAPARK", int(clampf(10.0 + _scale * 4.0, 11.0, 22.0)), Color(1.0, 0.85, 0.92))
 
 func _txt(p: Vector2, t: String, fs: int, col: Color, ang: float = 0.0, outline: int = 4) -> void:
 	var font: = ThemeDB.fallback_font

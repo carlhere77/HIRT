@@ -152,7 +152,9 @@ static func build(w) -> void:
 		[Vector3(gx0, 0, -221.0), Vector3(gx0, 0, gz1), Vector3(-1, 0, 0)],
 		[Vector3(gx0, 0, gz1), Vector3(gx1, 0, gz1), Vector3(0, 0, 1)],
 		[Vector3(gx1, 0, gz0), Vector3(gx1, 0, gz1), Vector3(1, 0, 0)],
-		[Vector3(gx0, 0, gz0), Vector3(gx1, 0, gz0), Vector3(0, 0, -1)]]
+		# v0.91.0: güney rıhtımı lunapark iskelesinin bağlandığı yerde (x 800–980) açık
+		[Vector3(gx0, 0, gz0), Vector3(LunaparkBuilder.X0, 0, gz0), Vector3(0, 0, -1)],
+		[Vector3(LunaparkBuilder.X1, 0, gz0), Vector3(gx1, 0, gz0), Vector3(0, 0, -1)]]
 	var rng: = RandomNumberGenerator.new()
 	rng.seed = 8821
 	var rocks: Array = [_rock_mesh(1), _rock_mesh(2), _rock_mesh(3)]

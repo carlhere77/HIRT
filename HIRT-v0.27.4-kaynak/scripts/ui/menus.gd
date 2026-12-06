@@ -6,7 +6,7 @@ extends CanvasLayer
 signal request(action: String, arg: Variant)
 
 const ACCENT: = Color(1.0, 0.78, 0.25)
-const VERSION: = "v0.90.1 • Windows"
+const VERSION: = "v0.91.0 • Windows"
 const TIPS: = [
 	"Kılık değiştirmek (giyim mağazası ya da berber) aranma seviyeni bir yıldız düşürür.", 
 	"Evin güvenli bölgedir; polis seni orada daha çabuk unutur.", 

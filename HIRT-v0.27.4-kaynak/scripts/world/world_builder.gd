@@ -748,6 +748,7 @@ func _st_district() -> void:
 func _st_yeni() -> void:
 	YeniBolge.build(self)   # v0.83.0: haritanın alanını ikiye katlayan imar alanı (x 570–1190)
 	Sea.build(self)         # v0.84.0: Bağlantı Yolu'nun iki yanı ve bölgenin çevresi deniz
+	LunaparkBuilder.build(self)   # v0.91.0: Sahilkent sahil lunaparkı (güney rıhtımından denize uzanan iskele)
 func _st_interiors() -> void:
 	load("res://scripts/world/shop_interiors.gd").build(self)
 
@@ -785,6 +786,7 @@ func build() -> void :
 	PlacesBuilder.build_district_shops(self)
 	YeniBolge.build(self)
 	Sea.build(self)
+	LunaparkBuilder.build(self)
 	load("res://scripts/world/shop_interiors.gd").build(self)   # v0.27.1
 	finalize()
 
