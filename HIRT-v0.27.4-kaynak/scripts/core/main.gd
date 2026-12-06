@@ -10,6 +10,7 @@ var player: Player
 var cam: CameraRig
 var cutscene: MissionCutscene
 var intro: StoryIntro
+var notebook: NotebookIntro
 var phone: PhoneUI
 var ezan_alarm: EzanAlarm
 var crew_talk: CrewTalk
@@ -167,6 +168,9 @@ func _ready() -> void :
 	intro = StoryIntro.new()
 	intro.setup(self)
 	add_child(intro)
+	notebook = NotebookIntro.new()
+	notebook.setup(self)
+	add_child(notebook)
 	phone = PhoneUI.new()
 	phone.setup(self)
 	add_child(phone)
@@ -795,7 +799,8 @@ func _start_new() -> void :
 	missions.refresh_hint()
 
 	if Settings.get_v("intro_cine") and ( not is_script_run() or Engine.has_meta("test_intro_cine")):
-		intro.play( func():
+		# v0.95.0: 3D açılış sinematiği yerine defter karikatürleri
+		notebook.play( func():
 			_wake_at_home()
 			_opening_call())
 	else:
