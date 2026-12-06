@@ -17,6 +17,8 @@ VIDEO = SRC + f"{MOD}_ham.mp4"
 FONT = "/usr/share/fonts/opentype/inter/"
 
 # (çekim id, çıkış süresi sn, kaynakta başlangıç sn)
+KLING = os.environ.get("KLING") == "1" and MOD == "steam"
+SURUM = "v2_kling" if KLING else "v1"
 if MOD == "steam":
     KURGU = [
         ("14_sahilkent_hava", 5.0, 0.6), ("01_kus_bakisi", 3.0, 1.2), ("02_cay_ocagi", 4.0, 0.0),
@@ -27,6 +29,17 @@ if MOD == "steam":
         ("08_kovalamaca", 5.0, 0.3), ("09_kovalamaca_on", 3.0, 0.2), ("20_gece_sehir", 4.0, 1.0),
         ("18_iskele", 4.0, 0.6), ("13_final", 4.0, 0.0), ("LOGO", 5.0, 0),
     ]
+    if KLING:   # Kling ara çekimleri yalnızca gerçek kareden devam eder; süreler v1 ile aynı
+        K = dict((k[0], k) for k in KURGU)
+        yeni = []
+        for k in KURGU:
+            if k[0] == "14_sahilkent_hava": yeni += [("14_sahilkent_hava", 2.5, 3.5), ("KLING:K1_a", 2.5, 0.0, 1.0)]
+            elif k[0] == "15_fener_gecis": yeni += [("15_fener_gecis", 1.5, 3.5), ("KLING:K3_b", 2.5, 0.0, 1.3)]
+            elif k[0] == "16_sahil_yolu": yeni += [("16_sahil_yolu", 3.0, 0.0), ("KLING:K2_b", 3.0, 0.0, 1.0)]
+            elif k[0] == "20_gece_sehir": yeni += [("20_gece_sehir", 2.0, 4.0), ("KLING:K4_a", 2.0, 0.0, 1.25)]
+            else: yeni.append(k)
+        KURGU = yeni
+        WORK = WORK + "_kling"; os.makedirs(WORK, exist_ok=True)
     # (başlangıç, bitiş, metin) — seslendirme satırları ekran yazısı olarak (geçici)
     YAZI = [
         (5.3, 7.8, "Bazı şehirler vardır…"), (8.3, 11.6, "Sokağında hikâyeler yazılır."),
@@ -125,13 +138,19 @@ def alt_karartma_png(path):
     g.save(path)
 
 
-def parca(i, sid, dur, bas, son=False):
-    out = f"{WORK}/{i:02d}_{sid}.mp4"
+def parca(i, sid, dur, bas, hiz=1.0, son=False):
+    out = f"{WORK}/{i:02d}_{sid.replace(':', '_')}.mp4"
     if os.path.exists(out):
         return out
     tmp = out[:-4] + ".tmp.mp4"
     blend = f"/mnt/user-data/uploads/HIRT-v0.24.3-Yeni/HIRT_Fragman/blender/logo_{'yatay' if MOD == 'steam' else 'dikey'}_1080.mp4"
-    if sid == "LOGO" and os.path.exists(blend):
+    if sid.startswith("KLING:"):
+        src = f"/mnt/user-data/uploads/HIRT-v0.24.3-Yeni/HIRT_Fragman/kling/kling_{sid[6:]}.mp4"
+        vf = (f"trim=start={bas}:duration={dur * hiz:.3f},setpts=(PTS-STARTPTS)/{hiz},framerate=fps={FPS},"
+              f"scale={W}:{H},{GRADE},trim=duration={dur:.4f}")
+        if son: vf += f",fade=t=out:st={dur-0.5:.3f}:d=0.5"
+        run(["ffmpeg", "-v", "error", "-y", "-i", src, "-vf", vf + ",format=yuv420p", "-an", *ENC, tmp])
+    elif sid == "LOGO" and os.path.exists(blend):
         p = f"{WORK}/logo_yazi.png"; logo_yazi_png(p)
         ek, giris = [], ""
         if MOD == "dikey":
@@ -174,9 +193,9 @@ def parca(i, sid, dur, bas, son=False):
 
 parts = [parca(i, *k, son=(i + 1 < len(KURGU) and KURGU[i + 1][0] == "LOGO")) for i, k in enumerate(KURGU)]
 toplam = sum(k[1] for k in KURGU)
-lst = f"{WORK}/liste.txt"
+lst = f"{WORK}/liste_{SURUM}.txt"
 open(lst, "w").write("".join(f"file '{p}'\n" for p in parts))
-run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", f"{WORK}/goruntu.mp4"])
+run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", f"{WORK}/goruntu_{SURUM}.mp4"])
 
 # Yazı ve son geçişler
 def esc(t): return t.replace("\\", "\\\\").replace(":", "\\:").replace("'", "’").replace("%", "\\%")
@@ -194,9 +213,9 @@ lufs = "-14" if MOD == "steam" else "-13"
 af = f"atrim=duration={toplam},afade=t=out:st={toplam-1.2}:d=1.2,loudnorm=I={lufs}:TP=-1.5:LRA=11,alimiter=limit=0.84:level=false"
 os.makedirs("/mnt/user-data/outputs/fragman", exist_ok=True)
 for ad, v in [("yazili", vf), ("temiz", vf_temiz)]:
-    out = f"/mnt/user-data/outputs/fragman/HIRT_{MOD}_kurgu_v1_{ad}.mp4"
+    out = f"/mnt/user-data/outputs/fragman/HIRT_{MOD}_kurgu_{SURUM}_{ad}.mp4"
     tmp = out[:-4] + ".tmp.mp4"
-    run(["ffmpeg", "-v", "error", "-y", "-i", f"{WORK}/goruntu.mp4", "-i", muz, "-vf", v, "-af", af,
+    run(["ffmpeg", "-v", "error", "-y", "-i", f"{WORK}/goruntu_{SURUM}.mp4", "-i", muz, "-vf", v, "-af", af,
          "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-preset", "medium", "-crf", "17", "-pix_fmt", "yuv420p",
          "-c:a", "aac", "-b:a", "256k", "-ar", "48000", "-movflags", "+faststart", "-t", str(toplam), tmp])
     os.replace(tmp, out)
