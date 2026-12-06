@@ -38,6 +38,11 @@ var _talk_t: = 0.0
 var _mumble: = 6.0
 var _greet_cd: = 0.0
 var _krizler: = 0
+## v0.92.0: yerinden ayrılmayan böcek (ikili diyalog çifti), diyalog kilidi ve diyalogdaki zıplama
+var sabit: = false
+var diyalogda: = false          # DeliHastalar ikili diyaloğu oynatırken gezinme/feryat durur
+var zipla: = false              # yerinde hoplar (krizdeki gibi), dönmeden
+var karsi: Node3D = null        # diyalogda baktığı böcek
 
 static var _meshes: Dictionary = {}
 
@@ -132,6 +137,7 @@ func setup(m: Node, d: Dictionary, pts: Array) -> void:
 	sh.position = Vector3(0, 0.65, 0)
 	cs.add_child(sh)
 	add_child(cs)
+	sabit = bool(d.get("sabit", false))
 	interact = Interactable.create(self, Vector3(0, 0.9, 0), 2.0, "Konuş: " + display_name, "bocek", self)
 	_yaw = randf() * TAU
 	_mumble = randf_range(4.0, 12.0)
@@ -140,7 +146,11 @@ func setup(m: Node, d: Dictionary, pts: Array) -> void:
 func tier() -> String:
 	return "deli" if akil < 40.0 else ("orta" if akil < 75.0 else "iyi")
 
-func say(text: String, dur: float = 3.4) -> void:
+## hareket ediyor mu (yürüyor / krizde / zıplıyor) — hareket sensörlü lamba buna bakar
+func moving() -> bool:
+	return zipla or state == "kriz" or (state == "gez" and _spd > 0.1)
+
+func say(text: String, dur: float = 3.4, clip: String = "") -> void:
 	if Engine.has_meta("hirt_trailer"):
 		return
 	_bubble.text = text
@@ -152,7 +162,7 @@ func say(text: String, dur: float = 3.4) -> void:
 	tw.tween_callback(func(): if _bubble.modulate.a < 0.05: _bubble.visible = false)
 	_talk_t = minf(dur, 2.6)
 	if is_inside_tree():
-		var snd: = _ses_for(text)
+		var snd: AudioStream = load(SES_DIR + clip) if clip != "" and ResourceLoader.exists(SES_DIR + clip) else _ses_for(text)
 		if snd != null:
 			_play(snd)
 			_talk_t = maxf(_talk_t, snd.get_length())
@@ -256,6 +266,15 @@ func _process(delta: float) -> void:
 	if pd > 45.0 and state != "seans":
 		return                       # uzaktayken düşünmez / oynamaz
 	var walk: = 0.0
+	if diyalogda and state in ["dur", "gez"]:
+		state = "dur"
+		_st = 1.0
+		if karsi != null and is_instance_valid(karsi):
+			var tk: = karsi.global_position - global_position
+			_yaw = lerp_angle(_yaw, atan2(tk.x, tk.z), minf(1.0, delta * 5.0))
+	if sabit and state == "gez":
+		state = "dur"
+		_st = randf_range(2.0, 5.0)
 	match state:
 		"gez":
 			var to: = _tgt - global_position
@@ -294,7 +313,7 @@ func _process(delta: float) -> void:
 				_look_at = null
 				_st = 2.0
 	# oyuncu yaklaşınca selam / laf atma
-	if pd < 3.2 and state in ["dur", "gez"] and _greet_cd <= 0.0:
+	if pd < 3.2 and state in ["dur", "gez"] and _greet_cd <= 0.0 and not diyalogda:
 		_greet_cd = randf_range(10.0, 16.0)
 		state = "sohbet"
 		_look_at = player
@@ -303,13 +322,13 @@ func _process(delta: float) -> void:
 	_mumble -= delta
 	if _mumble <= 0.0:
 		_mumble = randf_range(9.0, 18.0) if tier() == "deli" else randf_range(16.0, 30.0)
-		if pd < 14.0 and state in ["dur", "gez"]:
+		if pd < 14.0 and state in ["dur", "gez"] and not diyalogda:
 			say(line("feryat") if tier() == "deli" and randf() < 0.6 else line("mirilti_" + tier()), 3.0)
 	rotation.y = _yaw
 	_animate(delta, walk)
 
 func _animate(delta: float, walk: float) -> void:
-	var kr: = state == "kriz"
+	var kr: = state == "kriz" or zipla
 	_phase += delta * (2.0 + walk * 7.5) if not kr else delta * 14.0
 	var w: = clampf(walk, 0.0, 1.4)
 	# bacaklar: yürüyüşte karşılıklı salınım; krizde yerinde tepinme
