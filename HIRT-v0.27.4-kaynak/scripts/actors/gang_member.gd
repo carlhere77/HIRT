@@ -23,6 +23,7 @@ var territory: Node
 var icon: Label3D
 var _lost_t: = 0.0
 var _patrol_t: = 0.0
+var fixed_post: = false   # v0.94.0: diziliş noktasında sabit bekler (gezinmez), post_yaw yönüne bakar
 var _patrol_target: = Vector3.ZERO
 var _taunt_cd: = 8.0
 var boss_id: = ""
@@ -406,15 +407,15 @@ func _guard_post(delta: float) -> Vector3:
 	if _patrol_t <= 0.0:
 		_patrol_t = randf_range(5.0, 12.0)
 		var rr: = 1.5 if zone == "Çarşı" else 4.0
-		_patrol_target = keep_off_road(post + Vector3(randf_range( - rr, rr), 0, randf_range( - rr, rr)), post) if not is_lookout and not is_boss and not is_gate else post
+		_patrol_target = keep_off_road(post + Vector3(randf_range( - rr, rr), 0, randf_range( - rr, rr)), post) if not is_lookout and not is_boss and not is_gate and not fixed_post else post
 		if _patrol_target != post:
 			_patrol_target = _clear_spot(_patrol_target)
 	var to: = _patrol_target - global_position
 	to.y = 0
 	if to.length() > 0.6:
 		return to.normalized() * 1.1
-	if is_lookout or is_boss or is_gate:
-		model.rotation.y = lerp_angle(model.rotation.y, post_yaw + sin(state_t * 0.3) * 0.6, minf(1.0, delta * 2.0))
+	if is_lookout or is_boss or is_gate or fixed_post:
+		model.rotation.y = lerp_angle(model.rotation.y, post_yaw + sin(state_t * 0.3) * (0.25 if fixed_post else 0.6), minf(1.0, delta * 2.0))
 	return Vector3.ZERO
 
 

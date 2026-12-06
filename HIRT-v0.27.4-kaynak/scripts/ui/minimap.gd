@@ -188,8 +188,11 @@ func _update_route(delta: float) -> void :
 		route_dest = dest
 		_route_vehicle = in_car
 		var pts: = PackedVector3Array()
-		if in_car and world:
-			pts = world.road_path(pp, dest)
+		# v0.94.0: arabada ve Sahilkent tarafındaki (x > 190) yaya rotalarında GPS yol grafiği: rota denizin üstünden
+		# düz çizgi çekmez, şehir kapısı → Bağlantı Yolu → Sahilkent sokaklarından gider
+		var east: bool = (dest as Vector3).x > 190.0 or pp.x > 190.0
+		if (in_car or east) and world:
+			pts = world.gps_path(pp, dest)
 		elif pednav != null:
 			pts = _ped_route(pp, dest)
 		route = PackedVector3Array([pp])

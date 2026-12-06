@@ -6,7 +6,61 @@ extends Node
 signal zone_captured(name: String)
 
 const BASE_COUNT: = {"Çarşı": 6, "Park": 3, "Doğu Yakası": 3, "Kuzey Yokuşu": 4, "Güney Sokakları": 3, "Yokuşbaşı": 7, 
-	"Pazaryeri": 3, "Kavaklık": 3, "Çarşıbaşı": 5, "Yeşilevler": 5}
+	"Pazaryeri": 3, "Kavaklık": 5, "Çarşıbaşı": 5, "Yeşilevler": 5}
+
+## v0.94.0: sabit dizilişli bölgeler — adamlar rastgele köşelere dağılmaz, görev noktasında baştan hazır bekler.
+## Kavaklık: cami avlu kapısının önündeki kaldırımda, sokağa bakan yarım ay (ortada lider). [konum, bakış yaw]
+const FIXED_POSTS: = {"Kavaklık": [[Vector3(52.0, 0, -105.0), 0.0], [Vector3(49.6, 0, -105.3), 0.12], [Vector3(54.4, 0, -105.3), -0.12],
+	[Vector3(47.3, 0, -105.8), 0.25], [Vector3(56.7, 0, -105.8), -0.25]]}
+## takviye dalgası gelmeyen bölgeler (tek dalga: dizilişteki adamlar)
+const NO_REINF: = ["Kavaklık"]
+
+## v0.94.0: bölge savaşı ilerlemesi kalıcı — ölünce / bayılınca / geri çekilince savaş baştan başlamaz.
+##   zk_<bölge>: bölgenin asıl adamlarından indirilen sayısı (yeniden doğmazlar)
+##   zw_<bölge>: 1 = 1. dalga temizlendi, sıradaki 2. dalga (takviye)
+func zone_losses(z: String) -> int:
+	return int(Game.flags.get("zk_" + z, 0))
+
+func zone_wave_done(z: String) -> bool:
+	return int(Game.flags.get("zw_" + z, 0)) >= 1
+
+func waves_total(z: String) -> int:
+	return 1 if z in NO_REINF else 2
+
+func _spawn_base(z: String, count: int) -> void:
+	var posts: Array = FIXED_POSTS.get(z, [])
+	var used: Array = []
+	for g in zone_alive(z):
+		if g.fixed_post:
+			used.append(g.post)
+	for i in count:
+		var g: GangMember
+		if not posts.is_empty():
+			var pick: Array = []
+			for pp in posts:
+				var taken: = false
+				for u in used:
+					if (u as Vector3).distance_to(pp[0]) < 0.8:
+						taken = true
+				if not taken:
+					pick = pp
+					break
+			if pick.is_empty():
+				break
+			used.append(pick[0])
+			g = spawn_member(z, pick[0], false)
+			if g == null:
+				continue
+			g.post = pick[0]
+			g.post_yaw = float(pick[1])
+			g.fixed_post = true
+			g.global_position = pick[0] + Vector3(0, 0.1, 0)
+			g.model.rotation.y = float(pick[1])
+		else:
+			g = spawn_member(z, _zone_point(z), false)
+			if g == null:
+				continue
+		g.set_meta("base", true)
 
 const KARTAL_NAMES: = ["Kartal Sinan", "Gaga Mesut", "Pençe Orhan", "Doğan Rıza", "Atmaca Ercan", "Şahin Bekir", "Kanat Yılmaz", 
 	"Tüy Faruk", "Yırtıcı Cemal", "Kartal Nusret", "Akbaba Kenan", "Çaylak Onur", "Sert Ziya", "Pala Necdet", "Kara Kartal Ufuk"]
@@ -77,8 +131,7 @@ func populate() -> void :
 	for z in BASE_COUNT:
 		var owner: String = Game.zones.get(z, Game.START_ZONES.get(z, "cakal"))
 		if owner == "cakal" or owner == "kartal":
-			for i in BASE_COUNT[z]:
-				spawn_member(z, _zone_point(z), false)
+			_spawn_base(z, maxi(0, int(BASE_COUNT[z]) - zone_losses(z)))
 	if Game.zones.get("Yokuşbaşı", "cakal") == "cakal" and not Game.flags.get("gate_open", false):
 		spawn_gate_guards()
 	var st: = int(Game.flags.get("m_stage", 0))
@@ -894,6 +947,9 @@ func on_member_down(g: GangMember, by: Node3D) -> void :
 	if g.is_courier:
 		courier = null
 		return
+	if g.has_meta("base") and not g.get_meta("sayildi", false):
+		g.set_meta("sayildi", true)
+		Game.flags["zk_" + g.zone] = zone_losses(g.zone) + 1
 	if by == main.player or (by is NPC and by.is_crew):
 		Game.rep_sokak = mini(100, Game.rep_sokak + 2)
 		Game.reputation_changed.emit(Game.rep_mahalle, Game.rep_sokak)
@@ -927,9 +983,10 @@ func refill_zone(z: String) -> int:
 	var owner: String = Game.zones.get(z, "")
 	if owner != "cakal" and owner != "kartal":
 		return 0
-	var need: int = int(BASE_COUNT.get(z, 4)) - zone_alive(z).filter( func(g): return not g.is_courier).size()
-	for i in maxi(0, need):
-		spawn_member(z, _zone_point(z), false, "", owner)
+	# v0.94.0: indirilmiş asıl adamlar (zk_) yeniden doğmaz — savaş kaldığı yerden sürer
+	var need: int = int(BASE_COUNT.get(z, 4)) - zone_losses(z) - zone_alive(z).filter( func(g): return not g.is_courier).size()
+	if need > 0:
+		_spawn_base(z, need)
 	return maxi(0, need)
 
 func start_war(z: String) -> void :
@@ -942,14 +999,20 @@ func start_war(z: String) -> void :
 	# (bölge boş kalıp "adamları temizle" görevinin takılmasını önler)
 	refill_zone(z)
 	war_zone = z
-	war_waves = WAR_WAVES
-	war_wave_no = 0
+	war_waves = 0 if z in NO_REINF else WAR_WAVES
+	war_wave_no = 1 if zone_wave_done(z) else 0
 	_wave_gap_t = 0.0
 	_war_out_t = 0.0
 	for e in mission_waves:
 		if e["zone"] == z:
 			war_waves = 0
-	main.hud.show_notify("BÖLGE SAVAŞI: %s! Dalga 1/2: bölgedeki %d kişi. %s temizle." % [z, zone_alive(z).filter( func(g): return not g.is_courier and not g.disband and g.gang == owner).size(), "Kartalları" if owner == "kartal" else "Çakalları"])
+	var nz: int = zone_alive(z).filter( func(g): return not g.is_courier and not g.disband and g.gang == owner).size()
+	if zone_wave_done(z):
+		main.hud.show_notify("BÖLGE SAVAŞI: %s! 1. dalga zaten temizlendi — Dalga 2/2 geliyor." % z)
+	elif z in NO_REINF:
+		main.hud.show_notify("BÖLGE SAVAŞI: %s! Dalga 1/1: meydandaki %d kişi. %s temizle." % [z, nz, "Kartalları" if owner == "kartal" else "Çakalları"])
+	else:
+		main.hud.show_notify("BÖLGE SAVAŞI: %s! Dalga 1/2: bölgedeki %d kişi. %s temizle." % [z, nz, "Kartalları" if owner == "kartal" else "Çakalları"])
 	Sfx.play("alarm", -2.0, 0.8)
 	for g in zone_alive(z):
 		g.always_hostile = true
@@ -1086,7 +1149,8 @@ func _is_mission_war() -> bool:
 
 func _send_war_wave() -> void :
 	war_waves -= 1
-	war_wave_no += 1
+	war_wave_no = 1
+	Game.flags["zw_" + war_zone] = 1      # v0.94.0: 1. dalga bitti — ölünce de 2. dalgadan devam
 	_wave_gap_t = 4.0
 	var n: = _final_cap(WAVE_SIZE, war_zone)
 	if n <= 0:
@@ -1110,7 +1174,7 @@ func _send_war_wave() -> void :
 func war_progress() -> String:
 	if war_zone == "":
 		return ""
-	return "Bölge savaşı: %s — kalan %d · dalga %d/2" % [war_zone, war_alive().size(), war_wave_no + 1]
+	return "Bölge savaşı: %s — kalan %d · dalga %d/%d" % [war_zone, war_alive().size(), mini(war_wave_no + 1, waves_total(war_zone)), waves_total(war_zone)]
 
 ## Savaşta sayılan adamlar: o bölgenin sahibi çeteden, kurye ya da dağılmış olmayanlar
 func war_alive() -> Array:
@@ -1119,6 +1183,8 @@ func war_alive() -> Array:
 
 func capture(z: String) -> void :
 	war_zone = ""
+	Game.flags.erase("zk_" + z)
+	Game.flags.erase("zw_" + z)
 	Game.set_zone(z, "biz")
 	# v0.60.1: Park düşünce yanındaki Doğu Yakası da bizim olur; orada ayrıca savaşılacak adam kalmaz
 	if z == "Park" and Game.zones.get("Doğu Yakası", "") == "cakal":

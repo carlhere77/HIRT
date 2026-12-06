@@ -134,7 +134,7 @@ static func build_default() -> CombatLibrary:
 	A.append(_a("k_slash", "Kesme", "slash", false, 0.36, 0.15, 0.26, 0.9, 1.5, 6.0, "govde", "knife", "blade", {"knockback": 1.0, "sound": "stab"}))
 	A.append(_a("k_backslash", "Ters kesme", "backslash", false, 0.36, 0.15, 0.26, 1.0, 1.5, 6.0, "kol", "knife", "blade", {"knockback": 1.0, "sound": "stab"}))
 	A.append(_a("k_thrust", "Saplama", "thrust", false, 0.4, 0.18, 0.32, 1.35, 1.55, 8.0, "govde", "knife", "blade", {"knockback": 1.5, "sound": "stab"}))
-	A.append(_a("k_lunge", "Atılarak saplama", "lunge_stab", false, 0.62, 0.13, 0.5, 2.1, 1.9, 13.0, "govde", "knife", "blade", {"heavy": true, "lunge": 3.4, "knockback": 2.0, "sound": "stab"}))
+	A.append(_a("k_lunge", "Atılarak saplama", "lunge_stab", false, 0.62, 0.27, 0.5, 2.1, 1.9, 13.0, "govde", "knife", "blade", {"heavy": true, "lunge": 3.4, "knockback": 2.0, "sound": "stab"}))
 	A.append(_a("k_overhead", "Tepeden saplama", "knife_overhead", false, 0.55, 0.27, 0.45, 2.3, 1.45, 14.0, "bas", "knife", "blade", {"heavy": true, "knockback": 2.0, "poise": 2.0, "sound": "stab"}))
 	A.append(_a("k_run", "Koşarken kesme", "slash", false, 0.4, 0.15, 0.3, 1.3, 2.0, 9.0, "govde", "knife", "blade", {"lunge": 4.0, "knockback": 2.0, "sound": "stab"}))
 	L.attacks = A

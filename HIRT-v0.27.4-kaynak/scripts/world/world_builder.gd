@@ -968,11 +968,74 @@ func _build_graph() -> void :
 	patrol_route = [Vector3(0, 0, 0), Vector3(70, 0, 0), Vector3(70, 0, 50), 
 		Vector3(0, 0, 50), Vector3(0, 0, -50), Vector3(0, 0, -150), Vector3(70, 0, -150), Vector3(70, 0, -200), Vector3(70, 0, -250), Vector3(0, 0, -250), 
 		Vector3(-70, 0, -200), Vector3(-70, 0, -100), Vector3(-70, 0, -50), Vector3(0, 0, -50)]
+	_build_gps_graph()
 
 func road_path(from: Vector3, to: Vector3) -> PackedVector3Array:
 	var a: = graph.get_closest_point(from)
 	var b: = graph.get_closest_point(to)
 	return graph.get_point_path(a, b)
+
+## v0.94.0: GPS (harita rotası) için ayrı yol grafiği — şehir grafiği + şehrin güney kapısından (x 180) inen yol, denizin
+## üstündeki Bağlantı Yolu (z −232), Sahilkent'in 7×7 yol ızgarası ve lunapark iskelesi. Eskiden grafik x 382'de
+## bitiyordu; Sahilkent hedeflerinde rota son düğümden hedefe denizin üstünden düz çizgi çekiyordu.
+## Trafik / polis araçları eski grafiği kullanmaya devam eder (davranışları değişmez).
+var gps_graph: AStar3D = null
+
+func _build_gps_graph() -> void:
+	gps_graph = AStar3D.new()
+	var keys: Dictionary = {}
+	for id in graph.get_point_ids():
+		var p: = graph.get_point_position(id)
+		gps_graph.add_point(id, p)
+		keys["%d,%d" % [int(round(p.x)), int(round(p.z))]] = id
+	for id in graph.get_point_ids():
+		for c in graph.get_point_connections(id):
+			if c > id:
+				gps_graph.connect_points(id, c)
+	var add: = func(x: float, z: float) -> int:
+		var k: = "%d,%d" % [int(round(x)), int(round(z))]
+		if not keys.has(k):
+			var nid: = gps_graph.get_available_point_id()
+			gps_graph.add_point(nid, Vector3(x, 0, z))
+			keys[k] = nid
+		return keys[k]
+	# yol parçalarını ~25 m'lik düğümlerle böl: hedef ada ortasındaysa son düz çizgi kısa kalır
+	var link: = func(p0: Vector3, p1: Vector3) -> void:
+		var n: = maxi(1, int(ceil(p0.distance_to(p1) / 25.0)))
+		var prev: int = add.call(p0.x, p0.z)
+		for k in range(1, n + 1):
+			var q: = p0.lerp(p1, float(k) / n)
+			var cur: int = add.call(q.x, q.z)
+			gps_graph.connect_points(prev, cur)
+			prev = cur
+	# şehirden Sahilkent'e: x 180 yolu güney kapısına, Bağlantı Yolu doğuya
+	var chain: = [Vector3(180, 0, -83), Vector3(180, 0, -150), Vector3(180, 0, -211.5), Vector3(180, 0, -232), Vector3(300, 0, -232),
+		Vector3(420, 0, -232), Vector3(564, 0, -232)]
+	for i in range(1, chain.size()):
+		link.call(chain[i - 1], chain[i])
+	# Sahilkent yol ızgarası
+	var xs: Array = []
+	var zs: Array = []
+	for r in YeniBolge.XR:
+		xs.append(float(r[0]))
+	for r in YeniBolge.ZR:
+		zs.append(float(r[0]))
+	for z in zs:
+		for i in range(1, xs.size()):
+			link.call(Vector3(xs[i - 1], 0, z), Vector3(xs[i], 0, z))
+	for x in xs:
+		for j in range(1, zs.size()):
+			link.call(Vector3(x, 0, zs[j - 1]), Vector3(x, 0, zs[j]))
+	link.call(Vector3(564.0, 0, -232.0), Vector3(xs[0], 0, -232.0))
+	# Doğu Bulvarı → lunapark giriş kapısı (güney rıhtımı)
+	link.call(Vector3(890.0, 0, -300.0), Vector3(890.0, 0, -358.0))
+
+func gps_path(from: Vector3, to: Vector3) -> PackedVector3Array:
+	if gps_graph == null:
+		return road_path(from, to)
+	var a: = gps_graph.get_closest_point(from)
+	var b: = gps_graph.get_closest_point(to)
+	return gps_graph.get_point_path(a, b)
 
 
 const LOD_NEAR: = 40.0   # v0.29.0: 55 → 40 (ayrıntılı pencere/balkon modelleri daha yakında devreye girer)

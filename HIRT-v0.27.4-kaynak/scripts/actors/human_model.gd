@@ -2239,7 +2239,7 @@ func _show_phone(on: bool) -> void :
 
 
 func play_action(a: String, dur: float, start_u: float = 0.0, mirror: bool = false) -> void :
-	if not ACTIONS.has(a) and not PunchAnims.has(a):
+	if not ACTIONS.has(a) and not PunchAnims.has(a) and not (weapon_id == "bicak" and KnifeAnims.has(a)):
 		return
 	_act = a
 	_act_dur = maxf(0.05, dur)
@@ -3086,9 +3086,14 @@ func animate(speed: float, delta: float, airborne: bool = false) -> void :
 			sr = Vector3(-1.0, 0, 0.15);er = Vector3(-1.35, 0, 0)
 			sl = Vector3(-0.95, 0.35, 0.0);el = Vector3(-1.75, 0, 0)
 			torso = Vector3(0.16, 0.28, 0)
+			var kg: Dictionary = KnifeAnims.guard()     # v0.94.0: Blender'daki GTA V tarzı gard
+			if not kg.is_empty():
+				sr = kg["sr"];er = kg["er"];sl = kg["sl"];el = kg["el"];torso = kg["torso"]
 			if amp < 0.05:
 				hl = Vector3(-0.3, 0, 0);hr = Vector3(0.2, 0, 0)
 				kl = Vector3(0.45 + bnk * 0.04, 0, 0);kr = Vector3(0.4 + bnk * 0.04, 0, 0)
+				if not kg.is_empty():
+					hl = kg["hl"];hr = kg["hr"];kl = kg["kl"] + Vector3(bnk * 0.04, 0, 0);kr = kg["kr"] + Vector3(bnk * 0.04, 0, 0)
 			else:
 				kl.x += 0.18;kr.x += 0.18
 		"stagger":
@@ -3450,7 +3455,8 @@ func _left_support_ik(delta: float) -> void:
 
 
 func _sample_action(a: String, u: float, base: Dictionary) -> Dictionary:
-	var keys: Array = PunchAnims.keys()[a] if PunchAnims.has(a) else ACTIONS[a]
+	# v0.94.0: elde bıçak varken Blender'da yapılan GTA V tarzı bıçak seti öncelikli
+	var keys: Array = KnifeAnims.keys(a) if (weapon_id == "bicak" and KnifeAnims.has(a)) else (PunchAnims.keys()[a] if PunchAnims.has(a) else ACTIONS[a])
 	var i: = 0
 	while i < keys.size() - 2 and u > float(keys[i + 1][0]):
 		i += 1
@@ -3460,7 +3466,9 @@ func _sample_action(a: String, u: float, base: Dictionary) -> Dictionary:
 	var f: = clampf((u - float(k0[0])) / span, 0.0, 1.0)
 	# v0.33.0: bölüm yumuşatması — "in": vuruş (hızlanarak temasa), "out": toparlanma (yavaşlayarak), yoksa smoothstep
 	var ease_k: String = str(k1[2]) if k1.size() > 2 else ""
-	if ease_k == "in":
+	if ease_k == "lin":
+		pass                       # sık örneklenmiş (Blender) eğri: kolaylaştırma zaten verinin içinde
+	elif ease_k == "in":
 		f = f * f
 	elif ease_k == "out":
 		f = 1.0 - (1.0 - f) * (1.0 - f)
