@@ -462,6 +462,61 @@ const OUTFITS: = {
 	"terzi_kahve": {"ad": "Terzi Kahverengi Takım", "fiyat": 680, "ust": Color(0.34, 0.24, 0.19), "alt": Color(0.26, 0.2, 0.17), "style": "suit", "shoe": Color(0.18, 0.12, 0.09)}, 
 }
 
+
+## v0.98.0: Giyim dükkânı yeni sezon — ayrı ayrı alınıp giyilen parçalar (Blender: anim_blender/giyim_kur.py).
+## kat: ust / alt / ayak. Giyilen parça takımın o kısmının yerine geçer; çıkarınca takım geri gelir. Kimse hazır giymez.
+const PARCALAR: = {
+	"ust_kot_ceket": {"kat": "ust", "ad": "Kot Ceket", "fiyat": 450, "renk": {"kot": Color(0.2, 0.3, 0.48), "ikinci": Color(0.14, 0.2, 0.34), "detay": Color(0.85, 0.55, 0.2), "metal": Color(0.75, 0.72, 0.6)}, "taban": "shirt", "ana_renk": "kot"},
+	"ust_bomber": {"kat": "ust", "ad": "Bomber Ceket (Haki)", "fiyat": 520, "renk": {"ana": Color(0.24, 0.27, 0.16), "ikinci": Color(0.1, 0.1, 0.11), "metal": Color(0.75, 0.75, 0.78)}, "taban": "shirt"},
+	"ust_kapusonlu": {"kat": "ust", "ad": "Fermuarlı Kapüşonlu (Gri)", "fiyat": 300, "renk": {"ana": Color(0.45, 0.46, 0.48), "ikinci": Color(0.32, 0.33, 0.35), "detay": Color(0.95, 0.95, 0.95), "metal": Color(0.75, 0.75, 0.78)}, "taban": "shirt"},
+	"ust_polo": {"kat": "ust", "ad": "Polo Tişört (Bordo)", "fiyat": 220, "renk": {"ana": Color(0.42, 0.07, 0.1), "detay": Color(0.92, 0.9, 0.85)}, "taban": "short_sleeve"},
+	"ust_forma": {"kat": "ust", "ad": "Çizgili Forma (Sarı-Lacivert)", "fiyat": 350, "renk": {"ana": Color(0.95, 0.75, 0.1), "ikinci": Color(0.08, 0.12, 0.35), "detay": Color(0.95, 0.95, 0.95)}, "taban": "short_sleeve"},
+	"ust_ekose": {"kat": "ust", "ad": "Ekose Oduncu Gömlek", "fiyat": 280, "renk": {"ekose": Color(0.55, 0.08, 0.07), "detay": Color(0.9, 0.88, 0.8)}, "taban": "shirt", "ana_renk": "ekose"},
+	"ust_yelek": {"kat": "ust", "ad": "Kazak + Şişme Yelek", "fiyat": 600, "renk": {"ana": Color(0.07, 0.07, 0.08), "ikinci": Color(0.58, 0.52, 0.42), "metal": Color(0.75, 0.75, 0.78)}, "taban": "shirt", "ana_renk": "ikinci"},
+	"ust_kaban": {"kat": "ust", "ad": "Kemerli Uzun Kaban (Deve Tüyü)", "fiyat": 950, "renk": {"ana": Color(0.62, 0.47, 0.3), "ikinci": Color(0.25, 0.17, 0.1)}, "taban": "shirt"},
+	"alt_kot_dar": {"kat": "alt", "ad": "Dar Kot Pantolon", "fiyat": 260, "renk": {"kot": Color(0.16, 0.24, 0.42), "detay": Color(0.85, 0.55, 0.2)}, "ana_renk": "kot"},
+	"alt_kargo": {"kat": "alt", "ad": "Kargo Pantolon (Haki)", "fiyat": 280, "renk": {"ana": Color(0.3, 0.3, 0.2), "ikinci": Color(0.22, 0.22, 0.14), "metal": Color(0.7, 0.7, 0.65)}},
+	"alt_esofman": {"kat": "alt", "ad": "Şeritli Eşofman Altı (Siyah)", "fiyat": 180, "renk": {"ana": Color(0.06, 0.06, 0.08), "ikinci": Color(0.06, 0.06, 0.08), "detay": Color(0.95, 0.95, 0.95), "metal": Color(0.75, 0.75, 0.78)}},
+	"alt_jogger": {"kat": "alt", "ad": "Jogger (Antrasit)", "fiyat": 200, "renk": {"ana": Color(0.22, 0.23, 0.25), "ikinci": Color(0.15, 0.15, 0.17), "detay": Color(0.95, 0.95, 0.95), "metal": Color(0.75, 0.75, 0.78)}},
+	"alt_kumas": {"kat": "alt", "ad": "Kumaş Pantolon (Lacivert)", "fiyat": 340, "renk": {"ana": Color(0.1, 0.12, 0.22), "ikinci": Color(0.07, 0.08, 0.16)}},
+	"alt_yirtik": {"kat": "alt", "ad": "Yırtık Kot", "fiyat": 300, "renk": {"kot": Color(0.42, 0.52, 0.66), "detay": Color(0.85, 0.55, 0.2), "bagcik": Color(0.9, 0.9, 0.88)}, "ana_renk": "kot"},
+	"alt_bermuda": {"kat": "alt", "ad": "Bermuda Şort (Bej)", "fiyat": 160, "renk": {"ana": Color(0.68, 0.6, 0.45), "ikinci": Color(0.55, 0.48, 0.35)}, "kisa": true},
+	"alt_kadife": {"kat": "alt", "ad": "Kadife Pantolon (Kahve)", "fiyat": 320, "renk": {"ana": Color(0.35, 0.22, 0.13)}},
+	"ayak_spor": {"kat": "ayak", "ad": "Beyaz Spor Ayakkabı", "fiyat": 400, "renk": {"ana": Color(0.95, 0.95, 0.94), "ikinci": Color(0.12, 0.12, 0.13), "taban": Color(0.97, 0.97, 0.96), "bagcik": Color(0.98, 0.98, 0.98)}},
+	"ayak_basket": {"kat": "ayak", "ad": "Basketbol Botu (Kırmızı)", "fiyat": 650, "renk": {"ana": Color(0.75, 0.08, 0.08), "ikinci": Color(0.95, 0.95, 0.95), "detay": Color(0.06, 0.06, 0.06), "taban": Color(0.96, 0.96, 0.95), "bagcik": Color(0.98, 0.98, 0.98)}},
+	"ayak_klasik": {"kat": "ayak", "ad": "Klasik Deri Ayakkabı", "fiyat": 550, "renk": {"deri": Color(0.08, 0.05, 0.04), "taban": Color(0.06, 0.05, 0.05), "bagcik": Color(0.04, 0.04, 0.04)}},
+	"ayak_chelsea": {"kat": "ayak", "ad": "Chelsea Bot (Taba)", "fiyat": 600, "renk": {"deri": Color(0.45, 0.27, 0.14), "ikinci": Color(0.08, 0.08, 0.08), "taban": Color(0.1, 0.08, 0.06)}},
+	"ayak_kosu": {"kat": "ayak", "ad": "Koşu Ayakkabısı (Mavi)", "fiyat": 450, "renk": {"ana": Color(0.1, 0.35, 0.75), "ikinci": Color(0.95, 0.6, 0.1), "detay": Color(0.95, 0.6, 0.1), "taban": Color(0.96, 0.96, 0.95), "bagcik": Color(0.98, 0.98, 0.98)}},
+	"ayak_terlik": {"kat": "ayak", "ad": "Terlik (Siyah)", "fiyat": 60, "renk": {"ana": Color(0.06, 0.06, 0.07), "ikinci": Color(0.95, 0.95, 0.95), "taban": Color(0.08, 0.08, 0.09)}},
+	"ayak_kanvas": {"kat": "ayak", "ad": "Kanvas Ayakkabı (Siyah)", "fiyat": 220, "renk": {"ana": Color(0.06, 0.06, 0.07), "ikinci": Color(0.05, 0.05, 0.05), "detay": Color(0.95, 0.95, 0.95), "taban": Color(0.94, 0.93, 0.9), "bagcik": Color(0.97, 0.97, 0.97)}},
+	"ayak_isbotu": {"kat": "ayak", "ad": "İş Botu (Nubuk)", "fiyat": 700, "renk": {"deri": Color(0.6, 0.42, 0.22), "ikinci": Color(0.85, 0.65, 0.25), "taban": Color(0.15, 0.1, 0.07), "bagcik": Color(0.3, 0.18, 0.1)}},
+}
+const PARCA_KAT: = {"ust": "Üst giyim", "alt": "Alt giyim", "ayak": "Ayakkabı"}
+var owned_parcalar: Array = []
+var giyili: Dictionary = {}
+
+func buy_parca(id: String) -> bool:
+	if not PARCALAR.has(id):
+		return false
+	if not owned_parcalar.has(id):
+		if not spend(int(PARCALAR[id]["fiyat"])):
+			return false
+		owned_parcalar.append(id)
+	wear_parca(id)
+	return true
+
+func wear_parca(id: String) -> void:
+	var kat: String = PARCALAR[id]["kat"]
+	giyili[kat] = id
+	outfit_changed.emit(outfit)
+	if wanted > 0:
+		add_wanted(-1)
+		notify.emit("Kılık değiştirdin, polis seni daha zor tanıyor.")
+
+func cikar_parca(kat: String) -> void:
+	giyili.erase(kat)
+	outfit_changed.emit(outfit)
+
 var current_slot: int = 1
 const SLOT_COUNT: = 4
 
@@ -594,7 +649,7 @@ func save_game(player_pos: Vector3, slot: int = -1) -> void :
 		slot = current_slot
 	var data: = {
 		"money": money, "rep_mahalle": rep_mahalle, "rep_sokak": rep_sokak, 
-		"owned_outfits": owned_outfits, "outfit": outfit, 
+		"owned_outfits": owned_outfits, "outfit": outfit, "owned_parcalar": owned_parcalar, "giyili": giyili, 
 		"hair": [hair_color.r, hair_color.g, hair_color.b], 
 		"owns_car": owns_car, "car_model": car_model, "car_color": car_color.to_html(), "flags": flags, "day_time": day_time, "day": day, 
 		"pos": [player_pos.x, player_pos.y, player_pos.z], "last_tea_day": last_tea_day, 
@@ -690,6 +745,12 @@ func load_game(slot: int = -1) -> Variant:
 		owned_outfits.append("esofman")
 	if not OUTFITS.has(outfit):
 		outfit = "esofman"
+	owned_parcalar = (data.get("owned_parcalar", []) as Array).filter( func(o): return PARCALAR.has(str(o)))
+	giyili = {}
+	var gy: Dictionary = data.get("giyili", {})
+	for k in gy:
+		if PARCALAR.has(str(gy[k])) and owned_parcalar.has(str(gy[k])):
+			giyili[str(k)] = str(gy[k])
 	var h: Array = data.get("hair", [0.12, 0.08, 0.05])
 	hair_color = Color(h[0], h[1], h[2])
 	owns_car = bool(data.get("owns_car", false))
@@ -746,7 +807,7 @@ func reset_new_game() -> void :
 	mag = {}
 	zones = START_ZONES.duplicate()
 	crew_ids = []
-	owned_outfits = ["esofman"];outfit = "esofman";owns_car = false;car_model = "tofik";car_color = Color(0.55, 0.12, 0.45)
+	owned_outfits = ["esofman"];outfit = "esofman";owned_parcalar = [];giyili = {};owns_car = false;car_model = "tofik";car_color = Color(0.55, 0.12, 0.45)
 	flags = {};day_time = 8.0;day = 1;last_tea_day = 0
 	# v0.33.0: oyuna 3 maymuncukla başlanır (ilk görevdeki tek maymuncuk bunun yerine geçer)
 	inventory["maymuncuk"] = 3

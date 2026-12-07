@@ -870,6 +870,80 @@ func _cakal_kiyafet(b: float) -> void:
 	if _an_r:
 		_add_glb(_an_r, D + "cakal_bot_r.glb", Vector3.ZERO, Vector3.ZERO, mb)
 
+## v0.98.0: Giyim dükkânının ayrı parçaları (Game.PARCALAR) — eklemlere oturan Blender modelleri, ürün renkleriyle
+static var _ekose_tex: Dictionary = {}
+func _ekose(c: Color) -> ImageTexture:
+	var k: = c.to_html()
+	if _ekose_tex.has(k):
+		return _ekose_tex[k]
+	var im: = Image.create(64, 64, false, Image.FORMAT_RGB8)
+	for y in 64:
+		for x in 64:
+			var col: = c
+			var bx: = (x % 32) < 8
+			var by: = (y % 32) < 8
+			if bx and by:
+				col = c.darkened(0.7)
+			elif bx or by:
+				col = c.darkened(0.45)
+			if x % 32 == 18 or y % 32 == 18:
+				col = col.lerp(Color(0.95, 0.9, 0.8), 0.6)
+			im.set_pixel(x, y, col)
+	var t: = ImageTexture.create_from_image(im)
+	_ekose_tex[k] = t
+	return t
+
+func _parca_mats(id: String) -> Dictionary:
+	var it: Dictionary = Game.PARCALAR.get(id, {})
+	var mm: = {"ten": _mat("skin", look["skin"], "skin")}
+	for k in it.get("renk", {}):
+		var c: Color = it["renk"][k]
+		var kind: = "cloth"
+		match k:
+			"kot": kind = "denim"
+			"deri": kind = "leather"
+			"metal": kind = "metal"
+			"taban", "bagcik": kind = "cloth"
+		if k == "ekose":
+			var em: = StandardMaterial3D.new()
+			em.albedo_color = Color.WHITE
+			em.albedo_texture = _ekose(c)
+			em.uv1_triplanar = true
+			em.uv1_scale = Vector3(6, 6, 6)
+			em.roughness = 0.9
+			mm[k] = em
+		else:
+			mm[k] = _mat("pc_%s_%s" % [id, k], c, kind)
+	return mm
+
+func _parca_kiyafet(b: float) -> void:
+	var D: = "res://assets/models/giyim/"
+	var sb: = Vector3(b, 1.0, b)
+	var u: String = look.get("parca_ust", "")
+	if u != "":
+		var mm: = _parca_mats(u)
+		_add_glb(_torso, D + u + "_govde.glb", Vector3.ZERO, Vector3.ZERO, mm, sb)
+		for sh in [_sh_l, _sh_r]:
+			_add_glb(sh, D + u + "_kolu.glb", Vector3.ZERO, Vector3.ZERO, mm, sb)
+		if ResourceLoader.exists(D + u + "_kola.glb"):
+			for el in [_el_l, _el_r]:
+				_add_glb(el, D + u + "_kola.glb", Vector3.ZERO, Vector3.ZERO, mm, sb)
+	var a: String = look.get("parca_alt", "")
+	if a != "":
+		var mm2: = _parca_mats(a)
+		_add_glb(_hip_l, D + a + "_uyluk_l.glb", Vector3.ZERO, Vector3.ZERO, mm2, sb)
+		_add_glb(_hip_r, D + a + "_uyluk_r.glb", Vector3.ZERO, Vector3.ZERO, mm2, sb)
+		if ResourceLoader.exists(D + a + "_baldir.glb"):
+			for kn in [_kn_l, _kn_r]:
+				_add_glb(kn, D + a + "_baldir.glb", Vector3.ZERO, Vector3.ZERO, mm2, sb)
+	var f: String = look.get("parca_ayak", "")
+	if f != "":
+		var mm3: = _parca_mats(f)
+		if _an_l:
+			_add_glb(_an_l, D + f + "_l.glb", Vector3.ZERO, Vector3.ZERO, mm3)
+		if _an_r:
+			_add_glb(_an_r, D + f + "_r.glb", Vector3.ZERO, Vector3.ZERO, mm3)
+
 ## v0.96.0: Çakallar'ın yeni kıyafeti — siyah deri ceket (klapa, çapraz fermuar, kemer), bordo gömlek, altın zincir,
 ## deri kollar, dar koyu kot, siyah bot (anim_blender/cakal3_kur.py)
 func _cakal_deri(b: float) -> void:
@@ -1460,6 +1534,8 @@ func _build() -> void :
 		_cakal_kiyafet(b)
 	if look.get("cakal_deri", false):
 		_cakal_deri(b)
+	if look.has("parca_ust") or look.has("parca_alt") or look.has("parca_ayak"):
+		_parca_kiyafet(b)
 	if look.get("balmis", false):
 		_balmis_kiyafet(b)
 	_head = Node3D.new()

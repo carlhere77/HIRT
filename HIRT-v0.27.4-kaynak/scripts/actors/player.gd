@@ -127,9 +127,35 @@ func _look_for(id: String) -> Dictionary:
 		"shoe_col": Color.html(str(Game.flags["shoe_color"])) if Game.flags.has("shoe_color") else o.get("shoe", Color(0.95, 0.95, 0.95)), "accent": Color(0.55, 0.08, 0.1), 
 		"gng_code": id if o.get("brand", "") == "GNG" else "", "gng_short": o.get("kategori", "") == "Şort", "mask": bool(o.get("maske", false))}
 
+## v0.98.0: giyilen ayrı parçalar takımın üst / alt / ayakkabı kısmının yerine geçer
+func _apply_parcalar(lk: Dictionary) -> void:
+	if lk.get("mask", false):
+		return
+	for kat in Game.giyili:
+		var id: String = Game.giyili[kat]
+		var it: Dictionary = Game.PARCALAR.get(id, {})
+		if it.is_empty():
+			continue
+		var rk: Dictionary = it["renk"]
+		var ana: Color = rk.get(str(it.get("ana_renk", "ana")), Color(0.3, 0.3, 0.3))
+		match kat:
+			"ust":
+				lk["parca_ust"] = id
+				lk["top"] = ana
+				lk["style"] = str(it.get("taban", "shirt"))
+			"alt":
+				lk["parca_alt"] = id
+				lk["bottom"] = ana
+				lk["skinny"] = true
+				lk["gng_short"] = bool(it.get("kisa", false))
+			"ayak":
+				lk["parca_ayak"] = id
+				lk["shoes"] = "none"
+
 func _on_outfit(id: String) -> void :
 	var r: = model.rotation
 	var lk: = _look_for(id)
+	_apply_parcalar(lk)
 	if lk.get("mask", false):
 		lk["hair"] = "buzz"
 		lk["beard"] = false
