@@ -2879,6 +2879,9 @@ func _parca_urun(id: String) -> void:
 	if owned:
 		text += "  •  Gardırobunda"
 	var ch: Array = []
+	if owned and id.begins_with("forma_"):
+		var fb: Dictionary = Game.forma_bilgi(id)
+		ch.append(["Numara ve isim yazdır (şu an: %d%s)" % [fb["no"], (" · " + fb["ad"]) if fb["ad"] != "" else ""], func(): _forma_yazi_menu(id)])
 	if worn:
 		ch.append(["Çıkar", func():
 			Game.cikar_parca(kat)
@@ -2887,11 +2890,111 @@ func _parca_urun(id: String) -> void:
 		ch.append(["Giy" if owned else "Satın al ve giy", func():
 			if Game.buy_parca(id):
 				hud.show_notify(it["ad"] + " giyildi.")
+				if id.begins_with("forma_") and not Game.forma_yazi.has(id):
+					_forma_yazi_menu(id)     # yeni formaya numara ve isim
 			else:
 				hud.show_notify("Paran yetmiyor.")])
 	ch.append(["Listeye dön", func(): _shop_parca(grp)])
 	ch.append(["Kapat", Callable()])
 	hud.show_product_dialog("Tezgâhtar Nur · " + Game.PARCA_GRUP[grp], text, photo, ch)
+
+## v1.0.0: forma numarası (0-99) ve sırt ismi (en çok 12 harf) — ücretsiz baskı
+func _forma_yazi_menu(id: String) -> void:
+	var it: Dictionary = Game.PARCALAR[id]
+	var fb: Dictionary = Game.forma_bilgi(id)
+	var ch: Array = []
+	ch.append(["Numarayı değiştir (şu an %d)" % fb["no"], func():
+		_forma_input("Forma numarası (0-99)", 2, true, str(fb["no"]), func(t: String):
+			Game.forma_ayarla(id, int(t), fb["ad"])
+			hud.show_notify("Formana %d numara basıldı." % Game.forma_bilgi(id)["no"])
+			_forma_yazi_menu(id), func(): _forma_yazi_menu(id))])
+	ch.append(["İsim yaz" if fb["ad"] == "" else "İsmi değiştir (şu an %s)" % fb["ad"], func():
+		_forma_input("Formanın sırtına yazılacak isim (en çok 12 harf)", 12, false, fb["ad"], func(t: String):
+			Game.forma_ayarla(id, fb["no"], t)
+			var yeni: String = Game.forma_bilgi(id)["ad"]
+			hud.show_notify(("Sırtına \"%s\" yazıldı." % yeni) if yeni != "" else "İsim kaldırıldı.")
+			_forma_yazi_menu(id), func(): _forma_yazi_menu(id))])
+	if fb["ad"] != "":
+		ch.append(["İsmi kaldır", func():
+			Game.forma_ayarla(id, fb["no"], "")
+			_forma_yazi_menu(id)])
+	if Game.giyili.get("ust", "") != id:
+		ch.append(["Formayı giy", func():
+			Game.buy_parca(id)
+			_forma_yazi_menu(id)])
+	ch.append(["Ürüne dön", func(): _parca_urun(id)])
+	ch.append(["Kapat", Callable()])
+	if not Game.forma_yazi.has(id):
+		Game.forma_ayarla(id, fb["no"], fb["ad"])
+	hud.show_dialog("Tezgâhtar Nur · Forma baskısı", tr("%s — sırtına numara ve isim basalım, ücretsiz.") % it["ad"] + "\n%d%s" % [fb["no"], ("  " + fb["ad"]) if fb["ad"] != "" else ""], ch)
+
+var _fi_layer: CanvasLayer
+func _forma_input_open() -> bool:
+	return _fi_layer != null and is_instance_valid(_fi_layer)
+
+func _forma_input(title: String, max_len: int, numeric: bool, start: String, done: Callable, cancel: Callable) -> void:
+	if _forma_input_open():
+		_fi_layer.queue_free()
+	_fi_layer = CanvasLayer.new()
+	_fi_layer.layer = 30
+	_fi_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(_fi_layer)
+	player.frozen = true
+	var panel: = PanelContainer.new()
+	panel.anchor_left = 0.5; panel.anchor_right = 0.5; panel.anchor_top = 0.5; panel.anchor_bottom = 0.5
+	panel.offset_left = -270; panel.offset_right = 270; panel.offset_top = -95; panel.offset_bottom = 95
+	var sb: = StyleBoxFlat.new()
+	sb.bg_color = Color(0.07, 0.07, 0.09, 0.96)
+	sb.set_corner_radius_all(8)
+	sb.set_content_margin_all(16)
+	sb.border_color = Color(1.0, 0.75, 0.2)
+	sb.set_border_width_all(2)
+	panel.add_theme_stylebox_override("panel", sb)
+	_fi_layer.add_child(panel)
+	var v: = VBoxContainer.new()
+	panel.add_child(v)
+	var l: = Label.new()
+	l.text = title
+	l.add_theme_font_size_override("font_size", 20)
+	v.add_child(l)
+	var le: = LineEdit.new()
+	le.max_length = max_len
+	le.text = start
+	le.select_all_on_focus = true
+	le.custom_minimum_size = Vector2(500, 44)
+	le.add_theme_font_size_override("font_size", 24)
+	v.add_child(le)
+	var h: = HBoxContainer.new()
+	v.add_child(h)
+	var ok: = Button.new(); ok.text = "Tamam"; ok.custom_minimum_size = Vector2(170, 40); h.add_child(ok)
+	var no: = Button.new(); no.text = "Vazgeç"; no.custom_minimum_size = Vector2(170, 40); h.add_child(no)
+	if numeric:
+		le.text_changed.connect( func(t: String):
+			var d: = ""
+			for c in t:
+				if c >= "0" and c <= "9":
+					d += c
+			if d != t:
+				le.text = d
+				le.caret_column = d.length())
+	var close: = func():
+		if is_instance_valid(_fi_layer):
+			_fi_layer.queue_free()
+		_fi_layer = null
+		player.frozen = false
+	var finish: = func(t: String):
+		close.call()
+		t = t.strip_edges()
+		if numeric and t == "":
+			cancel.call()
+			return
+		done.call(t)
+	ok.pressed.connect( func(): finish.call(le.text))
+	le.text_submitted.connect( func(t): finish.call(t))
+	no.pressed.connect( func():
+		close.call()
+		cancel.call())
+	le.call_deferred("grab_focus")
 
 func _shop_gng(category: String = "", page: int = 0) -> void :
 	var ch: Array = []
@@ -3329,7 +3432,7 @@ func _update_lod(delta: float) -> void :
 
 
 func _update_mouse_mode() -> void :
-	var want_capture: bool = _started and not get_tree().paused and not menus.is_open() and not hud.dialog_open() and not relations.is_open() and not inventory_panel.is_open() and not (phone != null and phone.is_open()) and not (computer != null and computer.is_open()) and not (auction != null and auction.ui_open()) and not (car_mods != null and car_mods.input_open())
+	var want_capture: bool = _started and not get_tree().paused and not menus.is_open() and not hud.dialog_open() and not relations.is_open() and not inventory_panel.is_open() and not (phone != null and phone.is_open()) and not (computer != null and computer.is_open()) and not (auction != null and auction.ui_open()) and not (car_mods != null and car_mods.input_open()) and not _forma_input_open()
 	var free_mode: = Input.MOUSE_MODE_CONFINED if Settings.get_v("confine_mouse") else Input.MOUSE_MODE_VISIBLE
 	var m: = Input.MOUSE_MODE_CAPTURED if want_capture else free_mode
 	if Input.mouse_mode != m and DisplayServer.get_name() != "headless":

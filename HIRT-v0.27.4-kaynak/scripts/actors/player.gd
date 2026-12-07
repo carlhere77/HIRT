@@ -143,6 +143,10 @@ func _apply_parcalar(lk: Dictionary) -> void:
 				lk["parca_ust"] = id
 				lk["top"] = ana
 				lk["style"] = str(it.get("taban", "shirt"))
+				if id.begins_with("forma_"):
+					var fb: Dictionary = Game.forma_bilgi(id)
+					lk["forma_no"] = fb["no"]
+					lk["forma_ad"] = fb["ad"]
 			"alt":
 				lk["parca_alt"] = id
 				lk["bottom"] = ana

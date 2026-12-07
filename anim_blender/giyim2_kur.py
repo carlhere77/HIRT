@@ -298,10 +298,7 @@ def forma(code, pattern, collar):
     else:   # yuvarlak
         collar_ring(c, DETAY, 0.552, 0.08, 0.016, 0.01)
     crest(c, code, -0.085, 0.385, off)
-    number(c, NUM, "10", 0.0, 0.28, off, 0.13, 0.06)
-    number(c, NUM, "10", 0.09, 0.36, off, 0.035, 0.016, front=True)
-    # sırtta ad şeridi yeri (yazısız düz bant)
-    back_patch(c, IKINCI if pattern != "dikey" else DETAY, 0.0, 0.43, 0.12, 0.018, off, 0.002)
+    # v1.0.0: numara ve isim oyunda seçilir (Godot TextMesh) — modelde sabit yazı yok
     export(c, "forma_%s_govde" % code)
     c = coll_new("f")
     sleeve_up(c, ANA, 0.072, 0.07, -0.16, cuff=DETAY)

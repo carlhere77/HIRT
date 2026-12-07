@@ -918,13 +918,46 @@ func _parca_mats(id: String) -> Dictionary:
 			mm[k] = _mat("pc_%s_%s" % [id, k], c, kind)
 	return mm
 
+## v1.0.0: forma sırt numarası + isim (ve göğüste küçük numara) — kabartmalı yazı (TextMesh), formanın numara renginde
+static var _yazi_mesh: Dictionary = {}
+func _yazi(t: String, fs: int, px: float) -> TextMesh:
+	var k: = "%s|%d|%f" % [t, fs, px]
+	if not _yazi_mesh.has(k):
+		var tm: = TextMesh.new()
+		tm.text = t
+		tm.font_size = fs
+		tm.pixel_size = px
+		tm.depth = 0.003
+		tm.curve_step = 1.0
+		tm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_yazi_mesh[k] = tm
+	return _yazi_mesh[k]
+
+func _forma_yazi(id: String, no: int, ad: String, b: float) -> void:
+	var it: Dictionary = Game.PARCALAR.get(id, {})
+	var nc: Color = it.get("renk", {}).get("numara", Color.WHITE)
+	var m: = _mat("forma_no_" + nc.to_html(), nc, "cloth")
+	var back_z: = -0.137 * b      # sırt yüzeyi (y≈0.3) + kabartma (kavisli sırtta gömülmesin)
+	var ns: = str(no)
+	# sırt: numara büyük, isim üstte
+	_add(_torso, _yazi(ns, 64, 0.0029), Vector3(0, 0.27, back_z), m, Vector3(0, PI, 0))
+	if ad != "":
+		var px: = 0.00125 if ad.length() <= 8 else 0.00125 * 8.0 / float(ad.length())
+		_add(_torso, _yazi(ad, 32, px), Vector3(0, 0.405, -0.137 * b), m, Vector3(-0.12, PI, 0))
+	# göğüs: küçük numara (sağ göğüs)
+	_add(_torso, _yazi(ns, 32, 0.0011), Vector3(0.088 * b, 0.36, 0.123 * b), m, Vector3(0, 0.3, 0))
+
 func _parca_kiyafet(b: float) -> void:
 	var D: = "res://assets/models/giyim/"
 	var sb: = Vector3(b, 1.0, b)
 	var u: String = look.get("parca_ust", "")
 	if u != "":
 		var mm: = _parca_mats(u)
+		if u.begins_with("forma_"):
+			mm["numara"] = null     # eski modelde gömülü numara varsa çizme (numara/isim aşağıda yazılır)
 		_add_glb(_torso, D + u + "_govde.glb", Vector3.ZERO, Vector3.ZERO, mm, sb)
+		if u.begins_with("forma_") and look.has("forma_no"):
+			_forma_yazi(u, int(look["forma_no"]), str(look.get("forma_ad", "")), b)
 		for sh in [_sh_l, _sh_r]:
 			_add_glb(sh, D + u + "_kolu.glb", Vector3.ZERO, Vector3.ZERO, mm, sb)
 		if ResourceLoader.exists(D + u + "_kola.glb"):

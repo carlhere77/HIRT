@@ -506,6 +506,26 @@ const PARCA_KAT: = {"ust": "Üst giyim", "alt": "Alt giyim", "ayak": "Ayakkabı"
 const PARCA_GRUP: = {"ust": "Üst giyim", "ceket": "Özel tasarım ceketler", "forma": "Ülke formaları", "alt": "Alt giyim", "ayak": "Ayakkabı"}
 var owned_parcalar: Array = []
 var giyili: Dictionary = {}
+## v1.0.0: formaların sırt numarası ve ismi (forma id → {"no": 1-99, "ad": "..."}); yeni formada 10, isim yok
+var forma_yazi: Dictionary = {}
+
+static func forma_ad_duzelt(t: String) -> String:
+	# Türkçe büyük harf: i → İ, ı → I; yalnız harf, rakam, boşluk, nokta, tire
+	t = t.strip_edges().replace("i", "İ").replace("ı", "I").to_upper()
+	var out: = ""
+	for ch in t:
+		if ch == " " or ch == "." or ch == "-" or ch.to_upper() != ch.to_lower() or (ch >= "0" and ch <= "9"):
+			out += ch
+	return out.substr(0, 12)
+
+func forma_bilgi(id: String) -> Dictionary:
+	var f: Dictionary = forma_yazi.get(id, {})
+	return {"no": clampi(int(f.get("no", 10)), 0, 99), "ad": str(f.get("ad", ""))}
+
+func forma_ayarla(id: String, no: int, ad: String) -> void:
+	forma_yazi[id] = {"no": clampi(no, 0, 99), "ad": forma_ad_duzelt(ad)}
+	if giyili.get("ust", "") == id:
+		outfit_changed.emit(outfit)
 
 func buy_parca(id: String) -> bool:
 	if not PARCALAR.has(id):
@@ -661,7 +681,7 @@ func save_game(player_pos: Vector3, slot: int = -1) -> void :
 		slot = current_slot
 	var data: = {
 		"money": money, "rep_mahalle": rep_mahalle, "rep_sokak": rep_sokak, 
-		"owned_outfits": owned_outfits, "outfit": outfit, "owned_parcalar": owned_parcalar, "giyili": giyili, 
+		"owned_outfits": owned_outfits, "outfit": outfit, "owned_parcalar": owned_parcalar, "giyili": giyili, "forma_yazi": forma_yazi, 
 		"hair": [hair_color.r, hair_color.g, hair_color.b], 
 		"owns_car": owns_car, "car_model": car_model, "car_color": car_color.to_html(), "flags": flags, "day_time": day_time, "day": day, 
 		"pos": [player_pos.x, player_pos.y, player_pos.z], "last_tea_day": last_tea_day, 
@@ -759,6 +779,11 @@ func load_game(slot: int = -1) -> Variant:
 		outfit = "esofman"
 	owned_parcalar = (data.get("owned_parcalar", []) as Array).filter( func(o): return PARCALAR.has(str(o)))
 	giyili = {}
+	forma_yazi = {}
+	var fy: Dictionary = data.get("forma_yazi", {})
+	for k in fy:
+		if PARCALAR.has(str(k)) and fy[k] is Dictionary:
+			forma_yazi[str(k)] = {"no": clampi(int(fy[k].get("no", 10)), 0, 99), "ad": forma_ad_duzelt(str(fy[k].get("ad", "")))}
 	var gy: Dictionary = data.get("giyili", {})
 	for k in gy:
 		if PARCALAR.has(str(gy[k])) and owned_parcalar.has(str(gy[k])):
@@ -819,7 +844,7 @@ func reset_new_game() -> void :
 	mag = {}
 	zones = START_ZONES.duplicate()
 	crew_ids = []
-	owned_outfits = ["esofman"];outfit = "esofman";owned_parcalar = [];giyili = {};owns_car = false;car_model = "tofik";car_color = Color(0.55, 0.12, 0.45)
+	owned_outfits = ["esofman"];outfit = "esofman";owned_parcalar = [];giyili = {};forma_yazi = {};owns_car = false;car_model = "tofik";car_color = Color(0.55, 0.12, 0.45)
 	flags = {};day_time = 8.0;day = 1;last_tea_day = 0
 	# v0.33.0: oyuna 3 maymuncukla başlanır (ilk görevdeki tek maymuncuk bunun yerine geçer)
 	inventory["maymuncuk"] = 3
