@@ -95,6 +95,7 @@ var _race_drift: = 0.0
 const RACE_GATES: = [Vector3(320, 0, -10), Vector3(345, 0, -196), Vector3(373, 0, -100), Vector3(352, 0, 99), Vector3(320, 0, -10)]
 
 func _ready() -> void :
+	Game.before_save = store_car_positions
 	randomize()
 
 	if String(Game.get_meta("pending", "")) != "":
@@ -788,6 +789,7 @@ func _start_new() -> void :
 	Game.reset_new_game()
 	_set_casino_door(false)
 	Game.current_slot = _first_free_slot()
+	clear_saved_park()
 	Game.money_changed.emit(Game.money)
 	Game.reputation_changed.emit(0, 0)
 	Game.wanted_changed.emit(0)
@@ -926,6 +928,13 @@ func _start_load(slot: int) -> void :
 		player.teleport(p)
 	else:
 		player.teleport(world.points["home_interior"])
+	# v1.1.0: oturumdaki arabalar kaldırılır, kayıtlı park yerinde yeniden kurulur
+	if _own_car != null and is_instance_valid(_own_car):
+		remove_car(_own_car)
+	_own_car = null
+	if _car2 != null and is_instance_valid(_car2):
+		remove_car(_car2)
+	_car2 = null
 	if Game.owns_car:
 		_spawn_own_car()
 	missions.refresh_hint()
@@ -2464,7 +2473,9 @@ func _spawn_own_car() -> void :
 	if _own_car != null and is_instance_valid(_own_car):
 		_spawn_car2()
 		return
-	var ps: Array = park_spot(0)
+	var ps: Array = saved_park("1", Game.car_model)
+	if ps.is_empty():
+		ps = park_spot(0)
 	_own_car = spawn_car(ps[0], ps[1], "player_owned", Game.car_color, "", Game.car_model)
 	SanayiSystem.apply_upgrades(_own_car)
 	_spawn_car2()
@@ -2473,8 +2484,59 @@ func _spawn_car2() -> void:
 	var c2: Dictionary = Game.flags.get("car2", {})
 	if c2.is_empty() or (_car2 != null and is_instance_valid(_car2)):
 		return
-	var ps: Array = park_spot(1)
+	var ps: Array = saved_park("2", str(c2.get("model", "tofik")))
+	if ps.is_empty():
+		ps = park_spot(1)
 	_car2 = spawn_car(ps[0], ps[1], "owned_extra", Color.html(str(c2.get("renk", "#202020"))), "", str(c2.get("model", "tofik")))
+
+## v1.1.0: ARAÇ PARK YERİ KALICI — park ettiğin yer kayıtta (flags.arac_park) ve ayrıca anında küçük bir dosyada
+## (user://arac_park_<slot>.json) tutulur; kayıt almasan bile araba son bıraktığın yerde durur. Model değişmişse
+## (yeni araba alındıysa) eski kayıt yok sayılır ve araba otoparka gelir.
+func _park_file() -> String:
+	return "user://%sarac_park_%d.json" % ["demo_" if DemoGate.enabled() else "", Game.current_slot]
+
+func _car_rec(c: Car, model: String) -> Dictionary:
+	var p: Vector3 = c.global_position
+	return {"m": model, "p": [snappedf(p.x, 0.01), snappedf(p.y, 0.01), snappedf(p.z, 0.01)], "r": snappedf(c.rotation.y, 0.001)}
+
+func store_car_positions() -> void:
+	if Engine.has_meta("hirt_trailer"):
+		return
+	var d: Dictionary = (Game.flags.get("arac_park", {}) as Dictionary).duplicate()
+	if Game.owns_car and _own_car != null and is_instance_valid(_own_car):
+		d["1"] = _car_rec(_own_car, Game.car_model)
+	var c2: Dictionary = Game.flags.get("car2", {})
+	if not c2.is_empty() and _car2 != null and is_instance_valid(_car2):
+		d["2"] = _car_rec(_car2, str(c2.get("model", "tofik")))
+	Game.flags["arac_park"] = d
+	var f: = FileAccess.open(_park_file(), FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(d))
+		f.close()
+
+func saved_park(key: String, model: String) -> Array:
+	var d: Dictionary = {}
+	if FileAccess.file_exists(_park_file()):
+		var j = JSON.parse_string(FileAccess.get_file_as_string(_park_file()))
+		if j is Dictionary:
+			d = j
+	if not d.has(key):
+		d = Game.flags.get("arac_park", {})
+	var r = d.get(key, null)
+	if not (r is Dictionary) or str(r.get("m", "")) != model:
+		return []
+	var a: Array = r.get("p", [])
+	if a.size() != 3:
+		return []
+	var p: = Vector3(float(a[0]), float(a[1]), float(a[2]))
+	if not p.is_finite() or p.y < -5.0 or p.y > 80.0:
+		return []
+	return [p + Vector3(0, 0.15, 0), float(r.get("r", 0.0))]
+
+func clear_saved_park() -> void:
+	Game.flags.erase("arac_park")
+	if FileAccess.file_exists(_park_file()):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(_park_file()))
 
 ## Yeni araba alınınca eski araba 2. park yerine çekilir (ikisi de senin)
 func keep_old_car() -> void:
@@ -2487,6 +2549,100 @@ func keep_old_car() -> void:
 	Game.flags["car2"] = old
 	_spawn_car2()
 
+
+## v1.1.0: ÇEKİCİ (telefon uygulaması) — arabanı yanına getirir ya da otoparka çeker
+const CEKICI_GLB: = "res://assets/models/cekici/cekici.glb"
+var tow_busy: = false
+
+func tow_car_node(which: int) -> Car:
+	var c: Car = _own_car if which == 1 else _car2
+	return c if c != null and is_instance_valid(c) else null
+
+func tow_cost(which: int, to_player: bool) -> int:
+	var c: = tow_car_node(which)
+	var d: float = c.global_position.distance_to(player.global_position) if c != null else 300.0
+	return int(clampf((80.0 + d * 0.4) if to_player else (60.0 + d * 0.25), 80.0 if to_player else 60.0, 600.0 if to_player else 400.0))
+
+func _road_spot_near(p: Vector3) -> Array:
+	var r: Array = free_road_spot(p, 5.0, 40.0, Vector3.INF, false)
+	if not r.is_empty():
+		return r
+	var g: AStar3D = world.graph
+	if g != null and g.get_point_count() > 0:
+		var q: Vector3 = g.get_point_position(g.get_closest_point(p))
+		return [q, 0.0]
+	return [p + Vector3(3, 0, 0), 0.0]
+
+func tow_car(which: int, to_player: bool) -> String:
+	if tow_busy:
+		return "Çekici zaten yolda."
+	var c: = tow_car_node(which)
+	if c == null and which == 1 and Game.owns_car:
+		_spawn_own_car()
+		c = tow_car_node(1)
+	if c == null:
+		return "Araba bulunamadı."
+	if player.vehicle == c:
+		return "Zaten bu arabanın içindesin."
+	if Game.wanted > 0:
+		return "Aranırken çekici gelmiyor."
+	if to_player and c.global_position.distance_to(player.global_position) < 18.0:
+		return "Araban zaten yanında."
+	var cost: = tow_cost(which, to_player)
+	if not Game.spend(cost, "Çekici"):
+		return "Paran yetmiyor (%d ₺)." % cost
+	tow_busy = true
+	var wait: = clampf(c.global_position.distance_to(player.global_position) / 60.0, 4.0, 12.0)
+	hud.show_notify("Çekici yola çıktı, %d dakikaya orada." % int(wait * 2.0))
+	_tow_run(c, which, to_player, wait)
+	return ""
+
+func _tow_run(c: Car, which: int, to_player: bool, wait: float) -> void:
+	await get_tree().create_timer(wait).timeout
+	tow_busy = false
+	if not is_instance_valid(c) or player.vehicle == c:
+		return
+	var spot: Array = _road_spot_near(player.global_position) if to_player else park_spot(which - 1)
+	var pos: Vector3 = spot[0]
+	var yaw: float = float(spot[1])
+	c.make_parked()
+	c.velocity = Vector3.ZERO
+	c.global_position = pos + Vector3(0, 0.35, 0)
+	c.rotation = Vector3(0, yaw, 0)
+	c.set("_rest_n", 0)
+	c.reset_physics_interpolation()
+	store_car_positions()
+	if to_player:
+		_tow_truck_prop(pos, yaw)
+		Sfx.play("door", -6.0, 0.8)
+		hud.show_notify("Çekici arabanı getirdi. Haritada işaretli.")
+		hud.minimap.waypoint = pos
+	else:
+		hud.show_notify("Araban Sanayi Köşesi otoparkına çekildi.")
+
+## Arabanın önünde 35 sn duran, tepe lambası yanıp sönen çekici (dekor)
+func _tow_truck_prop(car_pos: Vector3, yaw: float) -> void:
+	if not ResourceLoader.exists(CEKICI_GLB):
+		return
+	var scn = load(CEKICI_GLB)
+	if scn == null:
+		return
+	var t: Node3D = scn.instantiate()
+	add_child(t)
+	var fwd: = Vector3(-sin(yaw), 0, -cos(yaw))
+	t.global_position = car_pos + fwd * 6.6 + Vector3(0, 0.02, 0)
+	t.rotation.y = yaw
+	var lt: = OmniLight3D.new()
+	lt.light_color = Color(1.0, 0.55, 0.1)
+	lt.omni_range = 9.0
+	lt.position = Vector3(0, 2.9, -2.6)
+	t.add_child(lt)
+	var tw: = t.create_tween().set_loops(70)
+	tw.tween_property(lt, "light_energy", 3.0, 0.25)
+	tw.tween_property(lt, "light_energy", 0.0, 0.25)
+	await get_tree().create_timer(35.0).timeout
+	if is_instance_valid(t):
+		t.queue_free()
 
 func respawn_own_car() -> void :
 	if _own_car != null and is_instance_valid(_own_car):
@@ -3178,6 +3334,7 @@ func _exit_vehicle() -> void :
 	cam.set_vehicle_mode(false)
 	Sfx.play("door", -10.0, 1.3)
 	Sfx.set_engine(false)
+	store_car_positions()
 
 func exit_vehicle_forced() -> void :
 	var c: Car = player.vehicle
@@ -3189,6 +3346,7 @@ func exit_vehicle_forced() -> void :
 	cam.target = player
 	cam.set_vehicle_mode(false)
 	Sfx.set_engine(false)
+	store_car_positions()
 
 
 func _process(delta: float) -> void :

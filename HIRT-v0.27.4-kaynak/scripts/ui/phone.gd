@@ -77,6 +77,7 @@ const APPS: = [
 	["gorev", "Görevler", "G", Color(0.85, 0.25, 0.25)], 
 	["mahalle", "Mahalle", "Mh", Color(0.55, 0.35, 0.85)], 
 	["taksi", "Taksi", "T", Color(0.95, 0.8, 0.1)], 
+	["cekici", "Çekici", "Ç", Color(0.95, 0.42, 0.08)], 
 	["muzik", "Müzik", "♪", Color(0.9, 0.3, 0.6)], 
 	["kamera", "Kamera", "K", Color(0.35, 0.35, 0.4)], 
 	["galeri", "Galeri", "Ga", Color(0.95, 0.45, 0.35)], 
@@ -548,6 +549,7 @@ func _show(app: String, arg: Variant, _pushed: bool) -> void :
 		"gorev": _app_missions()
 		"mahalle": _app_hood()
 		"taksi": _app_taxi()
+		"cekici": _app_tow()
 		"muzik": _app_music()
 		"kamera": _app_camera()
 		"galeri": _app_gallery()
@@ -1077,6 +1079,50 @@ func _app_taxi() -> void :
 		var cost: = taxi_cost(to)
 		_btn(content, "%s   —   %d ₺" % [d[0], cost], func(): ride(to, cost), Color(0.45, 0.38, 0.05, 0.95))
 
+
+## v1.1.0: Çekici — 7/24 yol yardım. Arabanı yanına getirir (yakındaki yola) ya da Sanayi otoparkına çeker.
+func _app_tow() -> void :
+	title_lbl.text = "Çekici · 7/24 Yol Yardım"
+	if not Game.owns_car:
+		_card("Kayıtlı araban yok. Bir araba aldığında buradan çekici çağırabilirsin.", 14, Color(1, 1, 1, 0.8))
+		return
+	if Game.wanted > 0:
+		_card("Aranıyorsun. Çekici polisle uğraşmak istemiyor.", 15, Color(1, 0.6, 0.5))
+		return
+	if main.tow_busy:
+		_card("Çekici yolda, birazdan orada.", 15, Color(1, 0.85, 0.5))
+		return
+	_card("Hangi araban? Ücret mesafeye göre.", 14, Color(1, 1, 1, 0.8))
+	var list: Array = [[1, Game.car_model]]
+	var c2: Dictionary = Game.flags.get("car2", {})
+	if not c2.is_empty():
+		list.append([2, str(c2.get("model", "tofik"))])
+	for e in list:
+		var which: int = e[0]
+		var nm: String = str(CarModels.def(str(e[1])).get("ad", e[1]))
+		var c: Car = main.tow_car_node(which)
+		var info: = ""
+		if c == null:
+			info = "yerinde değil"
+		elif main.player.vehicle == c:
+			info = "şu an içindesin"
+		else:
+			info = "%d m uzakta" % int(c.global_position.distance_to(main.player.global_position))
+		_card("%s — %s" % [nm, info], 15, Color(1, 0.8, 0.5))
+		if c != null and main.player.vehicle == c:
+			continue
+		_btn(content, "Yanıma getir   —   %d ₺" % main.tow_cost(which, true), func(): _tow_do(which, true), Color(0.55, 0.24, 0.04, 0.95))
+		_btn(content, "Otoparka çek   —   %d ₺" % main.tow_cost(which, false), func(): _tow_do(which, false), Color(0.3, 0.3, 0.34, 0.95))
+
+func _tow_do(which: int, to_player: bool) -> void:
+	var err: String = main.tow_car(which, to_player)
+	if err != "":
+		_clear()
+		_card(err, 15, Color(1, 0.6, 0.5))
+		_btn(content, "Geri", func(): _show("cekici", null, false), Color(0.3, 0.3, 0.34, 0.95))
+		return
+	_clear()
+	_card("Çekici yola çıktı. Gelince haber vereceğiz.", 15, Color(0.6, 1, 0.6))
 
 func ride(to: Vector3, cost: int) -> void :
 	if not Game.spend(cost, "Taksi"):

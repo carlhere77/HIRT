@@ -673,12 +673,17 @@ func is_night() -> bool:
 func slot_path(slot: int) -> String:
 	return ("user://demo_kayit_%d.json" if DemoGate.enabled() else "user://kayit_%d.json") % slot
 
+## v1.1.0: kayıttan hemen önce çağrılır (main: arabaların park yeri flags'e yazılır)
+var before_save: Callable
+
 func save_game(player_pos: Vector3, slot: int = -1) -> void :
 	# v0.70.0: fragman çekimi sırasında oyuncunun kayıt dosyalarına asla yazılmaz
 	if Engine.has_meta("hirt_trailer"):
 		return
 	if slot < 0:
 		slot = current_slot
+	if before_save.is_valid():
+		before_save.call()
 	var data: = {
 		"money": money, "rep_mahalle": rep_mahalle, "rep_sokak": rep_sokak, 
 		"owned_outfits": owned_outfits, "outfit": outfit, "owned_parcalar": owned_parcalar, "giyili": giyili, "forma_yazi": forma_yazi, 
