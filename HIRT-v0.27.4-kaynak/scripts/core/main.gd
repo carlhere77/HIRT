@@ -2822,13 +2822,7 @@ func _shop_clothes() -> void :
 		return
 	var ch: Array = []
 	# v0.98.0: yeni sezon ayrı parçalar
-	for kat in ["ust", "alt", "ayak"]:
-		ch.append(["Yeni sezon: " + Game.PARCA_KAT[kat], func(): _shop_parca(kat)])
-	if not Game.giyili.is_empty():
-		ch.append(["Parçaları çıkar (takımına dön)", func():
-			for k in Game.giyili.keys():
-				Game.cikar_parca(k)
-			hud.show_notify("Takımına döndün.")])
+	ch.append(["Yeni sezon koleksiyonu (üst, ceket, forma, alt, ayakkabı)", func(): _shop_yeni_sezon()])
 	for id in Game.OUTFITS:
 		var o: Dictionary = Game.OUTFITS[id]
 		if o.get("brand", "") != "":
@@ -2842,26 +2836,41 @@ func _shop_clothes() -> void :
 	ch.append(["Kapat", Callable()])
 	hud.show_dialog("Tezgâhtar Nur", tr("Hoş geldiniz! Yeni sezon geldi. Kılık değiştirmek polisin seni tanımasını da zorlaştırır, söylemiş olayım.") + _esnaf_note("nur"), ch)
 
+func _shop_yeni_sezon() -> void:
+	var ch: Array = []
+	for grp in ["ust", "ceket", "forma", "alt", "ayak"]:
+		ch.append([Game.PARCA_GRUP[grp], func(): _shop_parca(grp)])
+	if not Game.giyili.is_empty():
+		ch.append(["Parçaları çıkar (takımına dön)", func():
+			for k in Game.giyili.keys():
+				Game.cikar_parca(k)
+			hud.show_notify("Takımına döndün.")])
+	ch.append(["Geri", func(): _shop_clothes()])
+	ch.append(["Kapat", Callable()])
+	hud.show_dialog("Tezgâhtar Nur · Yeni sezon", tr("Parça parça al, istediğin gibi kombinle."), ch)
+
 ## v0.98.0: Nur'un yeni sezon parçaları — kategori listesi ve ürün kartı (fotoğraflı)
-func _shop_parca(kat: String) -> void:
+func _shop_parca(grp: String) -> void:
 	var ch: Array = []
 	for id in Game.PARCALAR:
 		var it: Dictionary = Game.PARCALAR[id]
-		if it["kat"] != kat:
+		if str(it.get("grup", it["kat"])) != grp:
 			continue
+		var kat: String = it["kat"]
 		var lbl: String = "%s — %d ₺" % [it["ad"], int(it["fiyat"])]
 		if Game.giyili.get(kat, "") == id:
 			lbl = it["ad"] + " — üstünde"
 		elif Game.owned_parcalar.has(id):
 			lbl = it["ad"] + " — sende var"
 		ch.append([lbl, func(): _parca_urun(id)])
-	ch.append(["Geri", func(): _shop_clothes()])
+	ch.append(["Geri", func(): _shop_yeni_sezon()])
 	ch.append(["Kapat", Callable()])
-	hud.show_dialog("Tezgâhtar Nur · " + Game.PARCA_KAT[kat], tr("Yeni sezon geldi, bak bakalım beğenecek misin?"), ch)
+	hud.show_dialog("Tezgâhtar Nur · " + Game.PARCA_GRUP[grp], tr("Yeni sezon geldi, bak bakalım beğenecek misin?"), ch)
 
 func _parca_urun(id: String) -> void:
 	var it: Dictionary = Game.PARCALAR[id]
 	var kat: String = it["kat"]
+	var grp: String = str(it.get("grup", kat))
 	var img: = "res://assets/giyim_urun/%s.jpg" % id
 	var photo: Texture2D = load(img) if ResourceLoader.exists(img) else null
 	var owned: bool = Game.owned_parcalar.has(id)
@@ -2880,9 +2889,9 @@ func _parca_urun(id: String) -> void:
 				hud.show_notify(it["ad"] + " giyildi.")
 			else:
 				hud.show_notify("Paran yetmiyor.")])
-	ch.append(["Listeye dön", func(): _shop_parca(kat)])
+	ch.append(["Listeye dön", func(): _shop_parca(grp)])
 	ch.append(["Kapat", Callable()])
-	hud.show_product_dialog("Tezgâhtar Nur · " + Game.PARCA_KAT[kat], text, photo, ch)
+	hud.show_product_dialog("Tezgâhtar Nur · " + Game.PARCA_GRUP[grp], text, photo, ch)
 
 func _shop_gng(category: String = "", page: int = 0) -> void :
 	var ch: Array = []

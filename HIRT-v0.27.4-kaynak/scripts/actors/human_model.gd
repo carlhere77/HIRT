@@ -902,7 +902,9 @@ func _parca_mats(id: String) -> Dictionary:
 		match k:
 			"kot": kind = "denim"
 			"deri": kind = "leather"
-			"metal": kind = "metal"
+			"metal", "reflektif": kind = "metal"
+			"saten": kind = "gloss"
+			"kurk": kind = "hair"
 			"taban", "bagcik": kind = "cloth"
 		if k == "ekose":
 			var em: = StandardMaterial3D.new()
@@ -1269,8 +1271,8 @@ func _build() -> void :
 	_add(pel, _cyl(0.145 * b, (0.16 if female else 0.15) * b, 0.17), Vector3.ZERO, m_bot, Vector3.ZERO, Vector3(1, 1, 0.68))
 	# v0.58.4: kalça üstü yuvarlatıldı — eğilince (secde/rükû) silindirin düz kesik üstü arkadan görünüyordu
 	_add(pel, _sph(0.146 * b, -1, 16, 8), Vector3(0, 0.04, 0), m_bot, Vector3.ZERO, Vector3(1.0, 0.62, 0.7))
-	if not look["skirt"] and style not in ["coat", "riot"]:
-		# v0.42.0: kemer, toka, arka cepler
+	if not look["skirt"] and style not in ["coat", "riot"] and not look.has("parca_ust"):
+		# v0.42.0: kemer, toka, arka cepler (v0.99: parça üst giysinin altında kemer gizli — toka giysiden taşıyordu)
 		_add(pel, _cyl(0.149 * b, 0.149 * b, 0.032), Vector3(0, 0.07, 0), _mat("belt", Color(0.12, 0.08, 0.05), "gloss"), Vector3.ZERO, Vector3(1, 1, 0.7))
 		_add(pel, _box(Vector3(0.04, 0.03, 0.008)), Vector3(0, 0.07, 0.149 * b * 0.7 + 0.004), m_metal, Vector3.ZERO, Vector3.ONE, true)
 		for sx in [-0.06, 0.06]:
