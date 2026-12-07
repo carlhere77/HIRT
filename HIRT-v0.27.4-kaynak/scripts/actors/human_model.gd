@@ -1546,7 +1546,11 @@ func _build() -> void :
 
 		if look.get("cakal_keci", false):
 			# v0.96.0: Çakallar — keskin keçi sakal + ince bıyık (anim_blender/cakal3_kur.py → cakal3_sakal.glb)
-			_add_glb(_head, "res://assets/models/cakal3/cakal3_sakal.glb", Vector3.ZERO, Vector3.ZERO, {"sac": m_hair})
+			var bp: = "res://assets/models/cakal3/cakal3_sakal.glb"
+			if look.has("cakal_var"):
+				bp = "res://assets/models/cakal4/cakal4_sakal_%d.glb" % int(look["cakal_var"])   # Tilki'nin sakalı yok (yalnız gölge)
+			if ResourceLoader.exists(bp):
+				_add_glb(_head, bp, Vector3.ZERO, Vector3.ZERO, {"sac": m_hair})
 		elif look.get("beard_full", false):
 			# v0.86.0: Blender'da modellenen gür, dağınık sakal + bıyık (anim_blender/v086_kur.py → cakal_sakal.glb)
 			# v0.87.0: çene hattını saran sakal kabuğu + sarkan tutamlar + bıyık (cakal_sakal2.glb)
@@ -1714,7 +1718,11 @@ func _build() -> void :
 				hk.roughness = 0.9
 				var hs: StandardMaterial3D = _mat("hair_c3", hc, "hair").duplicate()
 				hs.cull_mode = BaseMaterial3D.CULL_DISABLED
-				_add_glb(_head, "res://assets/models/cakal3/cakal3_sac.glb", Vector3.ZERO, Vector3.ZERO, {"sac": hs, "sac_kisa": hk})
+				# v0.97.0: 5 yüz tipinin her birine özel saç (cakal4_sac_N); varyant yoksa v0.96 undercut
+				var sp: = "res://assets/models/cakal3/cakal3_sac.glb"
+				if look.has("cakal_var"):
+					sp = "res://assets/models/cakal4/cakal4_sac_%d.glb" % int(look["cakal_var"])
+				_add_glb(_head, sp, Vector3.ZERO, Vector3.ZERO, {"sac": hs, "sac_kisa": hk})
 			"cakal_bere":
 				# v0.86.0: örgü bere + altından taşan dağınık saç (Blender: cakal_bere.glb); hafif geriye yatık giyilir
 				var bc: Color = look.get("bere_col", Color(0.17, 0.24, 0.13))

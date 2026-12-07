@@ -573,24 +573,31 @@ const KURT_NAMES: = ["Kurt Erkan", "Bozkurt Cemal", "Kara Tilki Okan", "Pençe S
 	"Kurt Levent", "Diş Mert", "Çakır Sinan", "Kır Kurt Ozan"]
 var _kurt_i: = 0
 
-## v0.96.0: Çakallar yeniden tasarlandı — kötü adam tipi. Blender'da özel yüz (köşeli sert çene, çökük yanak, keskin
-## elmacık, ağır kaş kemeri, kısık kehribar gözler, kırık burun, yara izi, kirli sakal gölgesi), yanları kazınmış
-## geriye taranmış saç, keskin keçi sakal + ince bıyık; siyah deri ceket, bordo gömlek, altın zincir, koyu kot, siyah bot.
-## (Eski yeşil parka/bere/atkı görünüşü v0.86-0.87: cakal_kiyafet / cakal_bere / beard_full anahtarlarıyla hâlâ kurulabilir.)
-const CAKAL_DERI: = [Color(0.06, 0.06, 0.065), Color(0.09, 0.075, 0.065), Color(0.05, 0.05, 0.05), Color(0.11, 0.09, 0.08)]
-const CAKAL_GOMLEK: = [Color(0.32, 0.04, 0.06), Color(0.22, 0.03, 0.05), Color(0.12, 0.12, 0.13), Color(0.4, 0.06, 0.05)]
+## v0.97.0: Çakallar — 5 farklı kötü adam yüzü (Blender: anim_blender/cakal4_kur.py), her yüzün kendi saçı ve sakalı:
+##   1 Yaralı (keçi sakal, undercut)  2 Sırık (kalem bıyık, geriye taranmış)  3 Kaba (kısa gür sakal, asker tıraşı)
+##   4 Tilki (kirli sakal, kısa saç)  5 Boksör (pala bıyık, kel + kazınmış yanlar)
+## Kıyafetler sıradan: gömlek / kapüşonlu / mont / kaban / tişört, mahalle renkleri, kot ya da eşofman altı.
+## (v0.96 deri ceket kıyafeti "cakal_deri", v0.86-0.87 yeşil parka "cakal_kiyafet" anahtarlarıyla hâlâ kurulabilir.)
+const CAKAL_TOPS: = [Color(0.12, 0.12, 0.13), Color(0.28, 0.29, 0.31), Color(0.16, 0.2, 0.3), Color(0.3, 0.27, 0.2), Color(0.22, 0.26, 0.18),
+	Color(0.36, 0.12, 0.12), Color(0.42, 0.4, 0.36), Color(0.1, 0.14, 0.2), Color(0.5, 0.48, 0.44), Color(0.25, 0.17, 0.12)]
+const CAKAL_BOTTOMS: = [Color(0.16, 0.2, 0.3), Color(0.1, 0.1, 0.12), Color(0.24, 0.26, 0.3), Color(0.2, 0.18, 0.15), Color(0.12, 0.14, 0.18)]
+const CAKAL_STYLES: = ["shirt", "hoodie", "puffer", "coat", "short_sleeve", "hoodie", "shirt"]
+static var _cakal_face_i: = 0
 static func cakal_look() -> Dictionary:
+	_cakal_face_i += 1
+	var v: = 1 + _cakal_face_i % 5          # ardışık adamlar sırayla farklı yüzlerle çıkar (aynı grupta tekrar az)
 	var skin: Color = [Color(0.84, 0.64, 0.48), Color(0.74, 0.55, 0.4), Color(0.8, 0.6, 0.45), Color(0.68, 0.5, 0.36)][randi() % 4]
-	return {"top": CAKAL_DERI[randi() % CAKAL_DERI.size()], "bottom": [Color(0.1, 0.1, 0.12), Color(0.08, 0.08, 0.09), Color(0.14, 0.14, 0.16)][randi() % 3],
-		"hair_col": [Color(0.04, 0.035, 0.03), Color(0.08, 0.06, 0.04), Color(0.06, 0.05, 0.045)][randi() % 3],
+	var top: Color = CAKAL_TOPS[randi() % CAKAL_TOPS.size()]
+	return {"top": top, "bottom": CAKAL_BOTTOMS[randi() % CAKAL_BOTTOMS.size()],
+		"hair_col": [Color(0.04, 0.035, 0.03), Color(0.08, 0.06, 0.04), Color(0.06, 0.05, 0.045), Color(0.12, 0.09, 0.06)][randi() % 4],
 		"skin": skin, "lip_skin": skin.darkened(0.2).lerp(Color(0.55, 0.35, 0.32), 0.25),
-		"iris_col": [Color(0.55, 0.38, 0.08), Color(0.4, 0.26, 0.08), Color(0.3, 0.3, 0.22)][randi() % 3],
-		"gomlek_col": CAKAL_GOMLEK[randi() % CAKAL_GOMLEK.size()],
-		"gender": "m", "ozel_bas": "res://assets/models/cakal3/cakal3_bas.glb", "hair": "cakal_sac", "cakal_keci": true,
+		"iris_col": [Color(0.3, 0.2, 0.08), Color(0.4, 0.26, 0.08), Color(0.2, 0.14, 0.06), Color(0.3, 0.3, 0.22)][randi() % 4],
+		"gender": "m", "cakal_var": v, "ozel_bas": "res://assets/models/cakal4/cakal4_bas_%d.glb" % v, "hair": "cakal_sac", "cakal_keci": true,
 		"beard": false, "stubble": false, "mole": false,
-		"style": "shirt", "skinny": false, "cakal_deri": true,
-		"shoes": "boot", "shoe_col": Color(0.04, 0.04, 0.045),
-		"accent": Color(0.75, 0.55, 0.1), "nose": 1.0, "build": randf_range(1.02, 1.22)}
+		"style": CAKAL_STYLES[randi() % CAKAL_STYLES.size()], "skinny": false,
+		"shoes": "sneaker" if randf() < 0.6 else "boot", "shoe_col": [Color(0.1, 0.1, 0.1), Color(0.9, 0.9, 0.9), Color(0.3, 0.22, 0.15)][randi() % 3],
+		"bas_y": 0.6, "neck": 1.22,      # özel yüzlerin çenesi kısa: baş biraz alçak, boyun kalın (uzun ince boyun görünmesin)
+		"accent": top.darkened(0.3), "nose": 1.0, "build": [1.0, 1.05, 1.25, 1.0, 1.15][v - 1] + randf_range(-0.03, 0.05)}
 
 func _kurt_look() -> Dictionary:
 	var tops: = [Color(0.3, 0.33, 0.24), Color(0.42, 0.42, 0.44), Color(0.18, 0.2, 0.16), Color(0.55, 0.5, 0.4)]
