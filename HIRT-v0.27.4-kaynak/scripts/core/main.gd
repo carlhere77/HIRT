@@ -799,7 +799,7 @@ func _start_new() -> void :
 	missions.refresh_hint()
 
 	# v0.95.1: defter açılışının kendi ayarı var (eski "açılış sinematiği" ayarı kapalı olsa da oynar)
-	if Settings.get_v("intro_defter") and not Engine.has_meta("hirt_trailer") and ( not is_script_run() or Engine.has_meta("test_intro_cine")):
+	if Settings.get_v("intro_defter") and not Engine.has_meta("hirt_trailer") and not OS.has_environment("HIRT_SCEN") and ( not is_script_run() or Engine.has_meta("test_intro_cine")):
 		# v0.95.0: 3D açılış sinematiği yerine defter karikatürleri
 		notebook.play( func():
 			_wake_at_home()

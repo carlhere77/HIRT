@@ -690,6 +690,13 @@ func _mat(key: String, c: Color, kind: String = "cloth") -> StandardMaterial3D:
 		"metal":
 			m.roughness = 0.25
 			m.metallic = 0.9
+		"leather":
+			# v0.96.0: deri (Çakallar'ın ceketi) — yarı mat, hafif parlak cila
+			m.roughness = 0.42
+			m.metallic_specular = 0.65
+			m.clearcoat_enabled = true
+			m.clearcoat = 0.35
+			m.clearcoat_roughness = 0.35
 		"hair":
 			m.roughness = 0.6
 			m.metallic_specular = 0.6
@@ -862,6 +869,34 @@ func _cakal_kiyafet(b: float) -> void:
 		_add_glb(_an_l, D + "cakal_bot_l.glb", Vector3.ZERO, Vector3.ZERO, mb)
 	if _an_r:
 		_add_glb(_an_r, D + "cakal_bot_r.glb", Vector3.ZERO, Vector3.ZERO, mb)
+
+## v0.96.0: Çakallar'ın yeni kıyafeti — siyah deri ceket (klapa, çapraz fermuar, kemer), bordo gömlek, altın zincir,
+## deri kollar, dar koyu kot, siyah bot (anim_blender/cakal3_kur.py)
+func _cakal_deri(b: float) -> void:
+	var D: = "res://assets/models/cakal3/"
+	var dc: Color = look["top"]
+	var bc: Color = look["bottom"]
+	var met: = _mat("metal", Color(0.75, 0.75, 0.78), "metal")
+	var mp: = {"deri": _mat("deri", dc, "leather"), "deri_koyu": _mat("deri_k", dc.darkened(0.45), "leather"),
+		"gomlek": _mat("gomlek", look.get("gomlek_col", Color(0.32, 0.04, 0.06)), "cloth"), "metal": met,
+		"altin": _mat("gold", Color(0.95, 0.75, 0.25), "metal")}
+	var mt: = {"kot": _mat("kot", bc, "denim"), "kot_koyu": _mat("kot_k", bc.darkened(0.35), "denim"), "metal": met}
+	var mb: = {"bot": _mat("bot_s", Color(0.045, 0.045, 0.05), "cloth"), "bot_taban": _mat("bot_taban", Color(0.05, 0.05, 0.05)),
+		"bagcik": _mat("bagcik", Color(0.03, 0.03, 0.03)), "fermuar": met, "pantolon_koyu": mt["kot_koyu"]}
+	var sb: = Vector3(b, 1.0, b)
+	_add_glb(_torso, D + "cakal3_ceket.glb", Vector3.ZERO, Vector3.ZERO, mp, sb)
+	for sh in [_sh_l, _sh_r]:
+		_add_glb(sh, D + "cakal3_kol_ust.glb", Vector3.ZERO, Vector3.ZERO, mp, sb)
+	for el in [_el_l, _el_r]:
+		_add_glb(el, D + "cakal3_kol_alt.glb", Vector3.ZERO, Vector3.ZERO, mp, sb)
+	_add_glb(_hip_l, D + "cakal3_uyluk_l.glb", Vector3.ZERO, Vector3.ZERO, mt, sb)
+	_add_glb(_hip_r, D + "cakal3_uyluk_r.glb", Vector3.ZERO, Vector3.ZERO, mt, sb)
+	for kn in [_kn_l, _kn_r]:
+		_add_glb(kn, D + "cakal3_baldir.glb", Vector3.ZERO, Vector3.ZERO, mt, sb)
+	if _an_l:
+		_add_glb(_an_l, "res://assets/models/cakal/cakal_bot_l.glb", Vector3.ZERO, Vector3.ZERO, mb)
+	if _an_r:
+		_add_glb(_an_r, "res://assets/models/cakal/cakal_bot_r.glb", Vector3.ZERO, Vector3.ZERO, mb)
 
 ## v0.87.0: Deli Balmis'in kıyafeti — diz boyu beyaz palto (altın düğme, kemer, steteskop), kollar, rugan topuklu bot
 func _balmis_kiyafet(b: float) -> void:
@@ -1195,7 +1230,7 @@ func _build() -> void :
 		if style not in ["puffer", "riot"]:
 			for side in [-1.0, 1.0]:
 				_add(_torso, _cap(0.05 * b, sh_r * 1.05), Vector3(side * sh_r * 0.48, 0.505, -0.012), trap_m, Vector3(0, 0, side * (PI * 0.5 - 0.32)), Vector3(1.0, 1.0, 0.78))
-		if not female:
+		if not female and not look.has("ozel_bas"):
 			_add(_torso, _sph(0.0085, -1, 8, 5), Vector3(0, 0.578, 0.054 * nk), m_skin, Vector3.ZERO, Vector3(1, 1.3, 0.7), true)
 		if style not in ["puffer", "hoodie", "coat", "riot", "suit", "uniform", "tank_top"]:
 			_add(_torso, _cyl(0.072, 0.08, 0.022, 16), Vector3(0, 0.53, 0), m_top, Vector3.ZERO, Vector3(1, 1, 0.82))
@@ -1423,6 +1458,8 @@ func _build() -> void :
 
 	if look.get("cakal_kiyafet", false):
 		_cakal_kiyafet(b)
+	if look.get("cakal_deri", false):
+		_cakal_deri(b)
 	if look.get("balmis", false):
 		_balmis_kiyafet(b)
 	_head = Node3D.new()
@@ -1435,8 +1472,15 @@ func _build() -> void :
 		var ozel_bas: String = look.get("ozel_bas", "")
 		if ozel_bas != "":
 			# v0.87.0: özel karakter yüzü (Blender) — ortak yüz tipinin yerine (ör. Deli Balmis)
+			var sk: Color = look["skin"]
+			var golge: = StandardMaterial3D.new()
+			golge.albedo_color = Color((look["hair_col"] as Color).r, (look["hair_col"] as Color).g, (look["hair_col"] as Color).b, 0.3)
+			golge.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			golge.roughness = 0.95
 			_add_glb(_head, ozel_bas, Vector3.ZERO, Vector3.ZERO, {"ten": m_skin,
-				"dudak": _mat("lip_r", look.get("lip_col", Color(0.72, 0.08, 0.16)), "gloss"), "goz_beyaz": _mat("eyew2", Color(0.96, 0.95, 0.93), "eye"),
+				"yara": _mat("yara", sk.lerp(Color(0.85, 0.45, 0.45), 0.45), "skin"), "kirisik": _mat("kirisik", sk.darkened(0.35), "skin"),
+				"goz_alti": _mat("goz_alti", sk.darkened(0.22), "skin"), "kulak_ici": _mat("kulak_ici", sk.darkened(0.25), "skin"), "sakal_golge": golge,
+				"dudak": _mat("lip_s", look["lip_skin"], "skin") if look.has("lip_skin") else _mat("lip_r", look.get("lip_col", Color(0.72, 0.08, 0.16)), "gloss"), "goz_beyaz": _mat("eyew2", Color(0.96, 0.95, 0.93), "eye"),
 				"iris": _mat("iris2", look.get("iris_col", Color(0.36, 0.48, 0.24)), "eye"), "pupil": _mat("pupil", Color(0.01, 0.01, 0.01), "eye"),
 				"parlama": _mat("parlama", Color(1, 1, 1), "eye"), "burun_delik": _mat("nostril", (look["skin"] as Color).darkened(0.45), "skin"),
 				"agiz_ici": _mat("mouth", Color(0.16, 0.04, 0.04)), "kirpik": _mat("kirpik", Color(0.01, 0.01, 0.012)),
@@ -1500,7 +1544,10 @@ func _build() -> void :
 		if look["mole"]:
 			_add(_head, _sph(0.0065, -1, 6, 4), Vector3(-0.04, 0.098, 0.092), m_dark, Vector3.ZERO, Vector3.ONE, true)
 
-		if look.get("beard_full", false):
+		if look.get("cakal_keci", false):
+			# v0.96.0: Çakallar — keskin keçi sakal + ince bıyık (anim_blender/cakal3_kur.py → cakal3_sakal.glb)
+			_add_glb(_head, "res://assets/models/cakal3/cakal3_sakal.glb", Vector3.ZERO, Vector3.ZERO, {"sac": m_hair})
+		elif look.get("beard_full", false):
 			# v0.86.0: Blender'da modellenen gür, dağınık sakal + bıyık (anim_blender/v086_kur.py → cakal_sakal.glb)
 			# v0.87.0: çene hattını saran sakal kabuğu + sarkan tutamlar + bıyık (cakal_sakal2.glb)
 			_add(_head, _sph(0.084, -1, 12, 8), Vector3(0, 0.046, 0.028), m_hair, Vector3.ZERO, Vector3(0.85, 0.7, 0.9))
@@ -1659,6 +1706,15 @@ func _build() -> void :
 				var hb: StandardMaterial3D = _mat("hair_b", look["hair_col"], "hair").duplicate()
 				hb.cull_mode = BaseMaterial3D.CULL_DISABLED   # ince saç kabukları iki yüzden görünsün
 				_add_glb(_head, "res://assets/models/balmis/balmis_sac.glb", Vector3.ZERO, Vector3.ZERO, {"sac": hb})
+			"cakal_sac":
+				# v0.96.0: yanları kazınmış, üstü geriye taranmış saç (Blender: cakal3_sac.glb)
+				var hc: Color = look["hair_col"]
+				var hk: StandardMaterial3D = _mat("sac_kisa", hc.lerp(look["skin"], 0.22), "hair").duplicate()
+				hk.cull_mode = BaseMaterial3D.CULL_DISABLED
+				hk.roughness = 0.9
+				var hs: StandardMaterial3D = _mat("hair_c3", hc, "hair").duplicate()
+				hs.cull_mode = BaseMaterial3D.CULL_DISABLED
+				_add_glb(_head, "res://assets/models/cakal3/cakal3_sac.glb", Vector3.ZERO, Vector3.ZERO, {"sac": hs, "sac_kisa": hk})
 			"cakal_bere":
 				# v0.86.0: örgü bere + altından taşan dağınık saç (Blender: cakal_bere.glb); hafif geriye yatık giyilir
 				var bc: Color = look.get("bere_col", Color(0.17, 0.24, 0.13))

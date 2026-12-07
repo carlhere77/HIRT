@@ -573,19 +573,24 @@ const KURT_NAMES: = ["Kurt Erkan", "Bozkurt Cemal", "Kara Tilki Okan", "Pençe S
 	"Kurt Levent", "Diş Mert", "Çakır Sinan", "Kır Kurt Ozan"]
 var _kurt_i: = 0
 
-## v0.86.0: Çakallar'ın yeni görünüşü — yeşil kıyafet (mont/kapüşonlu/kaban), boyunda yeşil atkı/eşarf,
-## örgü bere altından taşan dağınık saç, gür dağınık sakal, çatık kaşlı sinirli yüz. Aksesuarlar Blender'da modellendi.
-const CAKAL_GREENS: = [Color(0.16, 0.26, 0.12), Color(0.22, 0.32, 0.14), Color(0.1, 0.2, 0.12), Color(0.28, 0.34, 0.16), Color(0.13, 0.3, 0.2)]
+## v0.96.0: Çakallar yeniden tasarlandı — kötü adam tipi. Blender'da özel yüz (köşeli sert çene, çökük yanak, keskin
+## elmacık, ağır kaş kemeri, kısık kehribar gözler, kırık burun, yara izi, kirli sakal gölgesi), yanları kazınmış
+## geriye taranmış saç, keskin keçi sakal + ince bıyık; siyah deri ceket, bordo gömlek, altın zincir, koyu kot, siyah bot.
+## (Eski yeşil parka/bere/atkı görünüşü v0.86-0.87: cakal_kiyafet / cakal_bere / beard_full anahtarlarıyla hâlâ kurulabilir.)
+const CAKAL_DERI: = [Color(0.06, 0.06, 0.065), Color(0.09, 0.075, 0.065), Color(0.05, 0.05, 0.05), Color(0.11, 0.09, 0.08)]
+const CAKAL_GOMLEK: = [Color(0.32, 0.04, 0.06), Color(0.22, 0.03, 0.05), Color(0.12, 0.12, 0.13), Color(0.4, 0.06, 0.05)]
 static func cakal_look() -> Dictionary:
-	var g: Color = CAKAL_GREENS[randi() % CAKAL_GREENS.size()]
-	var g2: Color = CAKAL_GREENS[randi() % CAKAL_GREENS.size()]
-	return {"top": g, "bottom": [Color(0.16, 0.17, 0.12), Color(0.2, 0.19, 0.14), Color(0.12, 0.14, 0.11)][randi() % 3], "hair_col": [Color(0.06, 0.05, 0.04), Color(0.12, 0.08, 0.05), Color(0.09, 0.07, 0.06)][randi() % 3],
-		"skin": [Color(0.84, 0.64, 0.48), Color(0.74, 0.55, 0.4), Color(0.9, 0.73, 0.58)][randi() % 3],
-		"gender": "m", "hair": "cakal_bere", "bere_col": g.darkened(randf_range(0.1, 0.35)), "beard_full": true, "beard": true,
-		"angry": true, "atki": true, "atki_col": g2.lightened(randf_range(0.05, 0.2)),
-		"style": "hoodie", "skinny": false, "cakal_kiyafet": true,
-		"shoes": "boot", "shoe_col": Color(0.1, 0.09, 0.07),
-		"accent": g.darkened(0.3), "nose": randf_range(1.1, 1.45), "build": randf_range(1.0, 1.25)}
+	var skin: Color = [Color(0.84, 0.64, 0.48), Color(0.74, 0.55, 0.4), Color(0.8, 0.6, 0.45), Color(0.68, 0.5, 0.36)][randi() % 4]
+	return {"top": CAKAL_DERI[randi() % CAKAL_DERI.size()], "bottom": [Color(0.1, 0.1, 0.12), Color(0.08, 0.08, 0.09), Color(0.14, 0.14, 0.16)][randi() % 3],
+		"hair_col": [Color(0.04, 0.035, 0.03), Color(0.08, 0.06, 0.04), Color(0.06, 0.05, 0.045)][randi() % 3],
+		"skin": skin, "lip_skin": skin.darkened(0.2).lerp(Color(0.55, 0.35, 0.32), 0.25),
+		"iris_col": [Color(0.55, 0.38, 0.08), Color(0.4, 0.26, 0.08), Color(0.3, 0.3, 0.22)][randi() % 3],
+		"gomlek_col": CAKAL_GOMLEK[randi() % CAKAL_GOMLEK.size()],
+		"gender": "m", "ozel_bas": "res://assets/models/cakal3/cakal3_bas.glb", "hair": "cakal_sac", "cakal_keci": true,
+		"beard": false, "stubble": false, "mole": false,
+		"style": "shirt", "skinny": false, "cakal_deri": true,
+		"shoes": "boot", "shoe_col": Color(0.04, 0.04, 0.045),
+		"accent": Color(0.75, 0.55, 0.1), "nose": 1.0, "build": randf_range(1.02, 1.22)}
 
 func _kurt_look() -> Dictionary:
 	var tops: = [Color(0.3, 0.33, 0.24), Color(0.42, 0.42, 0.44), Color(0.18, 0.2, 0.16), Color(0.55, 0.5, 0.4)]
