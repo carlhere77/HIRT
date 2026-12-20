@@ -1,9 +1,0 @@
-Yıldırım Konsept (konsept.glb)
-
-Kaynak: Khronos glTF Sample Assets — "Car Concept"
-https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept
-Yapan: Eric Chadwick, Darmstadt Graphics Group GmbH (2024), Unity Fan'in kamu malı (CC0) modelinden.
-Lisans: Creative Commons Attribution 4.0 International (CC BY 4.0) — https://creativecommons.org/licenses/by/4.0/
-Değişiklikler: oyunda logo ve plaka parçaları gizlenir; boya, cam ve far malzemeleri oyunun kendi
-malzemeleriyle değiştirilir; tekerlekler oyunun tekerlek sistemine bağlanır. Logolar ve ticari markalar lisans dışıdır.
-Not: konsept_3.png (plaka logosu) ve konsept_10.png (lastik yanağındaki logo) düz renge boyandı — logolar lisans dışıdır.

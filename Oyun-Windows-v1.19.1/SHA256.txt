@@ -1,2 +1,0 @@
-acbf15bad896317808b2a4505f5871ccdec86c1e1af0d4841d140205aa06b1f3  /home/claude/work/exe/HIRT.exe
-935ffe58d9ba3a97a0e0f3628be2fd58188f561d199ecf1796533953f5ce85f2  /home/claude/work/exe/HIRT.pck
